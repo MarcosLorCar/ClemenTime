@@ -67,8 +67,9 @@ python -m unittest discover -s schedules/script -p "test_*.py"
   (new faculties) contain flat `List<JsonFlatSlot>` arrays with keys such as
   `hora_inicio`, `es_laboratorio`, and `grupo_practicas`.
 - `codigo` is the short identifier (for example `FunProg1`) and `asignatura` is
-  the display name. Keep both through normalization and serialization, and
-  ensure codes do not collide across distinct subjects.
+  the display name. Keep both through normalization and serialization;
+  `pipeline.py` rejects blank values and colliding `codigo`s across distinct
+  subjects within a period.
 - `JsonScheduleParser` accepts flat arrays and legacy nested custom imports
   (`years[] → groups[] → matters[]`). The pipeline publishes flat arrays.
 - A published period ID must resolve to its declared index (1–8) in Android's

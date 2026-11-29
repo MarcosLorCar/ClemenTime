@@ -53,6 +53,13 @@ class FakeScheduleDao(
         if (index >= 0) {
             subjects[index] = subjects[index].copy(isActive = isActive)
         }
+        subjectsFlow.value = subjectsFlow.value.map { sws ->
+            if (sws.subject.id == subjectId) {
+                sws.copy(subject = sws.subject.copy(isActive = isActive))
+            } else {
+                sws
+            }
+        }
     }
 
     override suspend fun updateSelectedLabGroup(subjectId: Long, labGroup: String?) {

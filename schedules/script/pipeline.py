@@ -145,7 +145,20 @@ def serialize_schedule(spec: FacultySpec, schedule: FacultySchedule) -> dict[str
         period = periods[period_id]
         if not sessions and not period.allow_empty:
             raise ValueError(f"Empty period {period_id!r} for {spec.key}.")
+        code_to_name: dict[str, str] = {}
         for session in sessions:
+            code = session.subject_code.strip()
+            name = session.subject_name.strip()
+            if not code or not name:
+                raise ValueError(f"Blank subject code or name in {period_id} for {spec.key}.")
+            code_key = code.casefold()
+            existing_name = code_to_name.get(code_key)
+            if existing_name is not None and existing_name != name:
+                raise ValueError(
+                    f"Conflicting subject code {code!r} in {period_id} for {spec.key}: "
+                    f"{existing_name!r} vs {name!r}."
+                )
+            code_to_name[code_key] = name
             if (
                 not 1 <= session.day <= 7
                 or any(value.second or value.microsecond or value.tzinfo is not None for value in (session.start, session.end))

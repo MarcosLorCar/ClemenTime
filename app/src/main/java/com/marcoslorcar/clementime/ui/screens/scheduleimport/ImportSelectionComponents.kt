@@ -316,7 +316,7 @@ fun ImportContent(
 
                     items(
                         items = groupSubjects,
-                        key = { "${fullGroupName}_${it.subject.code}" }
+                        key = { "${fullGroupName}_${it.subject.code}_${it.subject.name}_${it.subject.semester ?: 0}" }
                     ) { selected ->
                         val isSelected = uiState.selectedSubjects.contains(selected)
                         Row(

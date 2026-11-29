@@ -234,9 +234,50 @@ class ScheduleDiffCheckerTest {
         assertEquals(1, diffs.size)
         val diff = diffs.first()
         assertEquals(DiffType.REMOVED, diff.changeType)
+        assertEquals(false, diff.isSubjectMissingUpstream)
         assertNotNull(diff.oldSlot)
         assertNull(diff.newSlot)
         assertEquals(DayOfWeek.WEDNESDAY, diff.oldSlot?.dayOfWeek)
+    }
+
+    @Test
+    fun `findDiffs flags removed slots as missing upstream when subject disappears in new syllabus`() {
+        val existingSlot = ClassSlot(
+            id = 10L,
+            subjectId = 1L,
+            dayOfWeek = DayOfWeek.MONDAY,
+            startTime = LocalTime.of(8, 30),
+            endTime = LocalTime.of(10, 0),
+            classroom = "A1.1",
+            entryType = EntryType.THEORY
+        )
+        val existingSubjectWithSlots = SubjectWithSlots(sampleSubject, listOf(existingSlot))
+
+        // Remote schedule only contains brand-new syllabus subjects.
+        val newSyllabusRemoteSlot = JsonFlatSlot(
+            grupo = "1A",
+            cuatrimestre = "1C",
+            dia = "Martes",
+            horaInicio = "10:00",
+            horaFin = "11:30",
+            codigo = "NewProg1",
+            asignatura = "Programación Moderna I",
+            tipo = "teoría",
+            aula = "A2.1"
+        )
+
+        val diffs = ScheduleDiffChecker.findDiffs(
+            existingSubjects = listOf(existingSubjectWithSlots),
+            remoteSlots = listOf(newSyllabusRemoteSlot),
+            currentSemester = 1
+        )
+
+        assertEquals(1, diffs.size)
+        val diff = diffs.single()
+        assertEquals(DiffType.REMOVED, diff.changeType)
+        assertTrue(diff.isSubjectMissingUpstream)
+        assertNotNull(diff.oldSlot)
+        assertNull(diff.newSlot)
     }
 
     @Test

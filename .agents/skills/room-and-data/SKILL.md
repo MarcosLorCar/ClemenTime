@@ -29,7 +29,7 @@ Key fields:
 - `ScheduleDao.upsertSubjectWithSlots` runs `@Update` over **every column** and deletes all existing slots before reinserting.
 - Any `Subject` field left at default when rebuilding a row silently overwrites user data (`notes`, `attachedFiles`, `defaultDurationMinutes`).
 - Passing an empty slot list empties the subject.
-- Applying slot diffs must go through `ImportRepository.applySlotDiffs`, which passes the existing `Subject` row through untouched and updates only slots.
+- Applying slot diffs must go through `ImportRepository.applySlotDiffs`, which passes the existing `Subject` row through untouched and updates only slots (or deactivates the subject via `updateSubjectActiveStatus(id, false)` without wiping slots/notes/files when a diff explicitly marks it `isSubjectMissingUpstream` against a non-empty remote period).
 
 ## DataStore Hashes
 
