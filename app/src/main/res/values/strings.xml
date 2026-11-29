@@ -117,13 +117,13 @@
     <string name="import_library_title">Import Library</string>
     <string name="import_cached_label">Saved</string>
     <string name="import_update_available_label">Update Available</string>
-    <string name="import_select_file_device">Import JSON from device</string>
+    <string name="import_json_button">Import JSON</string>
     <string name="import_custom_label">Custom</string>
     <string name="import_delete_confirm_title">Delete Import File</string>
     <string name="import_delete_confirm_message">Are you sure you want to remove \"%1$s\" from your import library?</string>
     <string name="no_schedule_data">No schedule data</string>
     <string name="no_schedule_data_subtitle">Import a schedule or add subjects manually to get started.</string>
-    <string name="import_screen_prompt">Select subjects to import</string>
+    <string name="import_screen_prompt">Select subjects</string>
     <string name="import_preview_tooltip_title">Subject Preview</string>
     <string name="import_preview_tooltip_desc">Long press any subject to see how its classes fit into your current schedule.</string>
     <string name="import_preview_header">Schedule Preview (Cumulative)</string>
@@ -412,10 +412,8 @@
 
     <!-- Multi-Faculty Catalog & Unlisted University strings -->
     <string name="import_faculty_linked_badge">Linked</string>
-    <string name="import_unlisted_university_title">Don\'t see your university or faculty?</string>
-    <string name="import_unlisted_university_desc">You can still use ClemenTime by creating subjects manually or importing a custom schedule JSON file.</string>
+    <string name="import_unlisted_footer_hint">Faculty not listed?</string>
     <string name="import_unlisted_create_subject">Create Subject</string>
-    <string name="import_unlisted_pick_json">Select Local JSON</string>
     <string name="settings_linked_faculty_title">Linked faculty</string>
     <string name="settings_linked_faculty_none">No faculty linked yet — import an online schedule</string>
     <string name="settings_check_updates_no_faculty">Import an online schedule first to link a faculty and check for updates.</string>
