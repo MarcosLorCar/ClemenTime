@@ -7,8 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -62,6 +63,7 @@ import com.marcoslorcar.clementime.ui.components.ScheduleMiniPreview
 import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
 import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.theme.ClemenTimeTheme
+import com.marcoslorcar.clementime.utils.fadingEdges
 import com.marcoslorcar.clementime.utils.resolveFileName
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -110,7 +112,7 @@ fun AddEditSubjectScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditSubjectContent(
     uiState: AddEditSubjectUiState,
@@ -143,7 +145,6 @@ fun AddEditSubjectContent(
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     var showNotesSheet by remember { mutableStateOf(false) }
-    var showLabHelpDialog by remember { mutableStateOf(false) }
     var showManualLabTooltip by remember { mutableStateOf(false) }
 
     val labGroups = remember(uiState.slots) {
@@ -282,7 +283,7 @@ fun AddEditSubjectContent(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.HelpOutline,
-                                contentDescription = "Help",
+                                contentDescription = stringResource(R.string.content_description_help),
                                 modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -298,20 +299,24 @@ fun AddEditSubjectContent(
                             showManualLabTooltip = false
                         }
                     ) {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
+                        val labRowState = rememberLazyListState()
+                        LazyRow(
+                            state = labRowState,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .fadingEdges(labRowState, horizontal = true),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            labGroups.forEach { group ->
+                            items(labGroups, key = { it }) { group ->
                                 val isSelected = uiState.selectedLabGroup == group
                                 val isOnlyOption = labGroups.size == 1
                                 val active = isSelected || isOnlyOption
-                                
+
                                 FilterChip(
                                     selected = active,
-                                    onClick = { 
+                                    onClick = {
                                         if (!isOnlyOption) {
-                                            onSelectLabGroup(if (isSelected) null else group) 
+                                            onSelectLabGroup(if (isSelected) null else group)
                                         }
                                     },
                                     label = { Text(group) },
@@ -422,19 +427,6 @@ fun AddEditSubjectContent(
                 showNotesSheet = false
                 if (!uiState.isEditMode) {
                     onSaveSubjectWithoutExit()
-                }
-            }
-        )
-    }
-
-    if (showLabHelpDialog) {
-        AlertDialog(
-            onDismissRequest = { showLabHelpDialog = false },
-            title = { Text(stringResource(R.string.conflict_resolver_help_title)) },
-            text = { Text(stringResource(R.string.conflict_resolver_lab_help_desc)) },
-            confirmButton = {
-                TextButton(onClick = { showLabHelpDialog = false }) {
-                    Text(stringResource(R.string.onboarding_got_it))
                 }
             }
         )

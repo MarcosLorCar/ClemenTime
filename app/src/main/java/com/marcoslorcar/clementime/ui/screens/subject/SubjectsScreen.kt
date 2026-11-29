@@ -8,8 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -95,7 +94,7 @@ fun SubjectsScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubjectsContent(
     uiState: SubjectsUiState,
@@ -116,14 +115,14 @@ fun SubjectsContent(
         val groups = uiState.subjectsInSelectedSemester.mapNotNull { it.subject.courseGroup }.filter { it.isNotBlank() }.distinct().sorted()
         val filters = mutableListOf<String>()
         filters.addAll(groups)
-        filters.add("Inactive")
+        filters.add(INACTIVE_FILTER_KEY)
         filters
     }
 
     val filteredSubjects = remember(uiState.filteredSubjects, selectedGroupFilter) {
         when (selectedGroupFilter) {
             null -> uiState.filteredSubjects
-            "Inactive" -> uiState.filteredSubjects.filter { !it.subject.isActive }
+            INACTIVE_FILTER_KEY -> uiState.filteredSubjects.filter { !it.subject.isActive }
             else -> uiState.filteredSubjects.filter { it.subject.courseGroup == selectedGroupFilter }
         }
     }
@@ -329,20 +328,28 @@ fun SubjectsContent(
                     )
 
                     if (availableFilters.isNotEmpty()) {
-                        FlowRow(
+                        val filterRowState = rememberLazyListState()
+                        LazyRow(
+                            state = filterRowState,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                .fadingEdges(filterRowState, horizontal = true),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            availableFilters.forEach { filter ->
+                            items(availableFilters, key = { it }) { filter ->
+                                val label = if (filter == INACTIVE_FILTER_KEY) {
+                                    stringResource(R.string.inactive)
+                                } else {
+                                    filter
+                                }
                                 FilterChip(
                                     selected = selectedGroupFilter == filter,
                                     onClick = {
                                         selectedGroupFilter =
                                             if (selectedGroupFilter == filter) null else filter
                                     },
-                                    label = { Text(filter) }
+                                    label = { Text(label) }
                                 )
                             }
                         }
@@ -474,6 +481,8 @@ fun SubjectsContent(
         }
     }
 }
+
+private const val INACTIVE_FILTER_KEY = "__INACTIVE__"
 
 private fun Collection<SubjectWithSlots>.calculateToggleState(selectedIds: Set<Long>): ToggleableState {
     if (selectedIds.isEmpty()) return ToggleableState.Off

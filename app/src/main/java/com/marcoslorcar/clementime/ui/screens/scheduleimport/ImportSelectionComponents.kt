@@ -4,26 +4,25 @@ package com.marcoslorcar.clementime.ui.screens.scheduleimport
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Help
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
@@ -39,7 +38,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -86,9 +84,9 @@ fun ImportContent(
         )
     }
 
-    if (longPressedSubject != null) {
+    longPressedSubject?.let { previewSubject ->
         ImportPreviewDialog(
-            previewSubject = longPressedSubject!!,
+            previewSubject = previewSubject,
             selectedSubjects = uiState.selectedSubjects,
             existingSubjects = uiState.existingSubjects,
             onDismiss = { longPressedSubject = null }
@@ -98,10 +96,10 @@ fun ImportContent(
     Scaffold(
         topBar = {
             ClemenTimeTopBar(
-                title = uiState.schema.title ?: stringResource(R.string.import_schedule_title),
+                title = stringResource(R.string.import_screen_prompt),
+                subtitle = uiState.schema.title?.takeIf { it.isNotBlank() },
                 onNavigateBack = onResetState,
                 actions = {
-                    // Conflict Status Icon
                     when (uiState.conflictStatus) {
                         is ConflictStatus.Valid -> {
                             Icon(
@@ -131,10 +129,31 @@ fun ImportContent(
                     }
 
                     if (uiState.selectedSubjects.isNotEmpty()) {
-                        TextButton(onClick = onDeselectAll) {
-                            Text(stringResource(R.string.deselect_all))
+                        IconButton(onClick = onDeselectAll) {
+                            Icon(
+                                imageVector = Icons.Default.Deselect,
+                                contentDescription = stringResource(R.string.deselect_all)
+                            )
                         }
                     }
+
+                    OnboardingTooltip(
+                        text = stringResource(R.string.import_preview_tooltip_desc),
+                        title = stringResource(R.string.import_preview_tooltip_title),
+                        show = (uiState.onboardingEnabled && !uiState.hasSeenPreviewTooltip) || showManualTooltip,
+                        onDismiss = {
+                            onMarkPreviewTooltipSeen()
+                            showManualTooltip = false
+                        }
+                    ) {
+                        IconButton(onClick = { showManualTooltip = true }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.HelpOutline,
+                                contentDescription = stringResource(R.string.content_description_help)
+                            )
+                        }
+                    }
+
                     IconButton(
                         onClick = {
                             isSearchVisible = !isSearchVisible
@@ -152,228 +171,193 @@ fun ImportContent(
             )
         }
     ) { paddingValues ->
-        Box(
+        val availableYears = remember(uiState.schema) {
+            val years = uiState.schema.years.map { it.name }.sorted()
+            if (uiState.schema.subjects.isNotEmpty()) {
+                (listOf("General") + years).distinct()
+            } else {
+                years.distinct()
+            }
+        }
+
+        var selectedYearFilter by remember { mutableStateOf<String?>(null) }
+
+        val allFlattenedSubjects = remember(uiState.schema) {
+            val fromRoot = uiState.schema.subjects.map { SelectedSubject(it, "General") }
+            val fromYears = uiState.schema.years.flatMap { year ->
+                val yearCommon = year.subjects.map { SelectedSubject(it, "${year.name} Common") }
+                val fromGroups = year.groups.flatMap { group ->
+                    group.subjects.map { SelectedSubject(it, "${year.name} ${group.name}") }
+                }
+                yearCommon + fromGroups
+            }
+            fromRoot + fromYears
+        }
+
+        val filteredSubjects = remember(allFlattenedSubjects, selectedYearFilter, uiState.searchQuery) {
+            val activeYearFilter = selectedYearFilter
+            allFlattenedSubjects.filter { selected ->
+                val yearMatch = activeYearFilter == null || selected.courseGroup.startsWith(activeYearFilter)
+                val queryMatch = uiState.searchQuery.isBlank() ||
+                    selected.subject.name.contains(uiState.searchQuery, ignoreCase = true) ||
+                    selected.subject.code.contains(uiState.searchQuery, ignoreCase = true)
+                yearMatch && queryMatch
+            }
+        }
+
+        val groupedSubjects = remember(filteredSubjects) {
+            filteredSubjects.groupBy { it.courseGroup }
+        }
+
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp),
-            contentAlignment = Alignment.Center
         ) {
-            val availableYears = remember(uiState.schema) {
-                val years = uiState.schema.years.map { it.name }.sorted()
-                if (uiState.schema.subjects.isNotEmpty()) {
-                    (listOf("General") + years).distinct()
-                } else {
-                    years.distinct()
-                }
-            }
-
-            var selectedYearFilter by remember { mutableStateOf<String?>(null) }
-
-            // All subjects in the schema flattened with their group/year info
-            val allFlattenedSubjects = remember(uiState.schema) {
-                val fromRoot = uiState.schema.subjects.map { SelectedSubject(it, "General") }
-                val fromYears = uiState.schema.years.flatMap { year ->
-                    val yearCommon = year.subjects.map { SelectedSubject(it, "${year.name} Common") }
-                    val fromGroups = year.groups.flatMap { group ->
-                        group.subjects.map { SelectedSubject(it, "${year.name} ${group.name}") }
-                    }
-                    yearCommon + fromGroups
-                }
-                fromRoot + fromYears
-            }
-
-            val filteredSubjects = remember(allFlattenedSubjects, selectedYearFilter, uiState.searchQuery) {
-                allFlattenedSubjects.filter { selected ->
-                    val yearMatch = selectedYearFilter == null || selected.courseGroup.startsWith(selectedYearFilter!!)
-                    val queryMatch = uiState.searchQuery.isBlank() ||
-                            selected.subject.name.contains(uiState.searchQuery, ignoreCase = true) ||
-                            selected.subject.code.contains(uiState.searchQuery, ignoreCase = true)
-                    yearMatch && queryMatch
-                }
-            }
-
-            val groupedSubjects = remember(filteredSubjects) {
-                filteredSubjects.groupBy { it.courseGroup }
-            }
-
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.import_screen_prompt),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    OnboardingTooltip(
-                        text = stringResource(R.string.import_preview_tooltip_desc),
-                        title = stringResource(R.string.import_preview_tooltip_title),
-                        show = (uiState.onboardingEnabled && !uiState.hasSeenPreviewTooltip) || showManualTooltip,
-                        onDismiss = {
-                            onMarkPreviewTooltipSeen()
-                            showManualTooltip = false
-                        }
-                    ) {
-                        IconButton(
-                            onClick = {
-                                showManualTooltip = true
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Help,
-                                contentDescription = stringResource(R.string.content_description_help),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-
-                AnimatedVisibility(visible = isSearchVisible) {
-                    OutlinedTextField(
-                        value = uiState.searchQuery,
-                        onValueChange = onUpdateSearchQuery,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        placeholder = { Text(stringResource(R.string.search_subjects_placeholder)) },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (uiState.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onUpdateSearchQuery("") }) {
-                                    Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.content_description_clear_search))
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = CircleShape
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (availableYears.size > 1) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        availableYears.forEach { year ->
-                            FilterChip(
-                                selected = selectedYearFilter == year,
-                                onClick = {
-                                    selectedYearFilter = if (selectedYearFilter == year) null else year
-                                },
-                                label = { Text(year) }
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-
-                LazyColumn(
-                    state = subjectsListState,
+            AnimatedVisibility(visible = isSearchVisible) {
+                OutlinedTextField(
+                    value = uiState.searchQuery,
+                    onValueChange = onUpdateSearchQuery,
                     modifier = Modifier
-                        .weight(1f)
-                        .fadingEdges(subjectsListState),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    groupedSubjects.forEach { (fullGroupName, groupSubjects) ->
-                        item(key = "header_$fullGroupName") {
-                            val selectedCount = groupSubjects.count { uiState.selectedSubjects.contains(it) }
-                            val groupState = when (selectedCount) {
-                                0 -> ToggleableState.Off
-                                groupSubjects.size -> ToggleableState.On
-                                else -> ToggleableState.Indeterminate
-                            }
-
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 12.dp, bottom = 6.dp),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    TriStateCheckbox(
-                                        state = groupState,
-                                        onClick = {
-                                            onToggleSection(groupSubjects)
-                                        }
-                                    )
-                                    Text(
-                                        text = fullGroupName,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            R.string.section_selected_count,
-                                            selectedCount,
-                                            groupSubjects.size
-                                        ),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
-                                        modifier = Modifier.padding(end = 8.dp)
-                                    )
-                                }
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    placeholder = { Text(stringResource(R.string.search_subjects_placeholder)) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (uiState.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onUpdateSearchQuery("") }) {
+                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.content_description_clear_search))
                             }
                         }
+                    },
+                    singleLine = true,
+                    shape = CircleShape
+                )
+            }
 
-                        items(
-                            items = groupSubjects,
-                            key = { "${fullGroupName}_${it.subject.code}" }
-                        ) { selected ->
-                            val isSelected = uiState.selectedSubjects.contains(selected)
+            if (availableYears.size > 1) {
+                val filterRowState = rememberLazyListState()
+                LazyRow(
+                    state = filterRowState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fadingEdges(filterRowState, horizontal = true),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(availableYears, key = { it }) { year ->
+                        FilterChip(
+                            selected = selectedYearFilter == year,
+                            onClick = {
+                                selectedYearFilter = if (selectedYearFilter == year) null else year
+                            },
+                            label = { Text(year) }
+                        )
+                    }
+                }
+            }
+
+            LazyColumn(
+                state = subjectsListState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fadingEdges(subjectsListState),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                groupedSubjects.forEach { (fullGroupName, groupSubjects) ->
+                    item(key = "header_$fullGroupName") {
+                        val selectedCount = groupSubjects.count { uiState.selectedSubjects.contains(it) }
+                        val groupState = when (selectedCount) {
+                            0 -> ToggleableState.Off
+                            groupSubjects.size -> ToggleableState.On
+                            else -> ToggleableState.Indeterminate
+                        }
+
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp, bottom = 6.dp),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = { onToggleSubject(selected.subject, fullGroupName) },
-                                        onLongClick = { longPressedSubject = selected }
-                                    )
-                                    .padding(vertical = 4.dp, horizontal = 4.dp),
+                                    .padding(horizontal = 4.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Checkbox(
-                                    checked = isSelected,
-                                    onCheckedChange = { onToggleSubject(selected.subject, fullGroupName) }
+                                TriStateCheckbox(
+                                    state = groupState,
+                                    onClick = {
+                                        onToggleSection(groupSubjects)
+                                    }
                                 )
-                                Column(modifier = Modifier.padding(start = 8.dp)) {
-                                    Text(text = selected.subject.name, style = MaterialTheme.typography.bodyLarge)
-                                    Text(
-                                        text = selected.subject.code,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.secondary
-                                    )
-                                }
+                                Text(
+                                    text = fullGroupName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.section_selected_count,
+                                        selectedCount,
+                                        groupSubjects.size
+                                    ),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f),
+                                    modifier = Modifier.padding(end = 8.dp)
+                                )
                             }
-                            HorizontalDivider(
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                modifier = Modifier.padding(start = 48.dp)
-                            )
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(16.dp))
-                Button(
-                    onClick = onConfirmImport,
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = uiState.selectedSubjects.isNotEmpty()
-                ) {
-                    Text(stringResource(R.string.import_selected_button, uiState.selectedSubjects.size))
+                    items(
+                        items = groupSubjects,
+                        key = { "${fullGroupName}_${it.subject.code}" }
+                    ) { selected ->
+                        val isSelected = uiState.selectedSubjects.contains(selected)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .combinedClickable(
+                                    onClick = { onToggleSubject(selected.subject, fullGroupName) },
+                                    onLongClick = { longPressedSubject = selected }
+                                )
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = isSelected,
+                                onCheckedChange = { onToggleSubject(selected.subject, fullGroupName) }
+                            )
+                            Column(modifier = Modifier.padding(start = 8.dp)) {
+                                Text(text = selected.subject.name, style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    text = selected.subject.code,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                        }
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.padding(start = 48.dp)
+                        )
+                    }
                 }
+            }
+
+            Button(
+                onClick = onConfirmImport,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                enabled = uiState.selectedSubjects.isNotEmpty()
+            ) {
+                Text(stringResource(R.string.import_selected_button, uiState.selectedSubjects.size))
             }
         }
     }

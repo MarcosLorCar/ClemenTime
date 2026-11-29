@@ -2,7 +2,6 @@ package com.marcoslorcar.clementime.ui.screens.conflictresolver
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -63,6 +63,7 @@ import com.marcoslorcar.clementime.data.uiColor
 import com.marcoslorcar.clementime.ui.components.OnboardingTooltip
 import com.marcoslorcar.clementime.ui.components.ScheduleMiniPreview
 import com.marcoslorcar.clementime.utils.ScheduleSolution
+import com.marcoslorcar.clementime.utils.fadingEdges
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -210,20 +211,22 @@ fun SubjectConfigCard(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.HelpOutline,
-                            contentDescription = "Help",
+                            contentDescription = stringResource(R.string.content_description_help),
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
-                Row(
+                val labRowState = rememberLazyListState()
+                LazyRow(
+                    state = labRowState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
+                        .fadingEdges(labRowState, horizontal = true),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    labGroups.forEach { groupName ->
+                    items(labGroups, key = { it }) { groupName ->
                         val isPinned = subject.selectedLabGroup == groupName
                         val isOnlyOption = labGroups.size == 1
                         FilterChip(
@@ -288,7 +291,7 @@ fun SubjectConfigCard(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.HelpOutline,
-                            contentDescription = "Help",
+                            contentDescription = stringResource(R.string.content_description_help),
                             modifier = Modifier.size(14.dp),
                             tint = MaterialTheme.colorScheme.primary
                         )

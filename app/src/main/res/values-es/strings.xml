@@ -121,13 +121,13 @@
     <string name="import_library_title">Biblioteca de Importación</string>
     <string name="import_cached_label">Guardado</string>
     <string name="import_update_available_label">Actualización Disponible</string>
-    <string name="import_select_file_device">Importar JSON desde el dispositivo</string>
+    <string name="import_json_button">Importar JSON</string>
     <string name="import_custom_label">Personalizado</string>
     <string name="import_delete_confirm_title">Eliminar Archivo de Importación</string>
     <string name="import_delete_confirm_message">¿Estás seguro de que deseas eliminar \"%1$s\" de tu biblioteca de importación?</string>
     <string name="no_schedule_data">Sin datos de horario</string>
     <string name="no_schedule_data_subtitle">Importa un horario o añade asignaturas manualmente para empezar.</string>
-    <string name="import_screen_prompt">Selecciona qué asignaturas importar</string>
+    <string name="import_screen_prompt">Elegir asignaturas</string>
     <string name="import_preview_tooltip_title">Vista Previa</string>
     <string name="import_preview_tooltip_desc">Mantén pulsada cualquier asignatura para ver cómo encajan sus clases en tu horario actual.</string>
     <string name="import_preview_header">Vista Previa (Acumulativa)</string>
@@ -415,10 +415,8 @@
 
     <!-- Multi-Faculty Catalog & Unlisted University strings -->
     <string name="import_faculty_linked_badge">Vinculada</string>
-    <string name="import_unlisted_university_title">¿No encuentras tu universidad o facultad?</string>
-    <string name="import_unlisted_university_desc">Puedes usar ClemenTime igualmente creando tus asignaturas manualmente o importando un archivo JSON de horarios.</string>
+    <string name="import_unlisted_footer_hint">¿No ves tu facultad?</string>
     <string name="import_unlisted_create_subject">Crear asignatura</string>
-    <string name="import_unlisted_pick_json">Seleccionar JSON local</string>
     <string name="settings_linked_faculty_title">Facultad vinculada</string>
     <string name="settings_linked_faculty_none">Ninguna facultad vinculada — importa un horario online</string>
     <string name="settings_check_updates_no_faculty">Importa primero un horario online para vincular una facultad y buscar actualizaciones.</string>
