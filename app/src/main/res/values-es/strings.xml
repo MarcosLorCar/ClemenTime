@@ -393,6 +393,8 @@
     <string name="diff_badge_modified">Modificado</string>
     <string name="diff_badge_added">Añadido</string>
     <string name="diff_badge_removed">Eliminado</string>
+    <string name="diff_badge_discontinued">Retirada</string>
+    <string name="diff_discontinued_subjects_notice">Las asignaturas marcadas como retiradas ya no aparecen en el horario oficial. Al aplicar se archivarán conservando tus notas y archivos.</string>
     <string name="diff_previous_detail">Anterior: %1$s</string>
     <string name="diff_new_detail">Nuevo: %1$s</string>
     <string name="diff_previous_label">Anterior</string>

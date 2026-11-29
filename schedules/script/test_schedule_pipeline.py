@@ -15,6 +15,7 @@ from pathlib import Path
 
 from schedules.script import notify_fcm
 from schedules.script.adapters.esi import EsiAdapter, specification
+from schedules.script.adapters.esi.mapping import MappingResolver
 from schedules.script.pipeline import run_batch_pipeline
 from schedules.script.publication import publish_batch
 
@@ -175,6 +176,43 @@ class TestEsiPipelineContract(unittest.TestCase):
         self.assertNotIn("[Published]", result.stdout)
         self.assertEqual({path.name: path.read_bytes() for path in self.dist.iterdir()}, before)
         self.assertEqual(mappings.read_bytes(), original_mappings)
+
+    def test_strict_mapping_rejects_fuzzy_or_prefix_subject_aliases_and_ambiguous_professors(self):
+        mappings_path = self.sandbox / "mappings.json"
+        mappings_path.write_text(
+            json.dumps({
+                "matters": {
+                    "Algebra": "Álgebra",
+                    "FunProg1": "Fundamentos de Programación I",
+                    "IngSw1": "Ingeniería del Software I",
+                },
+                "professors": {
+                    "David.Vallejo": "David Vallejo",
+                    "David.Villa": "David Villa",
+                    "AnaIsabel.Molina": "Ana Isabel Molina",
+                },
+                "classrooms": {},
+            }),
+            encoding="utf-8",
+        )
+        resolver = MappingResolver(mappings_path)
+
+        # Exact and accent/case-normalized matches succeed.
+        self.assertEqual(resolver.resolve_mapping("algebra", "matters", interactive=False), ("Algebra", "Álgebra"))
+        self.assertEqual(resolver.resolve_mapping("Álgebra", "matters", interactive=False), ("Algebra", "Álgebra"))
+
+        # Prefix, substring, and near-duplicate new-syllabus codes must NOT alias existing subjects.
+        for new_code in ("Alg", "Fun", "IngSw2", "Álgebra Lineal"):
+            code, name = resolver.resolve_mapping(new_code, "matters", interactive=False)
+            self.assertEqual((code, name), (new_code, new_code))
+            self.assertIn(new_code, resolver.unresolved.get("matters", set()))
+
+        # Unambiguous dotted professor abbreviation resolves; ambiguous prefix fails strict mode.
+        self.assertEqual(resolver.resolve_professors("David.Va", interactive=False), "David Vallejo")
+        self.assertEqual(resolver.resolve_professors("David.V", interactive=False), "David.V")
+        self.assertIn("David.V", resolver.unresolved.get("professors", set()))
+        self.assertEqual(resolver.resolve_professors("David", interactive=False), "David")
+        self.assertIn("David", resolver.unresolved.get("professors", set()))
 
     def test_explicit_faculty_and_fixture_reprocess_offline(self):
         cli = self.sandbox_cli()

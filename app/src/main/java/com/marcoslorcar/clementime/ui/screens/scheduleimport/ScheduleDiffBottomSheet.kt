@@ -141,6 +141,22 @@ fun ScheduleDiffSheetContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
+        if (diffs.any { it.isSubjectMissingUpstream }) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.diff_discontinued_subjects_notice),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
+
         Spacer(modifier = Modifier.height(14.dp))
 
         // Split Button Toggle (Before / After)
@@ -339,7 +355,10 @@ private fun SubjectDiffGroupCard(
                             )
                         }
                     }
-                    DiffTypeBadge(changeType = diff.changeType)
+                    DiffTypeBadge(
+                        changeType = diff.changeType,
+                        isSubjectMissingUpstream = diff.isSubjectMissingUpstream
+                    )
                 }
             }
         }
@@ -382,7 +401,10 @@ private fun SlotDiffFooterRow(
                 )
 
                 // Change Type Badge
-                DiffTypeBadge(changeType = diff.changeType)
+                DiffTypeBadge(
+                    changeType = diff.changeType,
+                    isSubjectMissingUpstream = diff.isSubjectMissingUpstream
+                )
             }
 
             // Old Detail Text
@@ -412,6 +434,7 @@ private fun SlotDiffFooterRow(
 @Composable
 private fun DiffTypeBadge(
     changeType: DiffType,
+    isSubjectMissingUpstream: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val (containerColor, contentColor, labelRes) = when (changeType) {
@@ -428,7 +451,7 @@ private fun DiffTypeBadge(
         DiffType.REMOVED -> Triple(
             MaterialTheme.colorScheme.errorContainer,
             MaterialTheme.colorScheme.onErrorContainer,
-            R.string.diff_badge_removed
+            if (isSubjectMissingUpstream) R.string.diff_badge_discontinued else R.string.diff_badge_removed
         )
     }
 

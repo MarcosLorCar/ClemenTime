@@ -149,7 +149,14 @@ class TestModularPipeline(unittest.TestCase):
     def test_invalid_or_empty_result_preserves_last_publication(self):
         self.run_csv()
         original = self.snapshot()
-        for row in ("", "1C,101,Reading,A,7,08:00,09:30\n", "P3,101,Reading,A,8,08:00,09:30\n"):
+        for row in (
+            "",
+            "1C,101,Reading,A,7,08:00,09:30\n",
+            "P3,101,Reading,A,8,08:00,09:30\n",
+            "P3,,Reading,A,7,08:00,09:30\n",
+            "P3,101,Reading,A,1,08:00,09:30\nP3,101,Writing,B,2,10:00,11:30\n",
+            "P3,abc,Reading,A,1,08:00,09:30\nP3,ABC,Writing,A,2,10:00,11:30\n",
+        ):
             with self.subTest(row=row):
                 self.fixture.write_text(self.header + row, encoding="utf-8")
                 failed = self.run_csv()

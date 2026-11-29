@@ -161,9 +161,7 @@ class TestEsiAcquisition(unittest.TestCase):
         spec = specification(today)
         seed = run_batch_pipeline(((spec, adapter),), dist, today, strict=True)
         self.assertEqual(seed.status, "ok")
-        before = (dist / "1C.json").read_bytes()
-
-        code = json.loads(before)[0]["codigo"]
+        code = "Álgebra"
         updated = mappings["matters"][code] + " (2026)"
         mappings["matters"][code] = updated
         mappings_path.write_text(json.dumps(mappings), encoding="utf-8")
@@ -172,8 +170,8 @@ class TestEsiAcquisition(unittest.TestCase):
 
         self.assert_methods("HEAD")
         self.assertEqual(result.status, "ok")
-        self.assertIn("1C.json", result.written_files)
-        self.assertIn(updated.encode(), (dist / "1C.json").read_bytes())
+        self.assertIn("2C.json", result.written_files)
+        self.assertIn(updated.encode(), (dist / "2C.json").read_bytes())
 
     def test_source_and_parse_failures_preserve_all_public_files_and_cache(self):
         dist = self.temp / "dist"

@@ -390,6 +390,8 @@
     <string name="diff_badge_modified">Modified</string>
     <string name="diff_badge_added">Added</string>
     <string name="diff_badge_removed">Removed</string>
+    <string name="diff_badge_discontinued">Discontinued</string>
+    <string name="diff_discontinued_subjects_notice">Subjects marked as discontinued are no longer in the official schedule. Applying will archive them so your notes and files stay safe.</string>
     <string name="diff_previous_detail">Previous: %1$s</string>
     <string name="diff_new_detail">New: %1$s</string>
     <string name="diff_previous_label">Before</string>

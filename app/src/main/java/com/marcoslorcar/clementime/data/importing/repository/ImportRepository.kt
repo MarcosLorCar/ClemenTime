@@ -21,6 +21,7 @@ import com.marcoslorcar.clementime.data.importing.parser.isLab
 import com.marcoslorcar.clementime.data.importing.parser.normalizeGroup
 import com.marcoslorcar.clementime.data.importing.parser.parseDayOfWeek
 import com.marcoslorcar.clementime.data.importing.parser.parseRemoteTime
+import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import com.marcoslorcar.clementime.utils.SlotDiff
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -225,17 +226,35 @@ class ImportRepository @Inject constructor(
         if (slotsToUse.isEmpty()) return@withContext 0
 
         var appliedCount = 0
-        val affectedKeys = diffsToApply.map { it.subjectCode.ifBlank { it.subjectName }.trim() }.distinct()
+        val diffsBySubject = diffsToApply.groupBy { diff ->
+            diff.subjectKey.ifBlank { diff.subjectCode.ifBlank { diff.subjectName }.trim() }
+        }
         val existingSubjects = dao.getAllSubjectsWithSlotsBySemester(semester).first()
 
         val semesterRemoteSlots = slotsToUse.filter { slot ->
             TermCodeParser.matchesSemester(slot.cuatrimestre, semester)
         }
 
-        for (affectedKey in affectedKeys) {
-            val existingSws = existingSubjects.find { sws ->
-                sws.subject.code.trim().equals(affectedKey, ignoreCase = true) ||
-                        sws.subject.name.trim().equals(affectedKey, ignoreCase = true)
+        for ((_, subjectDiffs) in diffsBySubject) {
+            val representative = subjectDiffs.first()
+            val affectedCode = representative.subjectCode.trim()
+            val affectedName = representative.subjectName.trim()
+            val prioritizedSubjects = existingSubjects.sortedByDescending { it.subject.isActive }
+            val existingSws = (
+                if (representative.subjectKey.isNotBlank()) {
+                    prioritizedSubjects.find { sws ->
+                        ScheduleDiffChecker.subjectKey(
+                            sws.subject.code,
+                            sws.subject.name,
+                            sws.subject.courseGroup
+                        ) == representative.subjectKey
+                    }
+                } else {
+                    null
+                }
+            ) ?: prioritizedSubjects.find { sws ->
+                (affectedCode.isNotBlank() && sws.subject.code.trim().equals(affectedCode, ignoreCase = true)) ||
+                    (affectedName.isNotBlank() && sws.subject.name.trim().equals(affectedName, ignoreCase = true))
             } ?: continue
 
             val subject = existingSws.subject
@@ -278,9 +297,17 @@ class ImportRepository @Inject constructor(
             }
 
             // upsertSubjectWithSlots deletes every existing slot before inserting. If matching
-            // produced nothing (renamed subject, changed group code, parse failure) applying
-            // would silently leave the user with an empty subject, so keep what they have.
-            if (newClassSlots.isEmpty()) continue
+            // produced nothing, never wipe slots. When the diff explicitly flagged the subject as
+            // missing from a non-empty remote semester (e.g., syllabus rollover), archive it by
+            // deactivating so notes and attached files stay intact and sync advances cleanly.
+            if (newClassSlots.isEmpty()) {
+                val isMarkedMissingUpstream = subjectDiffs.all { it.isSubjectMissingUpstream }
+                if (isMarkedMissingUpstream && semesterRemoteSlots.isNotEmpty()) {
+                    dao.updateSubjectActiveStatus(subject.id, false)
+                    appliedCount++
+                }
+                continue
+            }
 
             dao.upsertSubjectWithSlots(subject, newClassSlots)
             appliedCount++

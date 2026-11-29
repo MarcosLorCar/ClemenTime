@@ -62,8 +62,10 @@ fun MoreScreen(
         ScheduleDiffBottomSheet(
             diffs = uiState.pendingDiffs,
             onApply = { selectedSubjectKeys ->
-                viewModel.applyPendingSlotDiffs(selectedSubjectKeys) {
-                    Toast.makeText(context, updatedSuccessMsg, Toast.LENGTH_SHORT).show()
+                viewModel.applyPendingSlotDiffs(selectedSubjectKeys) { applied ->
+                    if (applied > 0) {
+                        Toast.makeText(context, updatedSuccessMsg, Toast.LENGTH_SHORT).show()
+                    }
                 }
             },
             onIgnore = { viewModel.ignorePendingSlotDiffs() },

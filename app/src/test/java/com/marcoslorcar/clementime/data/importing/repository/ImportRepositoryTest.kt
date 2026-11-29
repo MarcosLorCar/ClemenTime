@@ -639,4 +639,122 @@ class ImportRepositoryTest {
         assertTrue("lastKnownScheduleHash must not advance on hash mismatch", recordedHashes.isEmpty())
         assertEquals(false, syncTimestampSaved)
     }
+
+    @Test
+    fun applySlotDiffs_archivesDiscontinuedSubjectWithoutDeletingSlotsOrNotes() = runTest {
+        val oldSubject = Subject(
+            id = 10L,
+            code = "OldProg1",
+            name = "Programación Antigua",
+            color = 0xFF4CAF50.toInt(),
+            courseGroup = "1A",
+            isActive = true,
+            notes = "Apuntes del examen final",
+            semester = 1
+        )
+        val existingSlot = ClassSlot(
+            id = 100L,
+            subjectId = 10L,
+            dayOfWeek = java.time.DayOfWeek.MONDAY,
+            startTime = java.time.LocalTime.of(8, 30),
+            endTime = java.time.LocalTime.of(10, 0),
+            entryType = EntryType.THEORY
+        )
+        val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(oldSubject, listOf(existingSlot))))
+        val repository = ImportRepository(dao = fakeDao)
+
+        val newSyllabusSlots = listOf(
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "1C",
+                dia = "Martes",
+                horaInicio = "10:00",
+                horaFin = "11:30",
+                codigo = "NewProg1",
+                asignatura = "Programación Moderna I",
+                tipo = "teoría",
+                aula = "A2.1"
+            )
+        )
+
+        val diffs = ScheduleDiffChecker.findDiffs(
+            existingSubjects = listOf(SubjectWithSlots(oldSubject, listOf(existingSlot))),
+            remoteSlots = newSyllabusSlots,
+            currentSemester = 1
+        )
+        assertEquals(1, diffs.size)
+        assertTrue(diffs.single().isSubjectMissingUpstream)
+
+        val applied = repository.applySlotDiffs(
+            diffs = diffs,
+            remoteSlots = newSyllabusSlots,
+            semester = 1
+        )
+
+        assertEquals(1, applied)
+        assertEquals(false, fakeDao.updatedActiveStatus[10L])
+        assertTrue("Slots must not be wiped when archiving a discontinued subject", fakeDao.upsertedSubjects.isEmpty())
+        assertEquals(1, fakeDao.slots.size)
+        assertEquals("Apuntes del examen final", fakeDao.subjects.single().notes)
+        assertTrue("No active subjects remain in semester 1", repository.getExistingActiveSubjects(1).isEmpty())
+    }
+
+    @Test
+    fun applySlotDiffs_doesNotArchiveWhenDiffNotFlaggedMissingOrSemesterRemoteIsEmpty() = runTest {
+        val existingSubject = Subject(
+            id = 10L,
+            code = "FunProg1",
+            name = "Fundamentos de Programación 1",
+            color = 0xFF4CAF50.toInt(),
+            courseGroup = "1A",
+            isActive = true,
+            semester = 1
+        )
+        val existingSlot = ClassSlot(
+            id = 100L,
+            subjectId = 10L,
+            dayOfWeek = java.time.DayOfWeek.MONDAY,
+            startTime = java.time.LocalTime.of(8, 30),
+            endTime = java.time.LocalTime.of(10, 0),
+            entryType = EntryType.THEORY
+        )
+        val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(existingSubject, listOf(existingSlot))))
+        val repository = ImportRepository(dao = fakeDao)
+
+        // 1) A non-discontinued diff whose subject unexpectedly fails to match must NOT deactivate it.
+        val unexpectedMismatchDiff = listOf(
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "FunProg1",
+                subjectName = "Fundamentos de Programación 1",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                subjectKey = ScheduleDiffChecker.subjectKey("FunProg1", "Fundamentos de Programación 1", "1A"),
+                isSubjectMissingUpstream = false
+            )
+        )
+        val otherSubjectRemote = listOf(
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "1C",
+                dia = "Martes",
+                horaInicio = "10:00",
+                horaFin = "11:30",
+                codigo = "OtherSubj",
+                asignatura = "Otra Asignatura",
+                tipo = "teoría"
+            )
+        )
+        assertEquals(0, repository.applySlotDiffs(unexpectedMismatchDiff, otherSubjectRemote, semester = 1))
+        assertTrue(fakeDao.updatedActiveStatus.isEmpty())
+
+        // 2) Even if flagged missing upstream, a remote payload with zero slots for the target semester must NOT archive.
+        val flaggedMissingDiff = listOf(
+            unexpectedMismatchDiff.single().copy(
+                changeType = com.marcoslorcar.clementime.utils.DiffType.REMOVED,
+                isSubjectMissingUpstream = true
+            )
+        )
+        val wrongSemesterRemote = listOf(otherSubjectRemote.single().copy(cuatrimestre = "2C"))
+        assertEquals(0, repository.applySlotDiffs(flaggedMissingDiff, wrongSemesterRemote, semester = 1))
+        assertTrue(fakeDao.updatedActiveStatus.isEmpty())
+    }
 }
