@@ -1,7 +1,7 @@
 # Exams Support — Architecture & Design Specification
 
-> **Status:** Planned design specification (not yet implemented).
-> Do not treat Room v3, `exams.json`, or `Quiz` toggle behavior described below as live until the implementation PR lands and updates `.agents/skills/*/SKILL.md`.
+> **Status:** Implemented (live).
+> Room v3 (`Exam`, `ExamDao`, `MIGRATION_2_3`), `schedules/dist/<uni>/<fac>/exams.json`, catalog v2 `exams` block, `hash_exams` FCM delivery, and the `Quiz` mode toggle in `SubjectsScreen` / per-subject section in `AddEditSubjectScreen` are live. See `.agents/skills/{schedule-pipeline,room-and-data,widget-and-workers}/SKILL.md` for concise subsystem rules.
 
 ## 1. Overview & Goals
 
@@ -209,7 +209,7 @@ Extend `FacultyCatalogEntry` in `schedules_catalog.json` with an optional `exams
 
 ### 3.1. Room Schema (`DB v2 → v3`)
 
-Add an `Exam` entity (`tableName = "exams"`) with explicit `MIGRATION_2_3` registered in **both** [`AppDatabase.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/AppDatabase.kt) and [`DatabaseModule.kt`](../app/src/main/java/com/marcoslorcar/clementime/di/DatabaseModule.kt), plus corresponding methods in [`ScheduleDao.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/ScheduleDao.kt) and [`FakeScheduleDao.kt`](../app/src/test/java/com/marcoslorcar/clementime/testing/FakeScheduleDao.kt).
+Add an `Exam` entity (`tableName = "exams"`, with a `UNIQUE` index on `(subjectId, remoteKey)` and `ExamWithSubject` projection) with explicit `MIGRATION_2_3` registered in **both** [`AppDatabase.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/AppDatabase.kt) and [`DatabaseModule.kt`](../app/src/main/java/com/marcoslorcar/clementime/di/DatabaseModule.kt), plus [`ExamDao.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/ExamDao.kt) (extended by [`ScheduleDao.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/ScheduleDao.kt)) and mirrored in [`FakeScheduleDao.kt`](../app/src/test/java/com/marcoslorcar/clementime/testing/FakeScheduleDao.kt).
 
 | Column | Kotlin Type | Notes |
 | --- | --- | --- |
@@ -218,7 +218,7 @@ Add an `Exam` entity (`tableName = "exams"`) with explicit `MIGRATION_2_3` regis
 | `convocatoria` | `String` | e.g., `"Ordinaria"`, `"Extraordinaria"`, `"Parcial"`, or custom label |
 | `date` | `LocalDate` | Stored via Room type converter (`ISO_LOCAL_DATE`) |
 | `startTime` | `LocalTime` | Stored via existing Room `LocalTime` converter |
-| `rooms` | `String` | Comma-separated or newline-joined classroom names (formatted cleanly in UI) |
+| `rooms` | `String` | Newline-joined classroom names for synced official exams (`aulas.joinToString("\n")`); free-text for manual exams (formatted cleanly in UI) |
 | `notes` | `String` | Optional free-text notes (used by manual exams; default `""`) |
 | `isFromRemote` | `Boolean` | `true` for faculty-synced official exams, `false` for manual exams |
 | `remoteKey` | `String?` | Deterministic key (`<convocatoria_id>:<codigo>`) for synced exams; `null` for manual exams |
@@ -236,15 +236,15 @@ Add an `Exam` entity (`tableName = "exams"`) with explicit `MIGRATION_2_3` regis
 
 ### 3.3. DataStore & Background Sync Lifecycle
 
-Add a DataStore key `last_known_exams_hash` in [`SettingsRepository.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/SettingsRepository.kt) (cleared when unlinking/switching faculties).
+Add DataStore keys `last_known_exams_hash` and `exams_import_needs_sync` (recovery flag set if import-time exam sync fails so background sync retries even when the remote hash matches) in [`SettingsRepository.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/SettingsRepository.kt); both are cleared when unlinking/switching faculties.
 
 1. **At subject import time (`ImportRepository`)**:
-   - If the selected faculty in `schedules_catalog.json` defines `exams`, download and SHA-256-verify `exams.json` via `RemoteScheduleFetcher` and insert matching remote exams for imported subjects (matching `Subject.code in exam.codigos` and `Subject.semester == TermCodeParser.parse(exam.periodo)`).
+   - If the selected faculty in `schedules_catalog.json` defines `exams`, download and SHA-256-verify `exams.json` via `RemoteScheduleFetcher` and reconcile matching remote exams via `ExamDao.reconcileRemoteExams` / `ExamSyncReconciler` (matching `Subject.code in exam.codigos` and `Subject.semester == TermCodeParser.parseTermIndex(exam.periodo)`). If download/verification fails, `exams_import_needs_sync` is set to `true` for later recovery.
 2. **Background & automatic sync (`ClemenTimeFirebaseMessagingService` + `ScheduleUpdateWorker`)**:
-   - `ClemenTimeFirebaseMessagingService` checks `hash_exams` alongside `hash_{term}` and enqueues expedited `ScheduleUpdateWorker` when it differs from `last_known_exams_hash`.
+   - `ClemenTimeFirebaseMessagingService` checks `hash_exams` (and `exams_import_needs_sync`) alongside `hash_{term}` and enqueues expedited `ScheduleUpdateWorker` when it differs from `last_known_exams_hash` or recovery is pending.
    - `ScheduleUpdateWorker` checks the linked faculty's `exams.hash`:
      - If `last_known_exams_hash` is absent (e.g., existing ESI user upgrading to the version with exam support), it **backfills** exams for all currently stored matching subjects without firing a noisy "changed" alert.
-     - On subsequent hash changes, it silently updates remote exams (inserting new ones, updating changed date/time/rooms, removing remote exams dropped upstream while keeping `isHidden` flags and all manual exams intact).
+     - On subsequent hash changes, `ExamSyncReconciler` reconciles remote exams (inserting new ones, updating changed date/time/rooms, removing remote exams dropped upstream while keeping `isHidden` flags and all manual exams intact).
      - If any **upcoming, non-hidden** official exam for an **active** subject changed its `date`, `startTime`, or `rooms`, post a concise notification summarizing the change.
    - Hash verification failures follow the same `ScheduleHashMismatchException` → `Result.retry()` path as schedules and do not advance `last_known_exams_hash`.
 
