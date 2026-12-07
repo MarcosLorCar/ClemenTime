@@ -129,3 +129,5 @@ processes ESI's cached input, and a positional JSON file selects a local input.
 See the [modular pipeline contract](modular_schedule_pipeline.md) and
 [pipeline diagrams](pipeline_diagrams.md) for the adapter boundary, declarative
 per-adapter `config.json`, multi-faculty architecture, and public format.
+For the planned ingestion of ESI's `examenes.json` endpoint and `mappings.json`
+subject-name alignment, see [exams architecture & design](exams_architecture_and_design.md).

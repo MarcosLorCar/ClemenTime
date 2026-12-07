@@ -129,5 +129,7 @@ Next planned faculty onboarding (ESII Albacete theory + lab sources) is tracked
 in [Issue #57](https://github.com/MarcosLorCar/ClemenTime/issues/57).
 
 See the [ESI operating guide](esi_api_schedule_pipeline.md) for ESI-specific
-normalization rules and commands, and [pipeline diagrams](pipeline_diagrams.md)
-for the visual architecture walkthrough.
+normalization rules and commands, [pipeline diagrams](pipeline_diagrams.md)
+for the visual architecture walkthrough, and the
+[planned exams architecture & design spec](exams_architecture_and_design.md)
+for the upcoming faculty-agnostic exam feed extension.
