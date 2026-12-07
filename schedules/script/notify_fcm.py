@@ -90,6 +90,9 @@ def build_fcm_messages(
                 term_hash = term.get("hash")
                 if term_id and term_hash:
                     data[f"hash_{term_id}"] = str(term_hash)
+            exams = faculty.get("exams")
+            if isinstance(exams, dict) and exams.get("hash"):
+                data["hash_exams"] = str(exams["hash"])
 
             messages.append({
                 "message": {

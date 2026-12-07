@@ -7,6 +7,7 @@ from pathlib import Path
 from ...config import FacultyConfig, load_faculty_config
 from ...contract import (
     Candidate,
+    FacultyExams,
     FacultyKey,
     FacultySchedule,
     FacultySpec,
@@ -15,6 +16,7 @@ from ...contract import (
     Unchanged,
 )
 from . import source
+from .exams import normalize_exams
 from .normalize import normalize
 
 CONFIG_PATH = Path(__file__).with_name("config.json")
@@ -39,10 +41,37 @@ class EsiAdapter:
     mappings_path: Path = Path(__file__).with_name("mappings.json")
     url: str = field(default_factory=_default_source_url)
     key: FacultyKey = ESI_KEY
+    exams_url: str | None = None
 
     @property
     def cached_input(self) -> Path:
         return self.input_dir / "schedules.json"
+
+    @property
+    def cached_exams(self) -> Path:
+        return self.input_dir / "esi_exams.json"
+
+    @property
+    def exams_enabled(self) -> bool:
+        return self.exams_url is not None
+
+    def acquire_exams(self, *, force: bool) -> Candidate[bytes] | Unchanged | SourceFailure:
+        if self.exams_url is None:
+            return SourceFailure("No exams_source_url is configured for ESI.")
+        return source.acquire(
+            self.exams_url,
+            self.cached_exams,
+            self.input_dir / "esi_exams_meta.json",
+            force=force,
+            validate=source.require_exam_feed,
+            label="ESI exams",
+        )
+
+    def read_local_exams(self) -> Candidate[bytes] | SourceFailure:
+        return source.read_local(self.cached_exams)
+
+    def normalize_exams(self, payload: bytes, spec: FacultySpec) -> FacultyExams | ParseFailure:
+        return normalize_exams(payload, spec, self.mappings_path)
 
     def acquire(self, *, force: bool) -> Candidate[bytes] | Unchanged | SourceFailure:
         return source.acquire(self.url, self.cached_input, self.input_dir / "esi_meta.json", force=force)

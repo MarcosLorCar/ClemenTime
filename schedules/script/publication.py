@@ -78,8 +78,8 @@ def _prepare_faculty_update(
     explicit_removals: set[str],
     *,
     index_only: bool,
-) -> tuple[dict | None, list[dict] | None, dict[str, bytes], set[str], tuple[str, ...]]:
-    """Build the catalog entry, legacy index entries, files to write/remove, and changed periods for one faculty."""
+) -> tuple[dict | None, list[dict] | None, dict[str, bytes], set[str], tuple[str, ...], bool]:
+    """Build the catalog entry, legacy index entries, files to write/remove, changed periods, and exams-changed flag."""
     previous_terms: dict[str, dict] = {}
     if isinstance(previous_faculty, dict) and isinstance(previous_faculty.get("terms"), list):
         for item in previous_faculty["terms"]:
@@ -152,24 +152,65 @@ def _prepare_faculty_update(
 
     if not terms:
         if index_only and previous_faculty is None and not previous_terms:
-            return None, None, {}, set(), ()
+            return None, None, {}, set(), (), False
         if previous_terms and set(previous_terms).issubset(explicit_removals):
             changed_periods = tuple(sorted(prev_hashes))
-            return None, ([] if spec.legacy_index else None), {}, files_to_remove, changed_periods
+            return None, ([] if spec.legacy_index else None), {}, files_to_remove, changed_periods, False
         raise ValueError(f"No schedule files available for {spec.key}.")
+
+    exams_entry, exams_changed = _prepare_exams_entry(
+        spec, dist, today, faculty_schedules, previous_faculty, staged_schedules
+    )
 
     faculty: dict[str, object] = {"id": spec.key.faculty_id, "name": spec.faculty_name}
     for field in ("fcm_topic_prefix", "subgroups_label", "period_type", "period_count"):
         value = getattr(spec, field)
         if value is not None:
             faculty[field] = value
+    if exams_entry is not None:
+        faculty["exams"] = exams_entry
     faculty["terms"] = terms
 
     all_period_ids = sorted(set(prev_hashes) | set(new_hashes))
     changed_periods = tuple(
         period_id for period_id in all_period_ids if prev_hashes.get(period_id) != new_hashes.get(period_id)
     )
-    return faculty, (legacy if spec.legacy_index else None), staged_schedules, files_to_remove, changed_periods
+    return faculty, (legacy if spec.legacy_index else None), staged_schedules, files_to_remove, changed_periods, exams_changed
+
+
+def _prepare_exams_entry(
+    spec: FacultySpec,
+    dist: Path,
+    today: date,
+    faculty_files: Mapping[str, bytes],
+    previous_faculty: dict | None,
+    staged: dict[str, bytes],
+) -> tuple[dict[str, str] | None, bool]:
+    """Build the optional catalog `exams` block, retaining the published file when no new exams were staged."""
+    if not spec.exams_path:
+        return None, False
+    previous = previous_faculty.get("exams") if isinstance(previous_faculty, dict) else None
+    previous = previous if isinstance(previous, dict) else {}
+    content = faculty_files.get(spec.exams_path)
+    if content is not None:
+        staged[spec.exams_path] = content
+    else:
+        try:
+            content = (dist / spec.exams_path).read_bytes()
+        except FileNotFoundError:
+            if previous:
+                raise ValueError(
+                    f"Previously published exams for {spec.key} are missing at {spec.exams_path!r}."
+                ) from None
+            return None, False
+    digest = hashlib.sha256(content).hexdigest()
+    unchanged = previous.get("hash") == digest
+    entry = {
+        "path": spec.exams_path,
+        "hash": digest,
+        "updatedTime": (previous.get("updatedTime") if unchanged else None) or today.isoformat(),
+    }
+    return entry, not unchanged
 
 
 def _apply_staged_changes(
@@ -261,7 +302,7 @@ def publish_batch(
 
     staged_files: dict[str, bytes] = {}
     staged_removals: set[str] = set()
-    faculty_plan: list[tuple[FacultySpec, tuple[str, ...], tuple[str, ...], tuple[str, ...], bool]] = []
+    faculty_plan: list[tuple[FacultySpec, tuple[str, ...], tuple[str, ...], tuple[str, ...], bool, bool]] = []
     failed_outcomes: list[FacultyOutcome] = []
     catalog_touched = False
 
@@ -282,15 +323,17 @@ def publish_batch(
             )
 
         try:
-            updated_faculty, legacy_entries, fac_writes, fac_removals, changed_periods = _prepare_faculty_update(
-                spec=spec,
-                dist=dist_resolved,
-                today=today,
-                faculty_schedules=schedules_by_faculty.get(spec.key, {}),
-                previous_faculty=previous_faculty,
-                legacy_previous_terms=legacy_previous_terms,
-                explicit_removals=explicit_removals,
-                index_only=index_only,
+            updated_faculty, legacy_entries, fac_writes, fac_removals, changed_periods, exams_changed = (
+                _prepare_faculty_update(
+                    spec=spec,
+                    dist=dist_resolved,
+                    today=today,
+                    faculty_schedules=schedules_by_faculty.get(spec.key, {}),
+                    previous_faculty=previous_faculty,
+                    legacy_previous_terms=legacy_previous_terms,
+                    explicit_removals=explicit_removals,
+                    index_only=index_only,
+                )
             )
         except (OSError, ValueError, KeyError, TypeError) as error:
             if not isolate_failures:
@@ -315,7 +358,7 @@ def publish_batch(
             if legacy_entries is not None:
                 staged_files[LEGACY_INDEX] = json_bytes(legacy_entries, trailing_newline=True)
             staged_removals.update(fac_removals)
-            faculty_plan.append((spec, changed_periods, (), tuple(sorted(fac_removals)), False))
+            faculty_plan.append((spec, changed_periods, (), tuple(sorted(fac_removals)), False, False))
             continue
 
         if university is None:
@@ -336,7 +379,7 @@ def publish_batch(
         if legacy_entries is not None:
             staged_files[LEGACY_INDEX] = json_bytes(legacy_entries, trailing_newline=True)
 
-        faculty_plan.append((spec, changed_periods, tuple(sorted(fac_writes)), tuple(sorted(fac_removals)), True))
+        faculty_plan.append((spec, changed_periods, tuple(sorted(fac_writes)), tuple(sorted(fac_removals)), True, exams_changed))
 
     if not faculty_plan:
         return BatchResult(outcomes=tuple(failed_outcomes))
@@ -351,12 +394,12 @@ def publish_batch(
     outcomes_by_key: dict[FacultyKey, FacultyOutcome] = {outcome.key: outcome for outcome in failed_outcomes}
     changed_schedule_faculties: list[FacultyKey] = []
 
-    for spec, changed_periods, planned_writes, planned_removals, is_active_in_catalog in faculty_plan:
+    for spec, changed_periods, planned_writes, planned_removals, is_active_in_catalog, exams_changed in faculty_plan:
         fac_written = tuple(path for path in planned_writes if path in written_files)
         fac_removed = tuple(path for path in planned_removals if path in removed_files)
-        if changed_periods and is_active_in_catalog:
+        if (changed_periods or exams_changed) and is_active_in_catalog:
             changed_schedule_faculties.append(spec.key)
-        status = "published" if (changed_periods or fac_written or fac_removed) else "unchanged"
+        status = "published" if (changed_periods or exams_changed or fac_written or fac_removed) else "unchanged"
         outcomes_by_key[spec.key] = FacultyOutcome(
             key=spec.key,
             status=status,

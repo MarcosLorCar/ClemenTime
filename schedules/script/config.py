@@ -14,6 +14,7 @@ from .contract import FacultyKey, FacultySpec, PeriodSpec, default_period_path
 class FacultyConfig:
     spec: FacultySpec
     source_url: str
+    exams_source_url: str | None
     raw: Mapping[str, Any]
 
 
@@ -58,6 +59,10 @@ def load_faculty_config(path: Path, today: date) -> FacultyConfig:
         )
 
     removed_raw = data.get("removed_periods") or ()
+    exams_source_url = str(data.get("exams_source_url") or "").strip() or None
+    exams_path = str(data.get("exams_path") or "").strip() or None
+    if (exams_source_url is None) != (exams_path is None):
+        raise ValueError(f"'exams_source_url' and 'exams_path' must be configured together in {path}.")
     spec = FacultySpec(
         key=key,
         university_name=str(data["university_name"]),
@@ -69,10 +74,11 @@ def load_faculty_config(path: Path, today: date) -> FacultyConfig:
         period_count=data.get("period_count"),
         legacy_index=bool(data.get("legacy_index", False)),
         removed_periods=tuple(str(pid) for pid in removed_raw),
+        exams_path=exams_path,
     )
 
     source_url = str(data.get("source_url") or "").strip()
     if not source_url:
         raise ValueError(f"Missing non-empty 'source_url' in {path}.")
 
-    return FacultyConfig(spec=spec, source_url=source_url, raw=data)
+    return FacultyConfig(spec=spec, source_url=source_url, exams_source_url=exams_source_url, raw=data)

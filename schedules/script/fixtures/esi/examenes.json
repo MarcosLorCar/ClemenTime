@@ -1,0 +1,33 @@
+{
+  "metadata": {
+    "titulo": "Exámenes Grado Ingeniería Informática - ESI",
+    "cursoAcademico": "2026/2027"
+  },
+  "convocatorias": [
+    {
+      "id": "ord-2c",
+      "nombre": "Ordinaria - Segundo Cuatrimestre",
+      "convocatoria": "Ordinaria",
+      "cuatrimestre": "Segundo cuatrimestre",
+      "fechaInicio": "2027-05-20",
+      "fechaFin": "2027-06-20",
+      "examenes": [
+        {"id": 20, "subject": "Diseño VLSI", "date": "2027-05-24", "time": "12:00", "course": "4", "type": "Optativa", "rooms": "0.04"},
+        {"id": 21, "subject": "Álgebra y Matemática Discreta", "date": "2027-05-21", "time": "9:00", "course": "1", "type": "Obligatoria", "rooms": "Ada Lovelace, , -1.22 "}
+      ]
+    },
+    {
+      "id": "ord-1c",
+      "nombre": "Ordinaria - Primer Cuatrimestre",
+      "convocatoria": "Ordinaria",
+      "cuatrimestre": "Primer cuatrimestre",
+      "fechaInicio": "2026-12-17",
+      "fechaFin": "2027-01-13",
+      "examenes": [
+        {"id": 2, "subject": "Fundamentos de Gestión Empresarial", "date": "2026-12-21", "time": "16:00", "course": "3", "type": "Obligatoria", "rooms": "0.04"},
+        {"id": 1, "subject": "Fundamentos de la Programación I", "date": "2026-12-17", "time": "9:00", "course": "1", "type": "Obligatoria", "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"},
+        {"id": 3, "subject": "Sistemas Inteligentes", "date": "2026-12-17", "time": "12:00", "course": "4", "type": "Obligatoria", "rooms": ""}
+      ]
+    }
+  ]
+}
