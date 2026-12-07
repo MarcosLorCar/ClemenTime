@@ -71,27 +71,49 @@ data class ExamSections(val upcoming: List<ExamDateGroup>, val past: List<ExamDa
 }
 
 /**
- * Groups exams by date. Upcoming (today or later) groups are chronological and carry conflict
- * information; past groups are listed most recent first and never flag conflicts.
+ * Groups [exams] by date. Upcoming (today or later) groups are chronological and carry conflict
+ * information computed against [conflictScope] (typically all visible exams in the semester so
+ * convocatoria filtering never hides a real overlap); past groups are listed most recent first
+ * and never flag conflicts.
  */
-fun buildExamSections(exams: List<ExamWithSubject>, today: LocalDate): ExamSections {
+fun buildExamSections(
+    exams: List<ExamWithSubject>,
+    today: LocalDate,
+    conflictScope: List<ExamWithSubject> = exams
+): ExamSections {
     val byDate = exams.groupBy { it.exam.date }
+    val scopeByDate = conflictScope.groupBy { it.exam.date }
     val (pastDates, upcomingDates) = byDate.keys.sorted().partition { it < today }
-    val upcoming = upcomingDates.map { date -> examDateGroup(date, byDate.getValue(date), detectConflicts = true) }
-    val past = pastDates.asReversed().map { date -> examDateGroup(date, byDate.getValue(date), detectConflicts = false) }
+    val upcoming = upcomingDates.map { date ->
+        examDateGroup(date, byDate.getValue(date), scopeByDate[date].orEmpty(), detectConflicts = true)
+    }
+    val past = pastDates.asReversed().map { date ->
+        examDateGroup(date, byDate.getValue(date), scopeByDate[date].orEmpty(), detectConflicts = false)
+    }
     return ExamSections(upcoming, past)
 }
 
-private fun examDateGroup(date: LocalDate, dayExams: List<ExamWithSubject>, detectConflicts: Boolean): ExamDateGroup {
+private fun examDateGroup(
+    date: LocalDate,
+    dayExams: List<ExamWithSubject>,
+    scopeDayExams: List<ExamWithSubject>,
+    detectConflicts: Boolean
+): ExamDateGroup {
     val sorted = dayExams.sortedWith(compareBy({ it.exam.startTime }, { it.exam.id }))
+    val visibleIds = sorted.map { it.exam.id }.toSet()
     val sameTimeIds = if (detectConflicts) {
-        sorted.groupBy { it.exam.startTime }.values.filter { it.size > 1 }.flatten().map { it.exam.id }.toSet()
+        scopeDayExams.groupBy { it.exam.startTime }
+            .values
+            .filter { it.size > 1 }
+            .flatten()
+            .map { it.exam.id }
+            .filterTo(mutableSetOf()) { it in visibleIds }
     } else {
         emptySet()
     }
     val conflict = when {
         sameTimeIds.isNotEmpty() -> ExamConflict.SAME_TIME
-        detectConflicts && sorted.size > 1 -> ExamConflict.SAME_DAY
+        detectConflicts && scopeDayExams.size > 1 -> ExamConflict.SAME_DAY
         else -> ExamConflict.NONE
     }
     return ExamDateGroup(date, sorted, conflict, sameTimeIds)

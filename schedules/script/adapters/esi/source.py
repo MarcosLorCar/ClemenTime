@@ -104,9 +104,8 @@ def acquire(
     if force or not input_exists or digest != saved.get("sha256"):
         return Candidate(content, commit_cache=commit_cache)
 
-    try:
+    def commit_metadata() -> None:
         metadata_path.parent.mkdir(parents=True, exist_ok=True)
         metadata_path.write_text(metadata_text, encoding="utf-8")
-    except OSError as error:
-        return SourceFailure(f"Could not cache {label} metadata: {error}")
-    return Unchanged()
+
+    return Unchanged(commit_cache=commit_metadata)

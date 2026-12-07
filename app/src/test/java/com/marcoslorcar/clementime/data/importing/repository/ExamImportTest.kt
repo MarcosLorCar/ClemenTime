@@ -114,6 +114,34 @@ class ExamImportTest {
         assertEquals(dao.subjects.single().id, dao.getRemoteExams().single().subjectId)
     }
 
+    @Test
+    fun transientCatalogFailureDuringImportMarksExamsForRetry() = runTest {
+        val dao = FakeScheduleDao()
+        val settings = SettingsRepository(InMemoryPreferences())
+        settings.setSelectedFaculty("university", "faculty")
+        val api = ExamFeed().apply { catalogAvailable = false }
+        settings.setLastKnownExamsHash(api.entry.hash)
+        val repository = ImportRepository(dao, apiService = api, settingsRepository = settings)
+
+        repository.importSubjects(listOf(remoteSelection()))
+
+        assertTrue(settings.examsImportNeedsSyncFlow.first())
+        assertTrue(dao.getRemoteExams().isEmpty())
+    }
+
+    @Test
+    fun catalogWithoutExamFeedDoesNotMarkRetry() = runTest {
+        val dao = FakeScheduleDao()
+        val settings = SettingsRepository(InMemoryPreferences())
+        settings.setSelectedFaculty("university", "faculty")
+        val api = ExamFeed().apply { includeExamsEntry = false }
+        val repository = ImportRepository(dao, apiService = api, settingsRepository = settings)
+
+        repository.importSubjects(listOf(remoteSelection()))
+
+        assertEquals(false, settings.examsImportNeedsSyncFlow.first())
+    }
+
     private fun remoteSelection(): SelectedSubject {
         val subject = JsonSubject("CS101-ALT", "Programming", semester = 1)
         val group = JsonGroup("A", listOf(subject))

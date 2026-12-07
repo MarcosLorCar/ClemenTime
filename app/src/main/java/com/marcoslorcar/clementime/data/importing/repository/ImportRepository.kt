@@ -118,13 +118,21 @@ class ImportRepository @Inject constructor(
         val settings = settingsRepository ?: return
         val previousFaculty = settings.getLinkedExamFaculty()
         val previousHash = settings.getLastKnownExamsHash()
-        val (baseUrl, _, entry) = fetchFacultySchedules(
+        val fetched = fetchFacultySchedules(
             rawBaseUrl = settings.githubRepoBaseUrlFlow.first(),
             facultyId = faculty.facultyId,
             universityId = faculty.universityId
-        ).getOrNull() ?: return
-        if (entry == null) return
-        val exams = remoteFetcher.downloadExamsVerified(baseUrl, entry).getOrNull()
+        ).getOrNull()
+        val entry = when {
+            fetched == null || fetched.isLegacyFallback -> null
+            fetched.exams == null -> return
+            else -> fetched.exams
+        }
+        val exams = if (fetched != null && entry != null) {
+            remoteFetcher.downloadExamsVerified(fetched.baseUrl, entry).getOrNull()
+        } else {
+            null
+        }
         settings.examSyncMutex.withLock {
             val currentFaculty = settings.getLinkedExamFaculty()
             if (!previousFaculty.matches(currentFaculty) ||
@@ -134,9 +142,11 @@ class ImportRepository @Inject constructor(
             }
             val importedHash = try {
                 // Reconcile all stored subjects before advancing the faculty-wide hash.
-                exams?.let {
-                    dao.reconcileRemoteExams(it, LocalDate.now())
+                if (entry != null && exams != null) {
+                    dao.reconcileRemoteExams(exams, LocalDate.now())
                     entry.hash
+                } else {
+                    null
                 }
             } catch (_: DateTimeParseException) {
                 // An invalid exam date or time rolls back only the exam transaction.

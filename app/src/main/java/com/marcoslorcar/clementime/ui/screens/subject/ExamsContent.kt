@@ -104,7 +104,9 @@ private fun ExamsList(
     val listState = rememberLazyListState()
     var isPastExpanded by rememberSaveable { mutableStateOf(false) }
     val today = remember(uiState.exams) { LocalDate.now() }
-    val sections = remember(uiState.filteredExams, today) { buildExamSections(uiState.filteredExams, today) }
+    val sections = remember(uiState.filteredExams, uiState.exams, today) {
+        buildExamSections(uiState.filteredExams, today, conflictScope = uiState.exams)
+    }
     val showConvocatoria = uiState.examConvocatoriaFilter == null
 
     Column(modifier = modifier.fillMaxSize()) {

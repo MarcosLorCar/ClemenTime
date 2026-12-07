@@ -85,7 +85,7 @@ class Candidate(Generic[Payload]):
 
 @dataclass(frozen=True)
 class Unchanged:
-    pass
+    commit_cache: Callable[[], None] | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)

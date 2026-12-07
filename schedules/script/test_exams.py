@@ -14,6 +14,7 @@ from unittest.mock import MagicMock, patch
 import process_schedules
 from schedules.script.adapters.esi import EsiAdapter, load_config, source
 from schedules.script.adapters.esi import specification as esi_specification
+from schedules.script.adapters.esi.exams import normalize_exams
 from schedules.script.config import load_faculty_config
 from schedules.script.contract import (
     Candidate,
@@ -21,6 +22,7 @@ from schedules.script.contract import (
     ParseFailure,
     Session,
     SourceFailure,
+    Unchanged,
 )
 from schedules.script.notify_fcm import build_fcm_messages
 from schedules.script.pipeline import format_batch_summary, run_batch_pipeline, validate_specs
@@ -317,6 +319,72 @@ class EsiExamPublicationTest(unittest.TestCase):
         self.assertEqual(
             hashlib.sha256(repo_exams.read_bytes()).hexdigest(), self.catalog_exams()["hash"]
         )
+
+    def test_malformed_convocatoria_examenes_fails_validation_and_retains_previous_feed(self):
+        _run(self.adapter(_exam_candidate(self.cache)), self.dist)
+        before_bytes = (self.dist / EXAMS_PATH).read_bytes()
+        before_entry = self.catalog_exams()
+        malformed = json.loads(EXAMS_FIXTURE.read_text(encoding="utf-8"))
+        malformed["convocatorias"][0]["examenes"] = {}
+        payload = json.dumps(malformed).encode("utf-8")
+
+        parsed = normalize_exams(payload, SPEC, REAL_MAPPINGS)
+        self.assertIsInstance(parsed, ParseFailure)
+
+        with redirect_stdout(io.StringIO()):
+            result = run_batch_pipeline(
+                entries=((SPEC, self.adapter(_exam_candidate(self.cache, payload), day=2)),),
+                dist=self.dist,
+                today=date(2026, 12, 20),
+                remote=True,
+                strict=True,
+            )
+        self.assertEqual("ok", result.status)
+        self.assertEqual(before_bytes, (self.dist / EXAMS_PATH).read_bytes())
+        self.assertEqual(before_entry, self.catalog_exams())
+        self.assertIn("retained previously published exams", result.outcomes[0].warnings[0])
+
+    def test_unchanged_payload_with_new_etag_defers_metadata_write_until_commit(self):
+        payload = EXAMS_FIXTURE.read_bytes()
+        digest = hashlib.sha256(payload).hexdigest()
+        meta_path = self.cache.parent / "esi_exams_meta.json"
+        self.cache.write_bytes(payload)
+        meta_path.write_text(
+            json.dumps({"url": "https://example/exams.json", "last_modified": "", "etag": "v1", "sha256": digest}),
+            encoding="utf-8",
+        )
+
+        class _Resp:
+            def __init__(self, body: bytes, etag: str):
+                self._body = body
+                self.headers = {"ETag": etag, "Last-Modified": ""}
+
+            def read(self) -> bytes:
+                return self._body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return False
+
+        def fake_fetch(_url: str, method: str, timeout: int = 10):
+            return _Resp(b"" if method == "HEAD" else payload, etag="v2")
+
+        with patch.object(source, "fetch", side_effect=fake_fetch):
+            result = source.acquire(
+                "https://example/exams.json",
+                self.cache,
+                meta_path,
+                force=False,
+                validate=source.require_exam_feed,
+                label="test-exams",
+            )
+        self.assertIsInstance(result, Unchanged)
+        self.assertEqual("v1", json.loads(meta_path.read_text(encoding="utf-8"))["etag"])
+        self.assertIsNotNone(result.commit_cache)
+        result.commit_cache()
+        self.assertEqual("v2", json.loads(meta_path.read_text(encoding="utf-8"))["etag"])
 
 
 if __name__ == "__main__":

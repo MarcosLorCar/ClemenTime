@@ -189,27 +189,29 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             val faculty = settingsRepository.getLinkedExamFaculty()
             if (faculty.facultyId.isBlank()) return SyncResult()
 
-            val previousExamHash = if (onExamChanges != null) settingsRepository.getLastKnownExamsHash() else ""
+            val previousExamHash = settingsRepository.getLastKnownExamsHash()
             val baseUrl = settingsRepository.githubRepoBaseUrlFlow.first()
-            val (effectiveBaseUrl, summaries, exams) = importRepository.fetchFacultySchedules(
+            val fetched = importRepository.fetchFacultySchedules(
                 rawBaseUrl = baseUrl,
                 facultyId = faculty.facultyId,
                 cacheBust = true,
                 universityId = faculty.universityId
             ).getOrNull() ?: return SyncResult()
 
-            val examMismatch = if (onExamChanges != null && exams != null) {
+            val examMismatch = if (fetched.exams != null) {
                 val examResult = importRepository.syncRemoteExams(
-                    settingsRepository, faculty, effectiveBaseUrl, exams, previousExamHash, apiService
+                    settingsRepository, faculty, fetched.baseUrl, fetched.exams, previousExamHash, apiService
                 )
-                examResult.getOrNull()?.takeIf { it.isNotEmpty() }?.let(onExamChanges)
+                if (onExamChanges != null) {
+                    examResult.getOrNull()?.takeIf { it.isNotEmpty() }?.let(onExamChanges)
+                }
                 examResult.exceptionOrNull() is ScheduleHashMismatchException
             } else {
                 false
             }
             val timetableResult = performTimetableSync(
                 context, settingsRepository, importRepository, apiService,
-                effectiveBaseUrl, summaries, faculty.universityId, faculty.facultyId
+                fetched.baseUrl, fetched.terms, faculty.universityId, faculty.facultyId
             )
             return timetableResult.copy(hasTransientMismatch = timetableResult.hasTransientMismatch || examMismatch)
         }

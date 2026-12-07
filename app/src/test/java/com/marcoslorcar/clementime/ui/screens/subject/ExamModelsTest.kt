@@ -133,6 +133,22 @@ class ExamModelsTest {
     }
 
     @Test
+    fun buildExamSections_preservesCrossConvocatoriaConflictsWhenFiltered() {
+        val today = LocalDate.of(2026, 12, 15)
+        val sameDay = LocalDate.of(2026, 12, 20)
+        val official = examItem(1L, sameDay, LocalTime.of(9, 0), convocatoria = "Ordinaria", isFromRemote = true)
+        val manualSameTime = examItem(2L, sameDay, LocalTime.of(9, 0), convocatoria = "Parcial", isFromRemote = false)
+        val allSemesterExams = listOf(official, manualSameTime)
+        val filtered = filterExamsByConvocatoria(allSemesterExams, "Ordinaria")
+
+        val sections = buildExamSections(filtered, today, conflictScope = allSemesterExams)
+
+        assertEquals(1, sections.upcoming.size)
+        assertEquals(ExamConflict.SAME_TIME, sections.upcoming[0].conflict)
+        assertEquals(setOf(1L), sections.upcoming[0].sameTimeExamIds)
+    }
+
+    @Test
     fun examDayOffset_andDatePickerRoundTrip() {
         val today = LocalDate.of(2026, 12, 15)
         assertEquals(0L, examDayOffset(today, today))

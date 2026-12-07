@@ -35,6 +35,8 @@ def _subject_codes(mappings_path: Path) -> tuple[dict[str, list[str]], dict[str,
 def normalize_exams(payload: bytes, spec: FacultySpec, mappings_path: Path) -> FacultyExams | ParseFailure:
     try:
         feed = json.loads(payload.decode("utf-8"))
+        if not isinstance(feed, dict):
+            raise TypeError("Exam feed root must be a JSON object")
         convocatorias = feed["convocatorias"]
         if not isinstance(convocatorias, list):
             raise TypeError("'convocatorias' must be a list")
@@ -49,12 +51,19 @@ def normalize_exams(payload: bytes, spec: FacultySpec, mappings_path: Path) -> F
 
     try:
         for convocatoria in convocatorias:
+            if not isinstance(convocatoria, dict):
+                raise TypeError("Each convocatoria entry must be a JSON object")
             convocatoria_id = str(convocatoria["id"]).strip()
             index = _period_index(convocatoria)
             if index is None or index not in period_ids:
                 return ParseFailure(f"Exam call {convocatoria_id!r} does not map to a configured period.")
             label = str(convocatoria["convocatoria"]).strip()
-            for row in convocatoria["examenes"]:
+            examenes = convocatoria["examenes"]
+            if not isinstance(examenes, list):
+                raise TypeError(f"'examenes' for {convocatoria_id!r} must be a list")
+            for row in examenes:
+                if not isinstance(row, dict):
+                    raise TypeError(f"Exam entry in {convocatoria_id!r} must be a JSON object")
                 subject = str(row["subject"]).strip()
                 official = subject if subject in codes_by_name else names_by_lookup.get(_normalize_lookup(subject))
                 if official is None:

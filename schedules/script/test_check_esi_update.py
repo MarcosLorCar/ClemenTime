@@ -81,8 +81,12 @@ class TestEsiAcquisition(unittest.TestCase):
     def test_changed_header_with_same_body_refreshes_metadata_without_new_candidate(self):
         changed = "Wed, 28 Oct 2026 12:00:00 GMT"
         self.urlopen.side_effect = self.responses({**self.headers, "Last-Modified": changed}, self.body)
-        self.assertEqual(self.acquire(), Unchanged())
+        result = self.acquire()
+        self.assertEqual(result, Unchanged())
         self.assert_methods("HEAD", "GET")
+        self.assert_cached(self.body, self.initial_meta)
+        self.assertIsNotNone(result.commit_cache)
+        result.commit_cache()
         self.assert_cached(self.body, {**self.initial_meta, "last_modified": changed})
 
     def test_force_produces_candidate_even_with_same_headers_and_body(self):

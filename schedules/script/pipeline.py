@@ -211,7 +211,9 @@ def _stage_exams(
     """Stage optional exams without ever blocking the timetable; failures retain the published exams."""
     retained = "retained previously published exams"
     source = adapter.acquire_exams(force=force) if remote else adapter.read_local_exams()
+    deferred_commit: Callable[[], None] | None = None
     if isinstance(source, Unchanged):
+        deferred_commit = source.commit_cache
         print(f"[Source] {spec.key}: exams unchanged. Reprocessing the cached exam input.")
         source = adapter.read_local_exams()
     if isinstance(source, SourceFailure):
@@ -225,7 +227,7 @@ def _stage_exams(
             f"exams: skipped {len(exams.skipped_subjects)} subject(s) not in mappings: "
             + ", ".join(exams.skipped_subjects),
         )
-    return exams.content, source.commit_cache, warnings
+    return exams.content, source.commit_cache or deferred_commit, warnings
 
 
 def stage_faculty(
@@ -238,7 +240,9 @@ def stage_faculty(
     strict: bool = False,
 ) -> _StagedFaculty | SourceFailure | ParseFailure:
     source = adapter.acquire(force=force) if remote else adapter.read_local(fixture)
+    deferred_commit: Callable[[], None] | None = None
     if isinstance(source, Unchanged):
+        deferred_commit = source.commit_cache
         print(f"[Source] {spec.key}: Unchanged. Reprocessing the cached input with the current pipeline.")
         source = adapter.read_local(None)
     if isinstance(source, SourceFailure):
@@ -258,7 +262,10 @@ def stage_faculty(
         if exams is not None:
             serialized[spec.exams_path] = exams
     return _StagedFaculty(
-        schedules=serialized, commit_cache=source.commit_cache, exam_commit_cache=exam_commit, warnings=warnings
+        schedules=serialized,
+        commit_cache=source.commit_cache or deferred_commit,
+        exam_commit_cache=exam_commit,
+        warnings=warnings,
     )
 
 

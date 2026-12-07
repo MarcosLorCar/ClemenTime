@@ -151,7 +151,8 @@ internal class RemoteScheduleFetcher(
     data class FacultySchedules(
         val baseUrl: String,
         val terms: List<RemoteScheduleSummary>,
-        val exams: ExamsCatalogEntry? = null
+        val exams: ExamsCatalogEntry? = null,
+        val isLegacyFallback: Boolean = false
     )
 
     suspend fun fetchFacultySchedules(
@@ -218,7 +219,9 @@ internal class RemoteScheduleFetcher(
                 val response = apiService.getScheduleIndex(indexUrl)
                 val indexBody = response.body()
                 if (response.isSuccessful && indexBody != null) {
-                    return@withContext Result.success(FacultySchedules(baseUrl, indexBody))
+                    return@withContext Result.success(
+                        FacultySchedules(baseUrl, indexBody, exams = null, isLegacyFallback = true)
+                    )
                 }
             }
 

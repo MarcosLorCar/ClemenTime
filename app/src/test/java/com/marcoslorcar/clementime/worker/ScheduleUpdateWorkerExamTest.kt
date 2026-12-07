@@ -72,6 +72,31 @@ class ScheduleUpdateWorkerExamTest {
         assertEquals(listOf(existing), dao.getRemoteExams())
     }
 
+    @Test
+    fun manualPerformSyncBackfillsExamsWithoutPostingAlerts() = runTest {
+        settings.setSelectedFaculty("university", "faculty")
+        val api = ExamFeed()
+
+        ScheduleUpdateWorker.performSync(
+            context = null,
+            settingsRepository = settings,
+            importRepository = ImportRepository(dao, apiService = api),
+            apiService = api
+        )
+
+        assertEquals(api.entry.hash, settings.getLastKnownExamsHash())
+        assertEquals(LocalTime.of(9, 0), dao.getRemoteExams().single().startTime)
+    }
+
+    @Test
+    fun fcmBackfillCheckEnqueuesForLinkedOnlineUserWithNoExamHash() = runTest {
+        settings.setSelectedFaculty("university", "faculty")
+        assertTrue(FcmTopicManager.shouldEnqueueExamBackfill(settings))
+
+        settings.setLastKnownExamsHash("recorded-hash")
+        assertEquals(false, FcmTopicManager.shouldEnqueueExamBackfill(settings))
+    }
+
     private suspend fun runWorker(api: ExamFeed): Result = ScheduleUpdateWorker.runBackgroundSync(
         context = null,
         settingsRepository = settings,
