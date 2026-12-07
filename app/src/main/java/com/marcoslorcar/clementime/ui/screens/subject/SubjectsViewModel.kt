@@ -3,16 +3,21 @@ package com.marcoslorcar.clementime.ui.screens.subject
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.PeriodConfig
 import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalTime
@@ -30,13 +35,27 @@ data class SubjectsUiState(
     val isSemesterSwitcherVisible: Boolean = false,
     val isToolsVisible: Boolean = false,
     val dayStartTime: LocalTime = LocalTime.of(8, 30),
-    val dayEndTime: LocalTime = LocalTime.of(21, 30)
+    val dayEndTime: LocalTime = LocalTime.of(21, 30),
+    val isExamsMode: Boolean = false,
+    val exams: List<ExamWithSubject> = emptyList(),
+    val examConvocatoriaFilter: String? = null,
+    val isFacultyLinked: Boolean = false,
+    val hasExamFeed: Boolean = false
 ) {
     val isInSelectionMode: Boolean
         get() = isSelectionModeForced || selectedSubjectIds.isNotEmpty()
 
     val subjectsInSelectedSemester: List<SubjectWithSlots>
         get() = subjects.filter { it.subject.semester == selectedSemester }
+
+    val activeSubjectsInSelectedSemester: List<SubjectWithSlots>
+        get() = subjectsInSelectedSemester.filter { it.subject.isActive }
+
+    val examConvocatorias: List<String>
+        get() = examConvocatorias(exams)
+
+    val filteredExams: List<ExamWithSubject>
+        get() = filterExamsByConvocatoria(exams, examConvocatoriaFilter)
 
     val filteredSubjects: List<SubjectWithSlots>
         get() = subjectsInSelectedSemester
@@ -63,7 +82,12 @@ sealed interface SubjectsUiEvent {
     object ToggleSemesterSwitcher : SubjectsUiEvent
     object CloseSemesterSwitcher : SubjectsUiEvent
     object ToggleTools : SubjectsUiEvent
-
+    sealed interface ExamEvent : SubjectsUiEvent
+    object ToggleExamsMode : ExamEvent
+    data class SelectExamConvocatoria(val convocatoria: String?) : ExamEvent
+    data class SaveManualExam(val draft: ExamDraft) : ExamEvent
+    data class DeleteManualExam(val examId: Long) : ExamEvent
+    data class HideRemoteExam(val examId: Long) : ExamEvent
 }
 
 @HiltViewModel
@@ -79,6 +103,7 @@ class SubjectsViewModel @Inject constructor(
     init {
         loadSubjects()
         observeSettings()
+        observeExams()
     }
 
     private fun observeSettings() {
@@ -106,6 +131,16 @@ class SubjectsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            settingsRepository.selectedFacultyIdFlow.collect { facultyId ->
+                _uiState.update { it.copy(isFacultyLinked = facultyId.isNotBlank()) }
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.lastKnownExamsHashFlow.collect { hash ->
+                _uiState.update { it.copy(hasExamFeed = hash.isNotBlank()) }
+            }
+        }
+        viewModelScope.launch {
             combine(
                 settingsRepository.dayStartHourFlow,
                 settingsRepository.dayStartMinuteFlow,
@@ -116,6 +151,26 @@ class SubjectsViewModel @Inject constructor(
             }.collect { (start, end) ->
                 _uiState.update { it.copy(dayStartTime = start, dayEndTime = end) }
             }
+        }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeExams() {
+        viewModelScope.launch {
+            _uiState.map { it.selectedSemester }
+                .distinctUntilChanged()
+                .flatMapLatest { semester -> scheduleDao.observeVisibleExamsBySemester(semester) }
+                .collect { exams ->
+                    _uiState.update { state ->
+                        state.copy(
+                            exams = exams,
+                            examConvocatoriaFilter = resolveConvocatoriaFilter(
+                                state.examConvocatoriaFilter,
+                                examConvocatorias(exams)
+                            )
+                        )
+                    }
+                }
         }
     }
 
@@ -239,7 +294,35 @@ class SubjectsViewModel @Inject constructor(
                     )
                 }
             }
+            is SubjectsUiEvent.ExamEvent -> handleExamEvent(event)
+        }
+    }
 
+    private fun handleExamEvent(event: SubjectsUiEvent.ExamEvent) {
+        when (event) {
+            is SubjectsUiEvent.ToggleExamsMode -> {
+                _uiState.update {
+                    it.copy(
+                        isExamsMode = !it.isExamsMode,
+                        selectedSubjectIds = emptySet(),
+                        isSelectionModeForced = false
+                    )
+                }
+            }
+            is SubjectsUiEvent.SelectExamConvocatoria -> {
+                _uiState.update {
+                    it.copy(examConvocatoriaFilter = resolveConvocatoriaFilter(event.convocatoria, it.examConvocatorias))
+                }
+            }
+            is SubjectsUiEvent.SaveManualExam -> {
+                viewModelScope.launch { scheduleDao.saveManualExam(event.draft) }
+            }
+            is SubjectsUiEvent.DeleteManualExam -> {
+                viewModelScope.launch { scheduleDao.deleteManualExamById(event.examId) }
+            }
+            is SubjectsUiEvent.HideRemoteExam -> {
+                viewModelScope.launch { scheduleDao.setRemoteExamHidden(event.examId, true) }
+            }
         }
     }
 }

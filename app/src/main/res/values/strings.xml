@@ -420,4 +420,55 @@
     <string name="settings_linked_faculty_title">Linked faculty</string>
     <string name="settings_linked_faculty_none">No faculty linked yet — import an online schedule</string>
     <string name="settings_check_updates_no_faculty">Import an online schedule first to link a faculty and check for updates.</string>
+
+    <!-- Exams UI strings -->
+    <string name="exams_screen_title">Exams</string>
+    <string name="content_description_switch_to_exams">Switch to exams</string>
+    <string name="content_description_switch_to_subjects">Switch to subjects</string>
+    <string name="content_description_add_exam">Add exam</string>
+    <string name="exams_filter_all">All</string>
+    <string name="exams_past_section">Past exams (%1$d)</string>
+    <string name="exams_no_upcoming">No upcoming exams in this filter.</string>
+    <string name="exams_empty_no_subjects_title">No active subjects yet</string>
+    <string name="exams_empty_no_subjects_linked">Import your subjects from your linked faculty or add them manually to see and track exams.</string>
+    <string name="exams_empty_no_subjects_unlinked">Import a schedule or add subjects manually before scheduling exams.</string>
+    <string name="exams_empty_title">No exams yet</string>
+    <string name="exams_empty_feed_subtitle">No official exams were found for your active subjects in this period. You can still add a manual exam.</string>
+    <string name="exams_empty_manual_subtitle">Add your upcoming midterms or final exams to keep them alongside your timetable.</string>
+    <string name="exams_add_title">Add exam</string>
+    <string name="exams_edit_title">Edit exam</string>
+    <string name="exam_relative_today">Today</string>
+    <string name="exam_relative_tomorrow">Tomorrow</string>
+    <string name="exam_relative_yesterday">Yesterday</string>
+    <plurals name="exam_relative_in_days">
+        <item quantity="one">In %1$d day</item>
+        <item quantity="other">In %1$d days</item>
+    </plurals>
+    <plurals name="exam_relative_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <plurals name="exam_conflict_same_day">
+        <item quantity="one">%1$d exam on this day</item>
+        <item quantity="other">%1$d exams on this day</item>
+    </plurals>
+    <string name="exam_conflict_same_time">Exams at the same time</string>
+    <string name="exam_detail_no_rooms">Room to be announced</string>
+    <string name="exam_detail_official_hint">Synced from official faculty schedule</string>
+    <string name="exam_action_open_subject">Open subject</string>
+    <string name="exam_action_hide">Hide exam</string>
+    <string name="exam_action_edit">Edit</string>
+    <string name="exam_action_delete">Delete</string>
+    <string name="exam_action_restore">Restore</string>
+    <string name="exam_delete_title">Delete exam?</string>
+    <string name="exam_delete_message">This manual exam will be permanently removed.</string>
+    <string name="exam_editor_subject_label">Subject</string>
+    <string name="exam_editor_convocatoria_label">Exam call (e.g. Parcial, Ordinaria)</string>
+    <string name="exam_editor_pick_date">Select date</string>
+    <string name="exam_editor_rooms_label">Room or location</string>
+    <string name="exam_editor_rooms_hint">Separate multiple rooms with commas</string>
+    <string name="exam_editor_notes_label">Notes (optional)</string>
+    <string name="subject_exams_header">Exams (%1$d)</string>
+    <string name="subject_exams_empty">No exams scheduled yet</string>
+    <string name="subject_exams_hidden_section">Hidden official exams (%1$d)</string>
 </resources>

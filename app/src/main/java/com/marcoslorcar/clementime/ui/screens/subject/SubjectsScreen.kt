@@ -1,9 +1,19 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,12 +39,15 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonMenu
@@ -42,6 +55,7 @@ import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -51,6 +65,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +73,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -108,6 +124,17 @@ fun SubjectsContent(
     var showNukeDialog by remember { mutableStateOf(false) }
     var isFabExpanded by remember { mutableStateOf(false) }
     var selectedGroupFilter by remember { mutableStateOf<String?>(null) }
+    var examSheetTarget by remember { mutableStateOf<ExamSheetTarget?>(null) }
+
+    LaunchedEffect(uiState.isExamsMode) {
+        if (uiState.isExamsMode) isFabExpanded = false
+    }
+
+    val examSubjectOptions = remember(uiState.activeSubjectsInSelectedSemester) {
+        uiState.activeSubjectsInSelectedSemester.map {
+            ExamSubjectOption(it.subject.id, it.subject.name, it.subject.color)
+        }
+    }
     
     val subjectsListState = rememberLazyListState()
 
@@ -187,11 +214,18 @@ fun SubjectsContent(
         topBar = {
             Column {
                 ClemenTimeTopBar(
-                    title = if (uiState.isInSelectionMode) 
-                        pluralStringResource(R.plurals.selected_count_simple, uiState.selectedSubjectIds.size, uiState.selectedSubjectIds.size)
-                        else stringResource(R.string.subjects_screen_title),
+                    title = when {
+                        uiState.isInSelectionMode -> pluralStringResource(
+                            R.plurals.selected_count_simple,
+                            uiState.selectedSubjectIds.size,
+                            uiState.selectedSubjectIds.size
+                        )
+                        uiState.isExamsMode -> stringResource(R.string.exams_screen_title)
+                        else -> stringResource(R.string.subjects_screen_title)
+                    },
                     onMenuClick = if (uiState.isInSelectionMode) null else onMenuClick,
                     onNavigateBack = if (uiState.isInSelectionMode) { { onEvent(SubjectsUiEvent.ClearSelection) } } else null,
+                    animateTitle = !uiState.isInSelectionMode,
                     actions = {
                         if (uiState.isInSelectionMode) {
                             if (uiState.selectedSubjectIds.isNotEmpty()) {
@@ -214,25 +248,62 @@ fun SubjectsContent(
                                 )
                             }
                         } else {
-                            if (uiState.subjects.isNotEmpty()) {
-                                if (uiState.periodConfig.count > 1) {
-                                    IconButton(onClick = { onEvent(SubjectsUiEvent.ToggleSemesterSwitcher) }) {
-                                        Icon(
-                                            imageVector = Icons.Default.DateRange,
-                                            contentDescription = stringResource(R.string.content_description_toggle_semester_switcher),
-                                            tint = if (uiState.isSemesterSwitcherVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                    }
-                                }
-                                IconButton(onClick = { onEvent(SubjectsUiEvent.ToggleTools) }) {
+                            FilledTonalIconToggleButton(
+                                checked = uiState.isExamsMode,
+                                onCheckedChange = { onEvent(SubjectsUiEvent.ToggleExamsMode) },
+                                colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+                                    containerColor = Color.Transparent,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            ) {
+                                AnimatedContent(
+                                    targetState = uiState.isExamsMode,
+                                    transitionSpec = {
+                                        (fadeIn(tween(MODE_TRANSITION_MS)) +
+                                            scaleIn(initialScale = 0.85f, animationSpec = tween(MODE_TRANSITION_MS)))
+                                            .togetherWith(
+                                                fadeOut(tween(MODE_TRANSITION_MS)) +
+                                                    scaleOut(targetScale = 0.85f, animationSpec = tween(MODE_TRANSITION_MS))
+                                            )
+                                    },
+                                    label = "quizToggleIcon"
+                                ) { isExams ->
                                     Icon(
-                                        imageVector = Icons.Default.FilterList,
-                                        contentDescription = stringResource(R.string.content_description_tools),
-                                        tint = if (uiState.isToolsVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        imageVector = if (isExams) Icons.Filled.Quiz else Icons.Outlined.Quiz,
+                                        contentDescription = stringResource(
+                                            if (isExams) R.string.content_description_switch_to_subjects
+                                            else R.string.content_description_switch_to_exams
+                                        )
                                     )
                                 }
-                                IconButton(onClick = { showNukeDialog = true }) {
-                                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.content_description_nuke_all), tint = MaterialTheme.colorScheme.error)
+                            }
+                            if (uiState.periodConfig.count > 1 && (uiState.isExamsMode || uiState.subjects.isNotEmpty())) {
+                                IconButton(onClick = { onEvent(SubjectsUiEvent.ToggleSemesterSwitcher) }) {
+                                    Icon(
+                                        imageVector = Icons.Default.DateRange,
+                                        contentDescription = stringResource(R.string.content_description_toggle_semester_switcher),
+                                        tint = if (uiState.isSemesterSwitcherVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                            AnimatedVisibility(
+                                visible = !uiState.isExamsMode && uiState.subjects.isNotEmpty(),
+                                enter = fadeIn(tween(MODE_TRANSITION_MS)) + expandHorizontally(),
+                                exit = fadeOut(tween(MODE_TRANSITION_MS)) + shrinkHorizontally()
+                            ) {
+                                Row {
+                                    IconButton(onClick = { onEvent(SubjectsUiEvent.ToggleTools) }) {
+                                        Icon(
+                                            imageVector = Icons.Default.FilterList,
+                                            contentDescription = stringResource(R.string.content_description_tools),
+                                            tint = if (uiState.isToolsVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                    IconButton(onClick = { showNukeDialog = true }) {
+                                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.content_description_nuke_all), tint = MaterialTheme.colorScheme.error)
+                                    }
                                 }
                             }
                         }
@@ -255,8 +326,14 @@ fun SubjectsContent(
         },
         floatingActionButton = {
             if (uiState.isInSelectionMode) return@Scaffold
-            
-            if (uiState.subjects.size >= 2) {
+
+            if (uiState.isExamsMode) {
+                if (uiState.activeSubjectsInSelectedSemester.isNotEmpty()) {
+                    FloatingActionButton(onClick = { examSheetTarget = ExamSheetTarget.Editor(null) }) {
+                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.content_description_add_exam))
+                    }
+                }
+            } else if (uiState.subjects.size >= 2) {
                 FloatingActionButtonMenu(
                     expanded = isFabExpanded,
                     button = {
@@ -297,11 +374,25 @@ fun SubjectsContent(
             }
         }
     ) { padding ->
-        Column(
+        Crossfade(
+            targetState = uiState.isExamsMode,
+            animationSpec = tween(MODE_TRANSITION_MS),
+            label = "subjectsExamsBody",
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
-        ) {
+        ) { isExamsMode ->
+            if (isExamsMode) {
+                ExamsContent(
+                    uiState = uiState,
+                    onSelectConvocatoria = { onEvent(SubjectsUiEvent.SelectExamConvocatoria(it)) },
+                    onExamClick = { examSheetTarget = ExamSheetTarget.Detail(it) },
+                    onAddExam = { examSheetTarget = ExamSheetTarget.Editor(null) },
+                    onNavigateToImport = onNavigateToImport,
+                    onAddSubject = { onNavigateToAddEditSubject(null) }
+                )
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = uiState.isToolsVisible,
                 enter = expandVertically(),
@@ -478,10 +569,24 @@ fun SubjectsContent(
                     }
                 }
             }
+                }
+            }
         }
     }
+
+    ExamSheetHost(
+        target = examSheetTarget,
+        subjectOptions = examSubjectOptions,
+        isSubjectLocked = false,
+        onTargetChange = { examSheetTarget = it },
+        onSaveExam = { onEvent(SubjectsUiEvent.SaveManualExam(it)) },
+        onDeleteExam = { onEvent(SubjectsUiEvent.DeleteManualExam(it)) },
+        onHideExam = { onEvent(SubjectsUiEvent.HideRemoteExam(it)) },
+        onOpenSubject = { subjectId -> onNavigateToAddEditSubject(subjectId) }
+    )
 }
 
+private const val MODE_TRANSITION_MS = 180
 private const val INACTIVE_FILTER_KEY = "__INACTIVE__"
 
 private fun Collection<SubjectWithSlots>.calculateToggleState(selectedIds: Set<Long>): ToggleableState {

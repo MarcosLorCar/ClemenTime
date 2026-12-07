@@ -1,5 +1,10 @@
 package com.marcoslorcar.clementime.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
@@ -19,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.marcoslorcar.clementime.R
 
+private const val TITLE_FADE_MILLIS = 150
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ClemenTimeTopBar(
@@ -27,11 +34,25 @@ fun ClemenTimeTopBar(
     onMenuClick: (() -> Unit)? = null,
     onNavigateBack: (() -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    animateTitle: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     TopAppBar(
         title = {
-            if (subtitle.isNullOrBlank()) {
+            if (subtitle.isNullOrBlank() && animateTitle) {
+                AnimatedContent(
+                    targetState = title,
+                    transitionSpec = { fadeIn(tween(TITLE_FADE_MILLIS)) togetherWith fadeOut(tween(TITLE_FADE_MILLIS)) },
+                    label = "topBarTitle"
+                ) { animatedTitle ->
+                    Text(
+                        text = animatedTitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                }
+            } else if (subtitle.isNullOrBlank()) {
                 Text(
                     text = title,
                     maxLines = 1,
