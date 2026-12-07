@@ -87,6 +87,12 @@ object FcmTopicManager {
             },
             callbackScope = scope
         )
+        if (settingsRepository.syncModeFlow.first() == SyncMode.ONLINE &&
+            settingsRepository.selectedFacultyIdFlow.first().isNotBlank() &&
+            settingsRepository.examsImportNeedsSyncFlow.first()
+        ) {
+            ScheduleUpdateWorker.enqueueOneTimeWork(appContext)
+        }
     }
 
     internal suspend fun syncRegistrationInternal(

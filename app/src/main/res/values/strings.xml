@@ -369,6 +369,7 @@
     <string name="checking_updates">Checking for schedule updates…</string>
     <string name="no_schedule_updates_found">No schedule updates found.</string>
     <string name="schedule_updates_found">Schedule changes in: %1$s</string>
+    <string name="exam_updates_found">Upcoming exam details changed for %1$s</string>
 
     <!-- Developer / Debug Settings strings -->
     <string name="developer_settings_header">Developer Settings</string>

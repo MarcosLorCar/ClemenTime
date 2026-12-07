@@ -3,9 +3,13 @@ package com.marcoslorcar.clementime.data.importing.repository
 import android.content.Context
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.api.GitHubScheduleApiService
+import com.marcoslorcar.clementime.data.importing.model.ExamsCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
+import com.marcoslorcar.clementime.data.importing.model.JsonSubject
+import com.marcoslorcar.clementime.data.importing.model.RemoteExamItem
+import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
@@ -16,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import java.io.IOException
 
 class ScheduleHashMismatchException(
     val expectedHash: String,
@@ -107,7 +112,12 @@ internal class RemoteScheduleFetcher(
                 lastError = Exception("Failed to fetch remote schema: ${response.code()} ${response.message()}")
                 return null
             }
-            val rawBytes = response.body()?.bytes()
+            val rawBytes = try {
+                response.body()?.use { it.bytes() }
+            } catch (e: IOException) {
+                lastError = e
+                return null
+            }
             if (rawBytes == null || rawBytes.isEmpty()) {
                 lastError = Exception("Response body is empty")
                 return null
@@ -138,12 +148,18 @@ internal class RemoteScheduleFetcher(
         return Result.failure(lastMismatch ?: lastError ?: Exception("Failed to fetch remote schema"))
     }
 
-    suspend fun fetchRemoteSchedules(
+    data class FacultySchedules(
+        val baseUrl: String,
+        val terms: List<RemoteScheduleSummary>,
+        val exams: ExamsCatalogEntry? = null
+    )
+
+    suspend fun fetchFacultySchedules(
         rawBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
         facultyId: String? = null,
         cacheBust: Boolean = false,
         universityId: String? = null
-    ): Result<Pair<String, List<RemoteScheduleSummary>>> = withContext(Dispatchers.IO) {
+    ): Result<FacultySchedules> = withContext(Dispatchers.IO) {
         try {
             if (apiService == null) return@withContext Result.failure(Exception("Network service unavailable"))
             val baseUrl = normalizeGitHubUrl(rawBaseUrl)
@@ -161,9 +177,12 @@ internal class RemoteScheduleFetcher(
                     else -> "$baseUrl/schedules_catalog.json"
                 }
             )
-            val catalogResponse = runCatching { apiService.getScheduleCatalog(catalogUrl) }.getOrNull()
-            if (catalogResponse != null && catalogResponse.isSuccessful && catalogResponse.body() != null) {
-                val catalog = catalogResponse.body()!!
+            val catalogResponse = runCatching { apiService.getScheduleCatalog(catalogUrl) }.getOrElse {
+                if (it is CancellationException) throw it
+                null
+            }
+            val catalog = catalogResponse?.body()
+            if (catalog != null && catalogResponse.isSuccessful) {
                 val targetFaculty = if (!facultyId.isNullOrBlank()) {
                     catalog.universities
                         .filter { universityId.isNullOrBlank() || it.id.equals(universityId, ignoreCase = true) }
@@ -180,7 +199,7 @@ internal class RemoteScheduleFetcher(
                 }
 
                 val summaries = targetFaculty.terms.map { it.toRemoteSummary() }
-                return@withContext Result.success(Pair(baseUrl, summaries))
+                return@withContext Result.success(FacultySchedules(baseUrl, summaries, targetFaculty.exams))
             }
 
             // 2. Fall back to legacy flat schedules_index.json only when catalog failed and ESI is requested
@@ -199,13 +218,13 @@ internal class RemoteScheduleFetcher(
                 val response = apiService.getScheduleIndex(indexUrl)
                 val indexBody = response.body()
                 if (response.isSuccessful && indexBody != null) {
-                    return@withContext Result.success(Pair(baseUrl, indexBody))
+                    return@withContext Result.success(FacultySchedules(baseUrl, indexBody))
                 }
             }
 
             val fallbackUrl = SettingsRepository.FALLBACK_GITHUB_REPO_BASE_URL
             if (normalizeGitHubUrl(rawBaseUrl) != normalizeGitHubUrl(fallbackUrl)) {
-                fetchRemoteSchedules(fallbackUrl, facultyId, cacheBust, universityId)
+                fetchFacultySchedules(fallbackUrl, facultyId, cacheBust, universityId)
             } else {
                 val code = catalogResponse?.code() ?: 0
                 val msg = catalogResponse?.message() ?: "Unknown error"
@@ -216,7 +235,7 @@ internal class RemoteScheduleFetcher(
         } catch (e: Exception) {
             val fallbackUrl = SettingsRepository.FALLBACK_GITHUB_REPO_BASE_URL
             if (normalizeGitHubUrl(rawBaseUrl) != normalizeGitHubUrl(fallbackUrl)) {
-                fetchRemoteSchedules(fallbackUrl, facultyId, cacheBust, universityId)
+                fetchFacultySchedules(fallbackUrl, facultyId, cacheBust, universityId)
             } else {
                 Result.failure(e)
             }
@@ -243,7 +262,10 @@ internal class RemoteScheduleFetcher(
                     else -> "$baseUrl/schedules_catalog.json"
                 }
             )
-            val response = runCatching { apiService.getScheduleCatalog(catalogUrl) }.getOrNull()
+            val response = runCatching { apiService.getScheduleCatalog(catalogUrl) }.getOrElse {
+                if (it is CancellationException) throw it
+                null
+            }
             val catalogBody = response?.body()
             if (response != null && response.isSuccessful && catalogBody != null) {
                 return@withContext Result.success(Pair(baseUrl, catalogBody))
@@ -257,7 +279,10 @@ internal class RemoteScheduleFetcher(
                     else -> "$baseUrl/schedules_index.json"
                 }
             )
-            val indexResponse = runCatching { apiService.getScheduleIndex(indexUrl) }.getOrNull()
+            val indexResponse = runCatching { apiService.getScheduleIndex(indexUrl) }.getOrElse {
+                if (it is CancellationException) throw it
+                null
+            }
             val indexBody = indexResponse?.body()
             if (indexResponse != null && indexResponse.isSuccessful && indexBody != null) {
                 val terms = indexBody.map { summary ->
@@ -315,6 +340,21 @@ internal class RemoteScheduleFetcher(
         val rawJson: String,
         val slots: List<JsonFlatSlot>
     )
+
+    suspend fun downloadExamsVerified(
+        baseUrl: String,
+        entry: ExamsCatalogEntry,
+        apiServiceOverride: GitHubScheduleApiService? = null
+    ): Result<List<RemoteExamItem>> = withContext(Dispatchers.IO) {
+        if (entry.hash.isBlank()) {
+            return@withContext Result.failure(IllegalArgumentException("Exam catalog hash is empty"))
+        }
+        downloadVerifiedRawSchedule(
+            fullUrl = resolveScheduleUrl(baseUrl, entry.path),
+            expectedHash = entry.hash,
+            apiServiceOverride = apiServiceOverride
+        ).mapCatching { bytes -> json.decodeFromString<List<RemoteExamItem>>(bytes.toString(Charsets.UTF_8)) }
+    }
 
     suspend fun downloadFlatScheduleVerified(
         baseUrl: String,
@@ -384,6 +424,8 @@ internal class RemoteScheduleFetcher(
                     metadataList.add(existingEntry.copy(lastUsed = System.currentTimeMillis()))
                     cache.writeCacheMetadata(context, metadataList)
                     Result.success(schema)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     Result.failure(e)
                 }
@@ -400,6 +442,8 @@ internal class RemoteScheduleFetcher(
                     metadataList.add(existingEntry.copy(lastUsed = System.currentTimeMillis()))
                     cache.writeCacheMetadata(context, metadataList)
                     Result.success(schema)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
                 } catch (_: Exception) {
                     Result.failure(e)
                 }
@@ -408,4 +452,20 @@ internal class RemoteScheduleFetcher(
             }
         }
     }
+}
+
+internal fun ScheduleJsonSchema.withRemoteFaculty(file: ImportFile): ScheduleJsonSchema {
+    val facultyId = file.facultyId?.takeIf { it.isNotBlank() } ?: return this
+    val faculty = RemoteImportFaculty(file.universityId.orEmpty(), facultyId)
+    fun List<JsonSubject>.withFaculty() =
+        map { it.copy(remoteFaculty = faculty) }
+    return copy(
+        subjects = subjects.withFaculty(),
+        years = years.map { year ->
+            year.copy(
+                subjects = year.subjects.withFaculty(),
+                groups = year.groups.map { it.copy(subjects = it.subjects.withFaculty()) }
+            )
+        }
+    )
 }

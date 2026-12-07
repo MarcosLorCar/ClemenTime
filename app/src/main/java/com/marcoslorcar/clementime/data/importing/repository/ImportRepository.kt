@@ -10,8 +10,10 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.api.GitHubScheduleApiService
+import com.marcoslorcar.clementime.data.importing.model.ExamsCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
+import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
@@ -26,17 +28,21 @@ import com.marcoslorcar.clementime.utils.SlotDiff
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.security.MessageDigest
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 import javax.inject.Inject
 
 class ImportRepository @Inject constructor(
     private val dao: ScheduleDao,
     private val parser: JsonScheduleParser = JsonScheduleParser(),
     apiService: GitHubScheduleApiService? = null,
-    json: Json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
+    json: Json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true },
+    private val settingsRepository: SettingsRepository? = null
 ) {
     private val remoteCache = RemoteScheduleCache(json)
     private val remoteFetcher = RemoteScheduleFetcher(apiService, parser, json, remoteCache)
@@ -57,6 +63,8 @@ class ImportRepository @Inject constructor(
                     val schema = parser.parseJson(jsonString).getOrNull()
                     val title = schema?.title ?: file.name
                     list.add(ImportFile(id = file.name, title = title, fileUri = file.absolutePath))
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (_: Exception) {
                     // Skip invalid files
                 }
@@ -101,6 +109,76 @@ class ImportRepository @Inject constructor(
     }
 
     suspend fun importSubjects(selectedSubjects: List<SelectedSubject>) {
+        importTimetableSubjects(selectedSubjects)
+        val faculty = selectedSubjects.map { it.subject.remoteFaculty }.distinct().singleOrNull() ?: return
+        importFacultyExams(faculty)
+    }
+
+    private suspend fun importFacultyExams(faculty: RemoteImportFaculty) {
+        val settings = settingsRepository ?: return
+        val previousFaculty = settings.getLinkedExamFaculty()
+        val previousHash = settings.getLastKnownExamsHash()
+        val (baseUrl, _, entry) = fetchFacultySchedules(
+            rawBaseUrl = settings.githubRepoBaseUrlFlow.first(),
+            facultyId = faculty.facultyId,
+            universityId = faculty.universityId
+        ).getOrNull() ?: return
+        if (entry == null) return
+        val exams = remoteFetcher.downloadExamsVerified(baseUrl, entry).getOrNull()
+        settings.examSyncMutex.withLock {
+            val currentFaculty = settings.getLinkedExamFaculty()
+            if (!previousFaculty.matches(currentFaculty) ||
+                (faculty.matches(currentFaculty) && previousHash != settings.getLastKnownExamsHash())
+            ) {
+                return@withLock
+            }
+            val importedHash = try {
+                // Reconcile all stored subjects before advancing the faculty-wide hash.
+                exams?.let {
+                    dao.reconcileRemoteExams(it, LocalDate.now())
+                    entry.hash
+                }
+            } catch (_: DateTimeParseException) {
+                // An invalid exam date or time rolls back only the exam transaction.
+                null
+            }
+            settings.recordExamImport(faculty, importedHash)
+        }
+    }
+
+    internal suspend fun syncRemoteExams(
+        settings: SettingsRepository,
+        faculty: RemoteImportFaculty,
+        baseUrl: String,
+        entry: ExamsCatalogEntry,
+        previousHash: String,
+        apiServiceOverride: GitHubScheduleApiService?,
+        today: LocalDate = LocalDate.now()
+    ): Result<List<String>> {
+        if (previousHash.equals(entry.hash, ignoreCase = true) && !settings.examsImportNeedsSyncFlow.first()) {
+            return Result.success(emptyList())
+        }
+        val exams = remoteFetcher.downloadExamsVerified(baseUrl, entry, apiServiceOverride).getOrElse {
+            return Result.failure(it)
+        }
+        return settings.examSyncMutex.withLock {
+            if (!settings.getLinkedExamFaculty().matches(faculty) ||
+                settings.getLastKnownExamsHash() != previousHash ||
+                settings.hasPendingExamImportForAnotherFaculty(faculty)
+            ) {
+                return@withLock Result.success(emptyList())
+            }
+            val changes = try {
+                dao.reconcileRemoteExams(exams, today)
+            } catch (e: DateTimeParseException) {
+                return@withLock Result.failure(e)
+            }
+            settings.setLastKnownExamsHash(entry.hash)
+            Result.success(if (previousHash.isBlank()) emptyList() else changes)
+        }
+    }
+
+    private suspend fun importTimetableSubjects(selectedSubjects: List<SelectedSubject>) {
         val existingSubjects = dao.getAllSubjectsWithSlots().first()
         val usedColors = existingSubjects.map { it.subject.color }.toMutableSet()
         
@@ -360,7 +438,15 @@ class ImportRepository @Inject constructor(
         cacheBust: Boolean = false,
         universityId: String? = null
     ): Result<Pair<String, List<RemoteScheduleSummary>>> =
-        remoteFetcher.fetchRemoteSchedules(rawBaseUrl, facultyId, cacheBust, universityId)
+        fetchFacultySchedules(rawBaseUrl, facultyId, cacheBust, universityId).map { it.baseUrl to it.terms }
+
+    internal suspend fun fetchFacultySchedules(
+        rawBaseUrl: String,
+        facultyId: String?,
+        cacheBust: Boolean = false,
+        universityId: String?
+    ): Result<RemoteScheduleFetcher.FacultySchedules> =
+        remoteFetcher.fetchFacultySchedules(rawBaseUrl, facultyId, cacheBust, universityId)
 
     suspend fun fetchRemoteCatalog(
         rawBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
@@ -368,7 +454,7 @@ class ImportRepository @Inject constructor(
     ): Result<Pair<String, ScheduleCatalog>> = remoteFetcher.fetchRemoteCatalog(rawBaseUrl, cacheBust)
 
     suspend fun fetchRemoteScheduleSchema(context: Context, file: ImportFile): Result<ScheduleJsonSchema> =
-        remoteFetcher.fetchRemoteScheduleSchema(context, file)
+        remoteFetcher.fetchRemoteScheduleSchema(context, file).map { it.withRemoteFaculty(file) }
 
     fun getCachedRemoteSchedules(context: Context): List<CacheMetadata> =
         remoteCache.readCacheMetadata(context)

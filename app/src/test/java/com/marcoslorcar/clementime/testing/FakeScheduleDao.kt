@@ -1,21 +1,32 @@
 package com.marcoslorcar.clementime.testing
 
 import com.marcoslorcar.clementime.data.ClassSlot
+import com.marcoslorcar.clementime.data.Exam
+import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
+import com.marcoslorcar.clementime.data.importing.model.RemoteExamItem
+import com.marcoslorcar.clementime.data.importing.repository.ExamSyncReconciler
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
+import java.time.LocalTime
 
 class FakeScheduleDao(
-    initialSubjects: List<SubjectWithSlots> = emptyList()
+    initialSubjects: List<SubjectWithSlots> = emptyList(),
+    initialExams: List<Exam> = emptyList()
 ) : ScheduleDao {
 
     val subjects = mutableListOf<Subject>()
     val slots = mutableListOf<ClassSlot>()
     val subjectsFlow = MutableStateFlow(initialSubjects)
+    private val examsFlow = MutableStateFlow(initialExams)
+    private val examOrder = compareBy(Exam::date, Exam::startTime, Exam::id)
+    private var nextExamId = (initialExams.maxOfOrNull { it.id } ?: 0) + 1
 
     val upsertedSubjects = mutableListOf<Pair<Subject, List<ClassSlot>>>()
     val deletedSubjectIds = mutableListOf<Long>()
@@ -34,6 +45,95 @@ class FakeScheduleDao(
     }
 
     override fun getAllSubjectsWithSlots(): Flow<List<SubjectWithSlots>> = subjectsFlow
+
+    override fun observeVisibleExamsBySemester(semester: Int): Flow<List<ExamWithSubject>> =
+        combine(subjectsFlow, examsFlow) { subjectRows, examRows ->
+            val active = subjectRows.map { it.subject }.filter { it.isActive && it.semester == semester }
+                .associateBy { it.id }
+            examRows.filterNot { it.isHidden }.sortedWith(examOrder).mapNotNull { exam ->
+                active[exam.subjectId]?.let { ExamWithSubject(exam, it.name, it.color) }
+            }
+        }
+
+    override fun observeExamsForSubject(subjectId: Long): Flow<List<Exam>> =
+        examsFlow.map { exams -> exams.filter { it.subjectId == subjectId }.sortedWith(examOrder) }
+
+    override suspend fun getSubjectsForExamSync(): List<Subject> = subjects.toList()
+
+    override suspend fun getRemoteExams(): List<Exam> = examsFlow.value.filter { it.isFromRemote }
+
+    override suspend fun insertExamRows(exams: List<Exam>): List<Long> {
+        var generatedId = nextExamId
+        val inserted = exams.map { exam ->
+            val id = exam.id.takeIf { it != 0L } ?: generatedId
+            generatedId = maxOf(generatedId, id + 1)
+            exam.copy(id = id)
+        }
+        saveExamRows(examsFlow.value + inserted)
+        nextExamId = generatedId
+        return inserted.map { it.id }
+    }
+
+    override suspend fun updateExamRows(exams: List<Exam>) {
+        val byId = exams.associateBy { it.id }
+        saveExamRows(examsFlow.value.map { byId[it.id] ?: it })
+    }
+
+    override suspend fun updateManualExam(
+        examId: Long,
+        subjectId: Long,
+        convocatoria: String,
+        date: LocalDate,
+        startTime: LocalTime,
+        rooms: String,
+        notes: String
+    ) {
+        val updated = examsFlow.value.map { exam ->
+            if (exam.id != examId || exam.isFromRemote) exam
+            else exam.copy(
+                subjectId = subjectId,
+                convocatoria = convocatoria,
+                date = date,
+                startTime = startTime,
+                rooms = rooms,
+                notes = notes
+            )
+        }
+        saveExamRows(updated)
+    }
+
+    override suspend fun deleteManualExamById(examId: Long) {
+        examsFlow.value = examsFlow.value.filterNot { it.id == examId && !it.isFromRemote }
+    }
+
+    override suspend fun setRemoteExamHidden(examId: Long, isHidden: Boolean) {
+        examsFlow.value = examsFlow.value.map { exam ->
+            if (exam.id == examId && exam.isFromRemote) exam.copy(isHidden = isHidden) else exam
+        }
+    }
+
+    override suspend fun deleteRemoteExamById(examId: Long) {
+        examsFlow.value = examsFlow.value.filterNot { it.id == examId && it.isFromRemote }
+    }
+
+    override suspend fun reconcileRemoteExams(remoteExams: List<RemoteExamItem>, today: LocalDate): List<String> {
+        val reconciliation = ExamSyncReconciler.reconcile(subjects, getRemoteExams(), remoteExams, today)
+        val updates = reconciliation.updates.associateBy { it.id }
+        val retained = examsFlow.value.filterNot { it.id in reconciliation.deletedExamIds }.map { updates[it.id] ?: it }
+        val inserted = reconciliation.inserts.mapIndexed { index, exam -> exam.copy(id = nextExamId + index) }
+        saveExamRows(retained + inserted)
+        nextExamId += inserted.size
+        return reconciliation.changedSubjectNames
+    }
+
+    private fun saveExamRows(rows: List<Exam>) {
+        val subjectIds = subjects.map { it.id }.toSet()
+        val keys = rows.mapNotNull { exam -> exam.remoteKey?.let { exam.subjectId to it } }
+        require(rows.all { it.subjectId in subjectIds }) { "Exam subject must exist" }
+        require(rows.map { it.id }.toSet().size == rows.size) { "Exam IDs must be unique" }
+        require(keys.toSet().size == keys.size) { "Remote exam keys must be unique per subject" }
+        examsFlow.value = rows
+    }
 
     override fun getAllSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> =
         subjectsFlow.map { list -> list.filter { it.subject.semester == semester } }
@@ -75,25 +175,34 @@ class FakeScheduleDao(
     }
 
     override suspend fun insertSubject(subject: Subject): Long {
-        val id = if (subject.id == 0L) (subjects.size + 1).toLong() else subject.id
+        val id = if (subject.id == 0L) (subjects.maxOfOrNull { it.id } ?: 0) + 1 else subject.id
         val newSubject = subject.copy(id = id)
         val existingIdx = subjects.indexOfFirst { it.id == id }
         if (existingIdx >= 0) {
             subjects[existingIdx] = newSubject
+            slots.removeAll { it.subjectId == id }
+            examsFlow.value = examsFlow.value.filterNot { it.subjectId == id }
         } else {
             subjects.add(newSubject)
         }
+        publishSubject(newSubject)
         return id
     }
 
     override suspend fun updateSubject(subject: Subject) {
         val index = subjects.indexOfFirst { it.id == subject.id }
-        if (index >= 0) subjects[index] = subject
+        if (index >= 0) {
+            subjects[index] = subject
+            publishSubject(subject)
+        }
     }
 
     override suspend fun deleteSubjectById(subjectId: Long) {
         deletedSubjectIds.add(subjectId)
         subjects.removeAll { it.id == subjectId }
+        slots.removeAll { it.subjectId == subjectId }
+        examsFlow.value = examsFlow.value.filterNot { it.subjectId == subjectId }
+        subjectsFlow.value = subjectsFlow.value.filterNot { it.subject.id == subjectId }
     }
 
     override suspend fun insertSlot(slot: ClassSlot): Long {
@@ -135,12 +244,16 @@ class FakeScheduleDao(
         deleteAllSubjectsCalled = true
         subjects.clear()
         slots.clear()
+        examsFlow.value = emptyList()
+        subjectsFlow.value = emptyList()
     }
 
     override suspend fun deleteSubjectsByIds(subjectIds: List<Long>) {
         deleteSubjectsByIdsCalledWith = subjectIds
         subjects.removeAll { it.id in subjectIds }
         slots.removeAll { it.subjectId in subjectIds }
+        examsFlow.value = examsFlow.value.filterNot { it.subjectId in subjectIds }
+        subjectsFlow.value = subjectsFlow.value.filterNot { it.subject.id in subjectIds }
     }
 
     override suspend fun updateSubjectsActiveStatus(subjectIds: List<Long>, isActive: Boolean) {
@@ -151,10 +264,21 @@ class FakeScheduleDao(
                 subjects[i] = subject.copy(isActive = isActive)
             }
         }
+        subjectsFlow.value = subjectsFlow.value.map { row ->
+            if (row.subject.id in subjectIds) row.copy(subject = row.subject.copy(isActive = isActive)) else row
+        }
     }
 
     override suspend fun upsertSubjectWithSlots(subject: Subject, slots: List<ClassSlot>) {
         upsertedSubjects.add(subject to slots)
         super.upsertSubjectWithSlots(subject, slots)
+        val storedSubject = subjects.findLast { it.id == subject.id || (subject.id == 0L && it.code == subject.code) }
+        if (storedSubject != null) publishSubject(storedSubject)
+    }
+
+    private fun publishSubject(subject: Subject) {
+        val row = SubjectWithSlots(subject, slots.filter { it.subjectId == subject.id })
+        subjectsFlow.value = (subjectsFlow.value.filterNot { it.subject.id == subject.id } + row)
+            .sortedBy { it.subject.name }
     }
 }

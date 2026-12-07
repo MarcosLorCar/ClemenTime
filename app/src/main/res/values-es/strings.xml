@@ -372,6 +372,7 @@
     <string name="checking_updates">Buscando actualizaciones de horario…</string>
     <string name="no_schedule_updates_found">No hay actualizaciones de horario.</string>
     <string name="schedule_updates_found">Cambios de horario en: %1$s</string>
+    <string name="exam_updates_found">Han cambiado los datos de próximos exámenes de %1$s</string>
 
     <!-- Developer / Debug Settings strings -->
     <string name="developer_settings_header">Opciones de desarrollo</string>
