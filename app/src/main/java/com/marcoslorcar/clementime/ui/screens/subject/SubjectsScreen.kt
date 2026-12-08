@@ -32,6 +32,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
@@ -39,12 +41,10 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconToggleButton
@@ -268,10 +268,14 @@ fun SubjectsContent(
                                                     scaleOut(targetScale = 0.85f, animationSpec = tween(MODE_TRANSITION_MS))
                                             )
                                     },
-                                    label = "quizToggleIcon"
+                                    label = "examsToggleIcon"
                                 ) { isExams ->
                                     Icon(
-                                        imageVector = if (isExams) Icons.Filled.Quiz else Icons.Outlined.Quiz,
+                                        imageVector = if (isExams) {
+                                            Icons.AutoMirrored.Filled.Assignment
+                                        } else {
+                                            Icons.AutoMirrored.Outlined.Assignment
+                                        },
                                         contentDescription = stringResource(
                                             if (isExams) R.string.content_description_switch_to_subjects
                                             else R.string.content_description_switch_to_exams

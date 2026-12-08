@@ -4,11 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -39,6 +39,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,6 +47,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
@@ -126,7 +128,7 @@ fun ExamSheetHost(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun ExamDetailSheet(
     item: ExamWithSubject,
@@ -140,6 +142,7 @@ private fun ExamDetailSheet(
     val today = remember { LocalDate.now() }
     val rooms = remember(exam.rooms) { parseExamRooms(exam.rooms) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
+    val subjectColor = Color(item.subjectColor)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -154,22 +157,31 @@ private fun ExamDetailSheet(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Box(
                     modifier = Modifier
-                        .width(4.dp)
-                        .fillMaxHeight()
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Color(item.subjectColor))
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(subjectColor.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(12.dp)
+                            .clip(CircleShape)
+                            .background(subjectColor)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.subjectName,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = exam.convocatoria,
@@ -179,30 +191,68 @@ private fun ExamDetailSheet(
                 }
             }
 
-            ExamDetailRow(icon = Icons.Outlined.Event) {
-                Text(text = examFullDate(exam.date), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    text = "${examRelativeLabel(examDayOffset(exam.date, today))} · ${formatExamTime(exam.startTime)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    ExamDetailRow(icon = Icons.Outlined.Event) {
+                        Text(
+                            text = examFullDate(exam.date),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "${formatExamTime(exam.startTime)} · ${examRelativeLabel(examDayOffset(exam.date, today))}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
-            ExamDetailRow(icon = Icons.Outlined.Place) {
-                if (rooms.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.exam_detail_no_rooms),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                     )
-                } else {
-                    rooms.forEach { room -> Text(text = room, style = MaterialTheme.typography.bodyLarge) }
-                }
-            }
 
-            if (exam.notes.isNotBlank()) {
-                ExamDetailRow(icon = Icons.Outlined.Description) {
-                    Text(text = exam.notes, style = MaterialTheme.typography.bodyLarge)
+                    ExamDetailRow(icon = Icons.Outlined.Place) {
+                        if (rooms.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.exam_detail_no_rooms),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                rooms.forEach { room ->
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                    ) {
+                                        Text(
+                                            text = room,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (exam.notes.isNotBlank()) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 52.dp, end = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+                        ExamDetailRow(icon = Icons.Outlined.Description) {
+                            Text(text = exam.notes, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
             }
 
@@ -210,12 +260,15 @@ private fun ExamDetailSheet(
                 Text(
                     text = stringResource(R.string.exam_detail_official_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -224,7 +277,10 @@ private fun ExamDetailSheet(
                 } else {
                     Spacer(modifier = Modifier.width(1.dp))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     if (exam.isFromRemote) {
                         OutlinedButton(onClick = onHide) {
                             Icon(Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -273,14 +329,25 @@ private fun ExamDetailSheet(
 
 @Composable
 private fun ExamDetailRow(icon: ImageVector, content: @Composable () -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.Top
+    ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier
+                .padding(top = 1.dp)
+                .size(22.dp)
         )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { content() }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) { content() }
     }
 }
 

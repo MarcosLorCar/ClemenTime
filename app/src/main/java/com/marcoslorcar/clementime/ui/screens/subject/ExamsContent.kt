@@ -1,20 +1,20 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,16 +23,19 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Quiz
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
@@ -60,7 +64,14 @@ import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.utils.fadingEdges
 import java.time.LocalDate
 
-private const val MUTED_ALPHA = 0.6f
+private const val MUTED_ALPHA = 0.62f
+private const val IMMINENT_DAYS_THRESHOLD = 3L
+private const val TIME_TINT_ALPHA = 0.16f
+private const val HIGH_CONTRAST_ALPHA = 0.95f
+private const val LUMINANCE_RED = 0.299
+private const val LUMINANCE_GREEN = 0.587
+private const val LUMINANCE_BLUE = 0.114
+private const val LUMINANCE_THRESHOLD = 0.5
 
 /** Body of the Subjects screen in Exams mode: filter chips, date-grouped exams, empty states. */
 @Composable
@@ -122,8 +133,7 @@ private fun ExamsList(
             modifier = Modifier
                 .weight(1f)
                 .fadingEdges(listState),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 88.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 92.dp)
         ) {
             if (sections.upcoming.isEmpty()) {
                 item(key = "no_upcoming") {
@@ -131,21 +141,36 @@ private fun ExamsList(
                         text = stringResource(R.string.exams_no_upcoming),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp, horizontal = 4.dp)
+                        modifier = Modifier.padding(vertical = 20.dp, horizontal = 4.dp)
                     )
                 }
             }
-            examGroupItems(sections.upcoming, today, muted = false, showConvocatoria, onExamClick)
+            examGroupItems(
+                groups = sections.upcoming,
+                today = today,
+                muted = false,
+                showConvocatoria = showConvocatoria,
+                highContrastEnabled = uiState.highContrast,
+                onExamClick = onExamClick
+            )
             if (sections.past.isNotEmpty()) {
                 item(key = "past_toggle") {
                     PastExamsToggle(
                         count = sections.pastCount,
                         expanded = isPastExpanded,
-                        onToggle = { isPastExpanded = !isPastExpanded }
+                        onToggle = { isPastExpanded = !isPastExpanded },
+                        modifier = Modifier.padding(top = if (sections.upcoming.isEmpty()) 4.dp else 16.dp)
                     )
                 }
                 if (isPastExpanded) {
-                    examGroupItems(sections.past, today, muted = true, showConvocatoria, onExamClick)
+                    examGroupItems(
+                        groups = sections.past,
+                        today = today,
+                        muted = true,
+                        showConvocatoria = showConvocatoria,
+                        highContrastEnabled = uiState.highContrast,
+                        onExamClick = onExamClick
+                    )
                 }
             }
         }
@@ -157,20 +182,20 @@ private fun LazyListScope.examGroupItems(
     today: LocalDate,
     muted: Boolean,
     showConvocatoria: Boolean,
+    highContrastEnabled: Boolean,
     onExamClick: (ExamWithSubject) -> Unit
 ) {
     val keyPrefix = if (muted) "past" else "upcoming"
-    groups.forEach { group ->
-        item(key = "${keyPrefix}_header_${group.date}") {
-            ExamDateHeader(group = group, today = today, muted = muted)
-        }
-        items(group.exams, key = { "${keyPrefix}_exam_${it.exam.id}" }) { item ->
-            ExamRow(
-                item = item,
-                showConvocatoria = showConvocatoria,
+    groups.forEachIndexed { index, group ->
+        item(key = "${keyPrefix}_group_${group.date}") {
+            ExamDateSection(
+                group = group,
+                today = today,
                 muted = muted,
-                sameTime = item.exam.id in group.sameTimeExamIds,
-                onClick = { onExamClick(item) }
+                showConvocatoria = showConvocatoria,
+                highContrastEnabled = highContrastEnabled,
+                isFirst = index == 0,
+                onExamClick = onExamClick
             )
         }
     }
@@ -188,7 +213,7 @@ private fun ConvocatoriaFilterRow(
         modifier = Modifier
             .fillMaxWidth()
             .fadingEdges(rowState, horizontal = true),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "filter_all") {
@@ -209,23 +234,89 @@ private fun ConvocatoriaFilterRow(
 }
 
 @Composable
-private fun ExamDateHeader(group: ExamDateGroup, today: LocalDate, muted: Boolean) {
-    Column(modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 12.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                text = examShortDate(group.date),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = examRelativeLabel(examDayOffset(group.date, today)),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+private fun ExamDateSection(
+    group: ExamDateGroup,
+    today: LocalDate,
+    muted: Boolean,
+    showConvocatoria: Boolean,
+    highContrastEnabled: Boolean,
+    isFirst: Boolean,
+    onExamClick: (ExamWithSubject) -> Unit
+) {
+    val dayOffset = examDayOffset(group.date, today)
+    val isImminent = !muted && dayOffset in 0L..IMMINENT_DAYS_THRESHOLD
+    val containerBorder = if (!muted && group.conflict == ExamConflict.SAME_TIME) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f))
+    } else {
+        null
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (isFirst) 8.dp else 20.dp)
+    ) {
+        Column(modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isImminent) {
+                    Box(
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                }
+                Text(
+                    text = examShortDate(group.date),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = examRelativeLabel(dayOffset),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = if (isImminent) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isImminent) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
+            ExamConflictCue(group)
         }
-        ExamConflictCue(group)
+
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = containerBorder,
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(if (muted) MUTED_ALPHA else 1f)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                group.exams.forEachIndexed { index, item ->
+                    ExamRow(
+                        item = item,
+                        showConvocatoria = showConvocatoria,
+                        sameTime = item.exam.id in group.sameTimeExamIds,
+                        highContrastEnabled = highContrastEnabled,
+                        onClick = { onExamClick(item) }
+                    )
+                    if (index < group.exams.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = 88.dp, end = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -235,12 +326,12 @@ private fun ExamConflictCue(group: ExamDateGroup) {
     val text = if (group.conflict == ExamConflict.SAME_TIME) {
         stringResource(R.string.exam_conflict_same_time)
     } else {
-        pluralStringResource(R.plurals.exam_conflict_same_day, group.exams.size, group.exams.size)
+        pluralStringResource(R.plurals.exam_conflict_same_day, group.conflictCount, group.conflictCount)
     }
     Row(
-        modifier = Modifier.padding(top = 2.dp),
+        modifier = Modifier.padding(top = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Icon(
             imageVector = Icons.Outlined.ErrorOutline,
@@ -260,94 +351,141 @@ private fun ExamConflictCue(group: ExamDateGroup) {
 private fun ExamRow(
     item: ExamWithSubject,
     showConvocatoria: Boolean,
-    muted: Boolean,
     sameTime: Boolean,
+    highContrastEnabled: Boolean,
     onClick: () -> Unit
 ) {
     val exam = item.exam
     val roomPreview = remember(exam.rooms) { formatExamRoomPreview(exam.rooms) }
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    val subjectColor = Color(item.subjectColor)
+    val timeContainerColor = when {
+        sameTime -> MaterialTheme.colorScheme.errorContainer
+        highContrastEnabled -> subjectColor.copy(alpha = HIGH_CONTRAST_ALPHA)
+        else -> subjectColor.copy(alpha = TIME_TINT_ALPHA)
+    }
+    val timeContentColor = when {
+        sameTime -> MaterialTheme.colorScheme.onErrorContainer
+        highContrastEnabled -> {
+            val luminance = LUMINANCE_RED * subjectColor.red +
+                LUMINANCE_GREEN * subjectColor.green +
+                LUMINANCE_BLUE * subjectColor.blue
+            if (luminance > LUMINANCE_THRESHOLD) Color.Black else Color.White
+        }
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (muted) MUTED_ALPHA else 1f)
+            .heightIn(min = 68.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .fillMaxHeight()
-                    .background(Color(item.subjectColor))
+        Box(
+            modifier = Modifier
+                .width(62.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(timeContainerColor)
+                .padding(vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = formatExamTime(exam.startTime),
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.SemiBold,
+                color = timeContentColor,
+                maxLines = 1
             )
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.subjectName,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (roomPreview.isNotEmpty()) {
-                        Text(
-                            text = roomPreview,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = formatExamTime(exam.startTime),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (sameTime) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                    )
-                    if (showConvocatoria) {
-                        Text(
-                            text = exam.convocatoria,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
+        }
+        Spacer(modifier = Modifier.width(14.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            Text(
+                text = item.subjectName,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            ExamRowMetadata(
+                roomPreview = roomPreview,
+                convocatoria = exam.convocatoria.takeIf { showConvocatoria }
+            )
         }
     }
 }
 
 @Composable
-private fun PastExamsToggle(count: Int, expanded: Boolean, onToggle: () -> Unit) {
-    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "pastExamsChevron")
+private fun ExamRowMetadata(roomPreview: String, convocatoria: String?) {
+    val secondaryText = remember(roomPreview, convocatoria) {
+        listOfNotNull(
+            roomPreview.takeIf { it.isNotEmpty() },
+            convocatoria?.takeIf { it.isNotBlank() }
+        ).joinToString(" · ")
+    }
+    if (secondaryText.isEmpty()) return
+
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onToggle)
-            .padding(horizontal = 4.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
+        if (roomPreview.isNotEmpty()) {
+            Icon(
+                imageVector = Icons.Outlined.Place,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Text(
-            text = stringResource(R.string.exams_past_section, count),
-            style = MaterialTheme.typography.titleSmall,
+            text = secondaryText,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-        Icon(
-            imageVector = Icons.Default.ExpandMore,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.rotate(rotation)
+    }
+}
+
+@Composable
+private fun PastExamsToggle(
+    count: Int,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "pastExamsChevron")
+    Column(modifier = modifier.fillMaxWidth()) {
+        HorizontalDivider(
+            modifier = Modifier.padding(bottom = 4.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
         )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 4.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.exams_past_section, count),
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.rotate(rotation)
+            )
+        }
     }
 }
 
@@ -405,14 +543,27 @@ private fun ExamsEmptyState(
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-            Icon(
-                imageVector = Icons.Outlined.Quiz,
-                contentDescription = null,
-                modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = MUTED_ALPHA)
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                modifier = Modifier.size(72.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Assignment,
+                        contentDescription = null,
+                        modifier = Modifier.size(34.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(16.dp))
-            Text(text = title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = subtitle,

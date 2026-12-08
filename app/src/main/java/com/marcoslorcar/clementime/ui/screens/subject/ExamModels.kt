@@ -62,7 +62,9 @@ data class ExamDateGroup(
     val exams: List<ExamWithSubject>,
     val conflict: ExamConflict,
     /** Exams sharing their exact start time with another exam on the same day. */
-    val sameTimeExamIds: Set<Long>
+    val sameTimeExamIds: Set<Long>,
+    /** Total exams on this date across the conflict scope (may exceed [exams].size when filtered). */
+    val conflictCount: Int = exams.size
 )
 
 data class ExamSections(val upcoming: List<ExamDateGroup>, val past: List<ExamDateGroup>) {
@@ -116,7 +118,7 @@ private fun examDateGroup(
         detectConflicts && scopeDayExams.size > 1 -> ExamConflict.SAME_DAY
         else -> ExamConflict.NONE
     }
-    return ExamDateGroup(date, sorted, conflict, sameTimeIds)
+    return ExamDateGroup(date, sorted, conflict, sameTimeIds, conflictCount = scopeDayExams.size)
 }
 
 /** Editable form state for the manual exam sheet. [examId] is null when creating. */

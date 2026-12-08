@@ -146,6 +146,7 @@ class ExamModelsTest {
         assertEquals(1, sections.upcoming.size)
         assertEquals(ExamConflict.SAME_TIME, sections.upcoming[0].conflict)
         assertEquals(setOf(1L), sections.upcoming[0].sameTimeExamIds)
+        assertEquals(2, sections.upcoming[0].conflictCount)
     }
 
     @Test

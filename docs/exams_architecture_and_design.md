@@ -1,7 +1,7 @@
 # Exams Support — Architecture & Design Specification
 
 > **Status:** Implemented (live).
-> Room v3 (`Exam`, `ExamDao`, `MIGRATION_2_3`), `schedules/dist/<uni>/<fac>/exams.json`, catalog v2 `exams` block, `hash_exams` FCM delivery, and the `Quiz` mode toggle in `SubjectsScreen` / per-subject section in `AddEditSubjectScreen` are live. See `.agents/skills/{schedule-pipeline,room-and-data,widget-and-workers}/SKILL.md` for concise subsystem rules.
+> Room v3 (`Exam`, `ExamDao`, `MIGRATION_2_3`), `schedules/dist/<uni>/<fac>/exams.json`, catalog v2 `exams` block, `hash_exams` FCM delivery, and the `Assignment` mode toggle in `SubjectsScreen` / per-subject section in `AddEditSubjectScreen` are live. See `.agents/skills/{schedule-pipeline,room-and-data,widget-and-workers}/SKILL.md` for concise subsystem rules.
 
 ## 1. Overview & Goals
 
@@ -255,7 +255,7 @@ Add DataStore keys `last_known_exams_hash` and `exams_import_needs_sync` (recove
 ### 4.1. Navigation & Top-Bar Toggle (`SubjectsScreen`)
 
 - Keep the **3 bottom-navigation tabs** (`Schedule`, `Subjects`, `More`) unchanged.
-- In [`SubjectsScreen.kt`](../app/src/main/java/com/marcoslorcar/clementime/ui/screens/subject/SubjectsScreen.kt), add a top-bar mode toggle button using **`Icons.Outlined.Quiz` ↔ `Icons.Filled.Quiz`** (distinct from the neighboring `DateRange` semester icon and the bottom-nav `School` icon):
+- In [`SubjectsScreen.kt`](../app/src/main/java/com/marcoslorcar/clementime/ui/screens/subject/SubjectsScreen.kt), add a top-bar mode toggle button using **`Icons.AutoMirrored.Outlined.Assignment` ↔ `Icons.AutoMirrored.Filled.Assignment`** (distinct from the neighboring `DateRange` semester icon and the bottom-nav `School` icon):
   - Uses a tonal highlight when Exams mode is active (`FilledTonalIconToggleButton` or tinted toggle consistent with `DateRange` / `FilterList`).
   - Smoothly animates the icon transition (`AnimatedContent` with subtle crossfade + scale) and animates the top-bar title between `"Subjects"` and `"Exams"`, while crossfading the screen body.
   - **In Exams mode**:
