@@ -59,7 +59,7 @@ import java.util.Locale
 
 private const val PAST_DOT_ALPHA = 0.5f
 private const val MAX_CALENDAR_DOTS = 3
-private const val DIVIDER_ALPHA = 0.45f
+private const val MONTH_DIVIDER_ALPHA = 0.65f
 
 /**
  * Dynamic multi-month vertical exam calendar under a sticky weekday header.
@@ -124,14 +124,19 @@ internal fun ExamsCalendarContent(
 
     val selectedDate = remember(selectedDateIso) { selectedDateIso?.let(LocalDate::parse) }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
         WeekdayHeaderRow(
             locale = locale,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
         )
-        HorizontalDivider(
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
-        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
         LazyColumn(
             state = listState,
@@ -228,7 +233,7 @@ private fun CalendarMonthHeader(
         if (!isFirst) {
             HorizontalDivider(
                 modifier = Modifier.padding(bottom = 14.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = MONTH_DIVIDER_ALPHA)
             )
         }
         Text(
@@ -258,7 +263,7 @@ private fun EmptyGapMonthStrip(
         if (!isFirst) {
             HorizontalDivider(
                 modifier = Modifier.padding(bottom = 12.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = MONTH_DIVIDER_ALPHA)
             )
         }
         Row(
@@ -357,7 +362,7 @@ private fun InlineDayAgendaDrawer(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         Column(
             modifier = Modifier
