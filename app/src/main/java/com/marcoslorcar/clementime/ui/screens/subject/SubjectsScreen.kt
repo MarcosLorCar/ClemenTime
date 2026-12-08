@@ -248,42 +248,44 @@ fun SubjectsContent(
                                 )
                             }
                         } else {
-                            FilledTonalIconToggleButton(
-                                checked = uiState.isExamsMode,
-                                onCheckedChange = { onEvent(SubjectsUiEvent.ToggleExamsMode) },
-                                colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-                                    containerColor = Color.Transparent,
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                    checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            ) {
-                                AnimatedContent(
-                                    targetState = uiState.isExamsMode,
-                                    transitionSpec = {
-                                        (fadeIn(tween(MODE_TRANSITION_MS)) +
-                                            scaleIn(initialScale = 0.85f, animationSpec = tween(MODE_TRANSITION_MS)))
-                                            .togetherWith(
-                                                fadeOut(tween(MODE_TRANSITION_MS)) +
-                                                    scaleOut(targetScale = 0.85f, animationSpec = tween(MODE_TRANSITION_MS))
-                                            )
-                                    },
-                                    label = "examsToggleIcon"
-                                ) { isExams ->
-                                    Icon(
-                                        imageVector = if (isExams) {
-                                            Icons.AutoMirrored.Filled.Assignment
-                                        } else {
-                                            Icons.AutoMirrored.Outlined.Assignment
-                                        },
-                                        contentDescription = stringResource(
-                                            if (isExams) R.string.content_description_switch_to_subjects
-                                            else R.string.content_description_switch_to_exams
-                                        )
+                            if (uiState.subjects.isNotEmpty()) {
+                                FilledTonalIconToggleButton(
+                                    checked = uiState.isExamsMode,
+                                    onCheckedChange = { onEvent(SubjectsUiEvent.ToggleExamsMode) },
+                                    colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+                                        containerColor = Color.Transparent,
+                                        contentColor = MaterialTheme.colorScheme.onSurface,
+                                        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer
                                     )
+                                ) {
+                                    AnimatedContent(
+                                        targetState = uiState.isExamsMode,
+                                        transitionSpec = {
+                                            (fadeIn(tween(MODE_TRANSITION_MS)) +
+                                                scaleIn(initialScale = 0.85f, animationSpec = tween(MODE_TRANSITION_MS)))
+                                                .togetherWith(
+                                                    fadeOut(tween(MODE_TRANSITION_MS)) +
+                                                        scaleOut(targetScale = 0.85f, animationSpec = tween(MODE_TRANSITION_MS))
+                                                )
+                                        },
+                                        label = "examsToggleIcon"
+                                    ) { isExams ->
+                                        Icon(
+                                            imageVector = if (isExams) {
+                                                Icons.AutoMirrored.Filled.Assignment
+                                            } else {
+                                                Icons.AutoMirrored.Outlined.Assignment
+                                            },
+                                            contentDescription = stringResource(
+                                                if (isExams) R.string.content_description_switch_to_subjects
+                                                else R.string.content_description_switch_to_exams
+                                            )
+                                        )
+                                    }
                                 }
                             }
-                            if (uiState.periodConfig.count > 1 && (uiState.isExamsMode || uiState.subjects.isNotEmpty())) {
+                            if (uiState.periodConfig.count > 1 && uiState.subjects.isNotEmpty()) {
                                 IconButton(onClick = { onEvent(SubjectsUiEvent.ToggleSemesterSwitcher) }) {
                                     Icon(
                                         imageVector = Icons.Default.DateRange,

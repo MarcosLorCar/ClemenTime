@@ -432,11 +432,7 @@
     <string name="exams_filter_all">Todos</string>
     <string name="exams_view_calendar">Calendario</string>
     <string name="exams_view_list">Lista</string>
-    <string name="exams_calendar_prev_month">Mes anterior</string>
-    <string name="exams_calendar_next_month">Mes siguiente</string>
     <string name="exams_calendar_no_exams_month">Sin exámenes este mes</string>
-    <string name="exams_calendar_no_exams_day">Sin exámenes este día</string>
-    <string name="exams_calendar_jump_to_exams">Ir a %1$s</string>
     <string name="exams_past_section">Exámenes pasados (%1$d)</string>
     <string name="exams_no_upcoming">No hay próximos exámenes en este filtro.</string>
     <string name="exams_empty_no_subjects_title">Aún no hay asignaturas activas</string>

@@ -29,9 +29,11 @@ import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -39,9 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -65,7 +64,7 @@ import com.marcoslorcar.clementime.ui.components.ScheduleMiniPreview
 import com.marcoslorcar.clementime.utils.ScheduleSolution
 import com.marcoslorcar.clementime.utils.fadingEdges
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun UnifiedWorkspace(
     subjects: List<SubjectWithSlots>,
@@ -98,13 +97,16 @@ fun UnifiedWorkspace(
                     show = onboardingTooltipsEnabled && !hasSeenPrioritiesTooltip,
                     onDismiss = onMarkPrioritiesTooltipSeen
                 ) {
-                    SingleChoiceSegmentedButtonRow(
+                    val freeDaysLabel = stringResource(R.string.conflict_resolver_pref_free_days)
+                    val compactLabel = stringResource(R.string.conflict_resolver_pref_compact)
+                    ButtonGroup(
+                        overflowIndicator = {},
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        SegmentedButton(
-                            selected = preferenceMode == PreferenceMode.FREE_DAYS,
-                            onClick = { onSelectPreferenceMode(PreferenceMode.FREE_DAYS) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        toggleableItem(
+                            checked = preferenceMode == PreferenceMode.FREE_DAYS,
+                            label = freeDaysLabel,
+                            onCheckedChange = { if (it) onSelectPreferenceMode(PreferenceMode.FREE_DAYS) },
                             icon = {
                                 Icon(
                                     Icons.Default.DateRange,
@@ -112,12 +114,12 @@ fun UnifiedWorkspace(
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
-                            label = { Text(stringResource(R.string.conflict_resolver_pref_free_days)) }
+                            weight = 1f
                         )
-                        SegmentedButton(
-                            selected = preferenceMode == PreferenceMode.COMPACTNESS,
-                            onClick = { onSelectPreferenceMode(PreferenceMode.COMPACTNESS) },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        toggleableItem(
+                            checked = preferenceMode == PreferenceMode.COMPACTNESS,
+                            label = compactLabel,
+                            onCheckedChange = { if (it) onSelectPreferenceMode(PreferenceMode.COMPACTNESS) },
                             icon = {
                                 Icon(
                                     Icons.Default.Compress,
@@ -125,7 +127,7 @@ fun UnifiedWorkspace(
                                     modifier = Modifier.size(18.dp)
                                 )
                             },
-                            label = { Text(stringResource(R.string.conflict_resolver_pref_compact)) }
+                            weight = 1f
                         )
                     }
                 }

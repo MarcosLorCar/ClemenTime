@@ -168,63 +168,88 @@ class ExamCalendarModelsTest {
     }
 
     @Test
-    fun initialExamCalendarMonth_picksEarliestUpcomingElseMostRecentPastElseToday() {
-        val today = LocalDate.of(2026, 11, 15)
+    fun buildExamCalendarTimeline_adaptsToOneTwoAndGappedMonths() {
+        val today = LocalDate.of(2026, 12, 8)
 
-        assertEquals(YearMonth.of(2026, 11), initialExamCalendarMonth(emptyList(), today))
+        // Empty exams -> falls back to today's single active month
+        val emptyTimeline = buildExamCalendarTimeline(emptyList(), today)
+        assertEquals(1, emptyTimeline.size)
+        assertTrue(emptyTimeline[0] is ExamCalendarMonthItem.ActiveMonth)
+        assertEquals(YearMonth.of(2026, 12), emptyTimeline[0].month)
+
+        // Single month (e.g. 2C Extraordinaria in June) -> 1 active month
+        val singleMonth = buildExamCalendarTimeline(
+            listOf(
+                examItem(1L, LocalDate.of(2027, 6, 14)),
+                examItem(2L, LocalDate.of(2027, 6, 25))
+            ),
+            today
+        )
+        assertEquals(listOf(YearMonth.of(2027, 6)), singleMonth.map { it.month })
+        assertTrue(singleMonth.all { it is ExamCalendarMonthItem.ActiveMonth })
+
+        // Cross-year consecutive months (Dec 2026 -> Jan 2027) -> 2 active months
+        val twoMonths = buildExamCalendarTimeline(
+            listOf(
+                examItem(1L, LocalDate.of(2026, 12, 17)),
+                examItem(2L, LocalDate.of(2027, 1, 13))
+            ),
+            today
+        )
+        assertEquals(
+            listOf(YearMonth.of(2026, 12), YearMonth.of(2027, 1)),
+            twoMonths.map { it.month }
+        )
+        assertTrue(twoMonths.all { it is ExamCalendarMonthItem.ActiveMonth })
+
+        // Intermediate empty month (Oct Parcial + Dec/Jan Ordinaria) -> collapsed EmptyGapMonth for Nov
+        val withGap = buildExamCalendarTimeline(
+            listOf(
+                examItem(1L, LocalDate.of(2026, 10, 28), convocatoria = "Parcial"),
+                examItem(2L, LocalDate.of(2026, 12, 17)),
+                examItem(3L, LocalDate.of(2027, 1, 13))
+            ),
+            today
+        )
+        assertEquals(
+            listOf(
+                YearMonth.of(2026, 10),
+                YearMonth.of(2026, 11),
+                YearMonth.of(2026, 12),
+                YearMonth.of(2027, 1)
+            ),
+            withGap.map { it.month }
+        )
+        assertTrue(withGap[0] is ExamCalendarMonthItem.ActiveMonth)
+        assertTrue(withGap[1] is ExamCalendarMonthItem.EmptyGapMonth)
+        assertTrue(withGap[2] is ExamCalendarMonthItem.ActiveMonth)
+        assertTrue(withGap[3] is ExamCalendarMonthItem.ActiveMonth)
+    }
+
+    @Test
+    fun initialSelectedExamDate_picksEarliestUpcomingElseMostRecentPastElseNull() {
+        val today = LocalDate.of(2026, 12, 15)
+
+        assertNull(initialSelectedExamDate(emptyList(), today))
 
         // Mix of past and upcoming (unsorted): earliest upcoming wins
         val mixed = listOf(
-            examItem(1L, LocalDate.of(2027, 1, 20)),
-            examItem(2L, LocalDate.of(2026, 10, 5)),
+            examItem(1L, LocalDate.of(2027, 1, 13)),
+            examItem(2L, LocalDate.of(2026, 11, 5)),
             examItem(3L, LocalDate.of(2026, 12, 18))
         )
-        assertEquals(YearMonth.of(2026, 12), initialExamCalendarMonth(mixed, today))
+        assertEquals(LocalDate.of(2026, 12, 18), initialSelectedExamDate(mixed, today))
 
         // Exam on today counts as upcoming
-        val withToday = mixed + examItem(4L, today)
-        assertEquals(YearMonth.of(2026, 11), initialExamCalendarMonth(withToday, today))
+        assertEquals(today, initialSelectedExamDate(mixed + examItem(4L, today), today))
 
-        // Only past exams: most recent past exam's month wins
+        // Only past exams: most recent past exam date wins
         val onlyPast = listOf(
             examItem(1L, LocalDate.of(2026, 5, 10)),
             examItem(2L, LocalDate.of(2026, 10, 22)),
             examItem(3L, LocalDate.of(2026, 6, 15))
         )
-        assertEquals(YearMonth.of(2026, 10), initialExamCalendarMonth(onlyPast, today))
-    }
-
-    @Test
-    fun initialSelectedDateInMonth_picksEarliestUpcomingElseEarliestInMonthElseNull() {
-        val today = LocalDate.of(2026, 12, 15)
-        val dec = YearMonth.of(2026, 12)
-
-        assertNull(initialSelectedDateInMonth(dec, emptyList(), today))
-        assertNull(
-            initialSelectedDateInMonth(dec, listOf(examItem(1L, LocalDate.of(2027, 1, 10))), today)
-        )
-
-        // Mix of past and upcoming in month -> earliest upcoming
-        val mixed = listOf(
-            examItem(1L, LocalDate.of(2026, 12, 20)),
-            examItem(2L, LocalDate.of(2026, 12, 5)),
-            examItem(3L, LocalDate.of(2026, 12, 18))
-        )
-        assertEquals(LocalDate.of(2026, 12, 18), initialSelectedDateInMonth(dec, mixed, today))
-
-        // Today is upcoming
-        assertEquals(
-            today,
-            initialSelectedDateInMonth(dec, mixed + examItem(4L, today), today)
-        )
-
-        // Only past exams in month -> earliest exam date in month
-        val onlyPast = listOf(
-            examItem(1L, LocalDate.of(2026, 12, 12)),
-            examItem(2L, LocalDate.of(2026, 12, 4)),
-            examItem(3L, LocalDate.of(2026, 12, 9))
-        )
-        assertEquals(LocalDate.of(2026, 12, 4), initialSelectedDateInMonth(dec, onlyPast, today))
+        assertEquals(LocalDate.of(2026, 10, 22), initialSelectedExamDate(onlyPast, today))
     }
 
     @Test

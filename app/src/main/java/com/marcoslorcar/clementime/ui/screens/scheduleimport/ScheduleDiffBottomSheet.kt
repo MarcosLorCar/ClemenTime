@@ -14,14 +14,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -53,7 +52,7 @@ import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Suppress("DEPRECATION")
 @Composable
 fun ScheduleDiffBottomSheet(
@@ -159,30 +158,25 @@ fun ScheduleDiffSheetContent(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Split Button Toggle (Before / After)
-        SingleChoiceSegmentedButtonRow(
+        // Expressive Button Group Toggle (Before / After)
+        val previousLabel = stringResource(R.string.diff_previous_label)
+        val newLabel = stringResource(R.string.diff_new_label)
+        ButtonGroup(
+            overflowIndicator = {},
             modifier = Modifier.fillMaxWidth()
         ) {
-            SegmentedButton(
-                selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-            ) {
-                Text(
-                    text = stringResource(R.string.diff_previous_label),
-                    fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Normal
-                )
-            }
-            SegmentedButton(
-                selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-            ) {
-                Text(
-                    text = stringResource(R.string.diff_new_label),
-                    fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Normal
-                )
-            }
+            toggleableItem(
+                checked = selectedTab == 0,
+                label = previousLabel,
+                onCheckedChange = { if (it) selectedTab = 0 },
+                weight = 1f
+            )
+            toggleableItem(
+                checked = selectedTab == 1,
+                label = newLabel,
+                onCheckedChange = { if (it) selectedTab = 1 },
+                weight = 1f
+            )
         }
 
         Spacer(modifier = Modifier.height(10.dp))

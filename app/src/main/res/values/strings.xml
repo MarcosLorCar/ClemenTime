@@ -429,11 +429,7 @@
     <string name="exams_filter_all">All</string>
     <string name="exams_view_calendar">Calendar</string>
     <string name="exams_view_list">List</string>
-    <string name="exams_calendar_prev_month">Previous month</string>
-    <string name="exams_calendar_next_month">Next month</string>
     <string name="exams_calendar_no_exams_month">No exams this month</string>
-    <string name="exams_calendar_no_exams_day">No exams on this day</string>
-    <string name="exams_calendar_jump_to_exams">Jump to %1$s</string>
     <string name="exams_past_section">Past exams (%1$d)</string>
     <string name="exams_no_upcoming">No upcoming exams in this filter.</string>
     <string name="exams_empty_no_subjects_title">No active subjects yet</string>

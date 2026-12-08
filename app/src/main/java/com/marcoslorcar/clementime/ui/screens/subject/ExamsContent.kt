@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,25 +29,28 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,12 +59,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,8 +79,8 @@ import com.marcoslorcar.clementime.utils.fadingEdges
 import java.time.LocalDate
 
 private const val VIEW_MODE_SWITCH_MS = 160
-private const val VIEW_MODE_SEGMENT_COUNT = 2
-private const val MUTED_ALPHA = 0.62f
+private const val PAST_SUBJECT_CARD_ALPHA = 0.14f
+private const val PAST_HIGH_CONTRAST_ALPHA = 0.28f
 private const val IMMINENT_DAYS_THRESHOLD = 3L
 private const val HIGH_CONTRAST_SECONDARY_ALPHA = 0.75f
 private const val LUMINANCE_RED = 0.299
@@ -131,17 +134,13 @@ private fun ExamsOverview(
     val showConvocatoria = uiState.examConvocatoriaFilter == null || uiState.examConvocatorias.size <= 1
 
     Column(modifier = modifier.fillMaxSize()) {
-        ExamViewModeSwitcher(
-            selectedMode = uiState.examViewMode,
-            onSelect = onSelectViewMode
+        ExamsControlsRow(
+            convocatorias = uiState.examConvocatorias,
+            selectedConvocatoria = uiState.examConvocatoriaFilter,
+            onSelectConvocatoria = onSelectConvocatoria,
+            selectedViewMode = uiState.examViewMode,
+            onSelectViewMode = onSelectViewMode
         )
-        if (uiState.examConvocatorias.size > 1) {
-            ConvocatoriaFilterRow(
-                convocatorias = uiState.examConvocatorias,
-                selected = uiState.examConvocatoriaFilter,
-                onSelect = onSelectConvocatoria
-            )
-        }
         Crossfade(
             targetState = uiState.examViewMode,
             animationSpec = tween(VIEW_MODE_SWITCH_MS),
@@ -171,50 +170,146 @@ private fun ExamsOverview(
 }
 
 @Composable
-private fun ExamViewModeSwitcher(
-    selectedMode: ExamViewMode,
-    onSelect: (ExamViewMode) -> Unit,
+private fun ExamsControlsRow(
+    convocatorias: List<String>,
+    selectedConvocatoria: String?,
+    onSelectConvocatoria: (String?) -> Unit,
+    selectedViewMode: ExamViewMode,
+    onSelectViewMode: (ExamViewMode) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    SingleChoiceSegmentedButtonRow(
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        SegmentedButton(
-            selected = selectedMode == ExamViewMode.CALENDAR,
-            onClick = { onSelect(ExamViewMode.CALENDAR) },
-            shape = SegmentedButtonDefaults.itemShape(index = 0, count = VIEW_MODE_SEGMENT_COUNT),
-            icon = {
-                Icon(
-                    imageVector = Icons.Outlined.CalendarMonth,
-                    contentDescription = null,
-                    modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
-                )
-            }
+        if (convocatorias.size > 1) {
+            ConvocatoriaDropdownButton(
+                convocatorias = convocatorias,
+                selected = selectedConvocatoria,
+                onSelect = onSelectConvocatoria
+            )
+        } else {
+            Spacer(modifier = Modifier.width(1.dp))
+        }
+        ExamViewModeConnectedGroup(
+            selectedMode = selectedViewMode,
+            onSelect = onSelectViewMode
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ConvocatoriaDropdownButton(
+    convocatorias: List<String>,
+    selected: String?,
+    onSelect: (String?) -> Unit
+) {
+    val allLabel = stringResource(R.string.exams_filter_all)
+    val options = remember(convocatorias, allLabel) {
+        buildList<Pair<String?, String>> {
+            add(null to allLabel)
+            convocatorias.forEach { add(it to it) }
+        }
+    }
+    var expanded by remember { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "convocatoriaDropdownChevron"
+    )
+
+    Box {
+        FilledTonalButton(
+            onClick = { expanded = true },
+            shapes = ButtonDefaults.shapes(),
+            contentPadding = PaddingValues(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
         ) {
             Text(
-                text = stringResource(R.string.exams_view_calendar),
+                text = selected ?: allLabel,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                imageVector = Icons.Default.ExpandMore,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(18.dp)
+                    .rotate(chevronRotation)
+            )
         }
-        SegmentedButton(
-            selected = selectedMode == ExamViewMode.LIST,
-            onClick = { onSelect(ExamViewMode.LIST) },
-            shape = SegmentedButtonDefaults.itemShape(index = 1, count = VIEW_MODE_SEGMENT_COUNT),
-            icon = {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.ViewList,
-                    contentDescription = null,
-                    modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            options.forEach { (value, label) ->
+                val isSelected = selected == value
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = label,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                    },
+                    trailingIcon = if (isSelected) {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(value)
+                    }
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ExamViewModeConnectedGroup(
+    selectedMode: ExamViewMode,
+    onSelect: (ExamViewMode) -> Unit
+) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ToggleButton(
+            checked = selectedMode == ExamViewMode.CALENDAR,
+            onCheckedChange = { if (it) onSelect(ExamViewMode.CALENDAR) },
+            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.semantics { role = Role.RadioButton }
         ) {
-            Text(
-                text = stringResource(R.string.exams_view_list),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+            Icon(
+                imageVector = Icons.Outlined.CalendarMonth,
+                contentDescription = stringResource(R.string.exams_view_calendar),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        ToggleButton(
+            checked = selectedMode == ExamViewMode.LIST,
+            onCheckedChange = { if (it) onSelect(ExamViewMode.LIST) },
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.semantics { role = Role.RadioButton }
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ViewList,
+                contentDescription = stringResource(R.string.exams_view_list),
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -301,38 +396,6 @@ private fun LazyListScope.examGroupItems(
                 highContrastEnabled = highContrastEnabled,
                 isFirst = index == 0,
                 onExamClick = onExamClick
-            )
-        }
-    }
-}
-
-@Composable
-private fun ConvocatoriaFilterRow(
-    convocatorias: List<String>,
-    selected: String?,
-    onSelect: (String?) -> Unit
-) {
-    val rowState = rememberLazyListState()
-    LazyRow(
-        state = rowState,
-        modifier = Modifier
-            .fillMaxWidth()
-            .fadingEdges(rowState, horizontal = true),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item(key = "filter_all") {
-            FilterChip(
-                selected = selected == null,
-                onClick = { onSelect(null) },
-                label = { Text(stringResource(R.string.exams_filter_all)) }
-            )
-        }
-        items(convocatorias, key = { "filter_$it" }) { convocatoria ->
-            FilterChip(
-                selected = selected == convocatoria,
-                onClick = { onSelect(if (selected == convocatoria) null else convocatoria) },
-                label = { Text(convocatoria) }
             )
         }
     }
@@ -468,20 +531,23 @@ internal fun ExamCard(
     val exam = item.exam
     val roomPreview = remember(exam.rooms) { formatExamRoomPreview(exam.rooms) }
     val subjectColor = Color(item.subjectColor)
-    val cardBgColor = if (highContrastEnabled) {
-        subjectColor.copy(alpha = SUBJECT_HIGH_CONTRAST_ALPHA)
-    } else {
-        subjectColor.copy(alpha = SUBJECT_CARD_ALPHA)
+    val cardBgColor = when {
+        highContrastEnabled && muted -> subjectColor.copy(alpha = PAST_HIGH_CONTRAST_ALPHA)
+        highContrastEnabled -> subjectColor.copy(alpha = SUBJECT_HIGH_CONTRAST_ALPHA)
+        muted -> subjectColor.copy(alpha = PAST_SUBJECT_CARD_ALPHA)
+        else -> subjectColor.copy(alpha = SUBJECT_CARD_ALPHA)
     }
-    val contentColor = if (highContrastEnabled) {
-        val luminance = LUMINANCE_RED * subjectColor.red +
-            LUMINANCE_GREEN * subjectColor.green +
-            LUMINANCE_BLUE * subjectColor.blue
-        if (luminance > LUMINANCE_THRESHOLD) Color.Black else Color.White
-    } else {
-        MaterialTheme.colorScheme.onSurface
+    val contentColor = when {
+        highContrastEnabled && !muted -> {
+            val luminance = LUMINANCE_RED * subjectColor.red +
+                LUMINANCE_GREEN * subjectColor.green +
+                LUMINANCE_BLUE * subjectColor.blue
+            if (luminance > LUMINANCE_THRESHOLD) Color.Black else Color.White
+        }
+        muted && !highContrastEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurface
     }
-    val secondaryContentColor = if (highContrastEnabled) {
+    val secondaryContentColor = if (highContrastEnabled && !muted) {
         contentColor.copy(alpha = HIGH_CONTRAST_SECONDARY_ALPHA)
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
@@ -493,9 +559,7 @@ internal fun ExamCard(
     }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (muted) MUTED_ALPHA else 1f),
+        modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = if (!muted && sameTime) BorderStroke(1.5.dp, MaterialTheme.colorScheme.error) else null,
         shape = RoundedCornerShape(12.dp)

@@ -208,8 +208,19 @@ class SubjectsViewModelTest {
     }
 
     @Test
-    fun toggleExamsMode_switchesModeAndClearsSelection() = runTest {
+    fun toggleExamsMode_requiresSubjectsAndClearsSelection() = runTest {
         val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // No subjects yet -> Exams mode stays unavailable
+        viewModel.onEvent(SubjectsUiEvent.ToggleExamsMode)
+        assertFalse(viewModel.uiState.value.isExamsMode)
+
+        // Once a subject exists, Exams mode toggles normally and clears selection
+        val subject = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true)
+        fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(subject, emptyList()))
+        testDispatcher.scheduler.advanceUntilIdle()
+
         viewModel.onEvent(SubjectsUiEvent.EnterSelectionMode)
         viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(1L))
         assertTrue(viewModel.uiState.value.isInSelectionMode)
@@ -219,7 +230,9 @@ class SubjectsViewModelTest {
         assertFalse(viewModel.uiState.value.isInSelectionMode)
         assertEquals(emptySet<Long>(), viewModel.uiState.value.selectedSubjectIds)
 
-        viewModel.onEvent(SubjectsUiEvent.ToggleExamsMode)
+        // Deleting all subjects auto-exits Exams mode
+        fakeDao.subjectsFlow.value = emptyList()
+        testDispatcher.scheduler.advanceUntilIdle()
         assertFalse(viewModel.uiState.value.isExamsMode)
     }
 

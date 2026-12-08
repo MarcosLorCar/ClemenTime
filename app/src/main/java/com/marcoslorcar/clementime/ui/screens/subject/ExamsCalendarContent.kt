@@ -1,5 +1,10 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,19 +17,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -54,15 +55,19 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.time.temporal.ChronoUnit
 import java.util.Locale
-import kotlin.math.abs
 
-private const val OUT_OF_MONTH_ALPHA = 0.35f
-private const val PAST_DOT_ALPHA = 0.55f
+private const val PAST_DOT_ALPHA = 0.5f
 private const val MAX_CALENDAR_DOTS = 3
+private const val DIVIDER_ALPHA = 0.45f
 
-/** Month calendar grid paired with the selected day's exam agenda. */
+/**
+ * Dynamic multi-month vertical exam calendar under a sticky weekday header.
+ *
+ * Automatically covers all months spanned by the active filter (collapsing empty intermediate
+ * months into compact strips) and expands the tapped day's exam cards inline directly beneath its
+ * week row using M3 Expressive spring motion.
+ */
 @Composable
 internal fun ExamsCalendarContent(
     uiState: SubjectsUiState,
@@ -74,6 +79,16 @@ internal fun ExamsCalendarContent(
     val listState = rememberLazyListState()
     val locale = LocalConfiguration.current.locales[0]
 
+    val timeline = remember(uiState.filteredExams, uiState.exams, today) {
+        buildExamCalendarTimeline(
+            exams = uiState.filteredExams,
+            today = today,
+            conflictScope = uiState.exams
+        )
+    }
+    val conflictCountByDate = remember(uiState.exams) {
+        uiState.exams.groupingBy { it.exam.date }.eachCount()
+    }
     val examDatesSignature = remember(uiState.filteredExams) {
         uiState.filteredExams.map { it.exam.date }.distinct().sorted().joinToString(",")
     }
@@ -82,123 +97,115 @@ internal fun ExamsCalendarContent(
     }
 
     var lastScopeSignature by rememberSaveable { mutableStateOf(scopeSignature) }
-    var displayedMonthIso by rememberSaveable {
-        mutableStateOf(initialExamCalendarMonth(uiState.filteredExams, today).toString())
-    }
     var selectedDateIso by rememberSaveable {
-        val initialMonth = YearMonth.parse(displayedMonthIso)
-        mutableStateOf(initialSelectedDateInMonth(initialMonth, uiState.filteredExams, today)?.toString())
+        mutableStateOf(initialSelectedExamDate(uiState.filteredExams, today)?.toString())
     }
+    var hasScrolledInitial by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(scopeSignature) {
+        val targetDate = initialSelectedExamDate(uiState.filteredExams, today)
         if (scopeSignature != lastScopeSignature) {
-            val targetMonth = initialExamCalendarMonth(uiState.filteredExams, today)
-            displayedMonthIso = targetMonth.toString()
-            selectedDateIso = initialSelectedDateInMonth(targetMonth, uiState.filteredExams, today)?.toString()
+            selectedDateIso = targetDate?.toString()
             lastScopeSignature = scopeSignature
+            val anchorIndex = findMonthHeaderItemIndex(timeline, targetDate?.let(YearMonth::from))
+            if (anchorIndex != null) {
+                listState.scrollToItem(anchorIndex)
+            }
+        } else if (!hasScrolledInitial) {
+            hasScrolledInitial = true
+            val anchorMonth = selectedDateIso?.let { YearMonth.from(LocalDate.parse(it)) }
+                ?: targetDate?.let(YearMonth::from)
+            val anchorIndex = findMonthHeaderItemIndex(timeline, anchorMonth)
+            if (anchorIndex != null && anchorIndex > 0) {
+                listState.scrollToItem(anchorIndex)
+            }
         }
     }
 
-    val displayedMonth = remember(displayedMonthIso) { YearMonth.parse(displayedMonthIso) }
     val selectedDate = remember(selectedDateIso) { selectedDateIso?.let(LocalDate::parse) }
 
-    val weeks = remember(displayedMonth, uiState.filteredExams, uiState.exams, today) {
-        buildCalendarMonthWeeks(
-            month = displayedMonth,
-            exams = uiState.filteredExams,
-            today = today,
-            conflictScope = uiState.exams
+    Column(modifier = modifier.fillMaxSize()) {
+        WeekdayHeaderRow(
+            locale = locale,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
         )
-    }
-    val monthsWithExams = remember(uiState.filteredExams) {
-        examMonthsWithExams(uiState.filteredExams)
-    }
-    val monthHasExams = remember(displayedMonth, monthsWithExams) {
-        displayedMonth in monthsWithExams
-    }
-    val nearestMonth = remember(displayedMonth, monthsWithExams, monthHasExams) {
-        if (monthHasExams) null else nearestExamMonth(displayedMonth, monthsWithExams)
-    }
-    val selectedDay = remember(weeks, selectedDate) {
-        selectedDate?.let { target ->
-            weeks.asSequence().flatten().firstOrNull { it.date == target }
-        }
-    }
-    val selectedDayConflictCount = remember(selectedDay, uiState.exams) {
-        selectedDay?.let { day -> uiState.exams.count { it.exam.date == day.date } } ?: 0
-    }
+        HorizontalDivider(
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
+        )
 
-    val navigateToMonth: (YearMonth) -> Unit = { targetMonth ->
-        displayedMonthIso = targetMonth.toString()
-        selectedDateIso = initialSelectedDateInMonth(targetMonth, uiState.filteredExams, today)?.toString()
-    }
-
-    LazyColumn(
-        state = listState,
-        modifier = modifier
-            .fillMaxSize()
-            .fadingEdges(listState),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        item(key = "calendar_card") {
-            ExamMonthCalendarCard(
-                month = displayedMonth,
-                weeks = weeks,
-                selectedDate = selectedDate,
-                locale = locale,
-                onPreviousMonth = { navigateToMonth(displayedMonth.minusMonths(1)) },
-                onNextMonth = { navigateToMonth(displayedMonth.plusMonths(1)) },
-                onDayClick = { day ->
-                    if (!day.inCurrentMonth) {
-                        displayedMonthIso = YearMonth.from(day.date).toString()
-                    }
-                    selectedDateIso = day.date.toString()
-                },
-                modifier = Modifier.padding(bottom = 8.dp)
-            )
-        }
-
-        when {
-            !monthHasExams -> {
-                item(key = "calendar_empty_month") {
-                    EmptyCalendarMonthNotice(
-                        nearestMonth = nearestMonth,
-                        locale = locale,
-                        onJumpToMonth = navigateToMonth
-                    )
-                }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .fadingEdges(listState),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp)
+        ) {
+            timeline.forEachIndexed { monthIndex, monthItem ->
+                calendarMonthItems(
+                    monthItem = monthItem,
+                    isFirst = monthIndex == 0,
+                    selectedDate = selectedDate,
+                    today = today,
+                    locale = locale,
+                    showConvocatoria = showConvocatoria,
+                    highContrastEnabled = uiState.highContrast,
+                    conflictCountByDate = conflictCountByDate,
+                    onDayClick = { day ->
+                        selectedDateIso = when {
+                            day.exams.isEmpty() -> null
+                            day.date == selectedDate -> null
+                            else -> day.date.toString()
+                        }
+                    },
+                    onExamClick = onExamClick
+                )
             }
-            selectedDay != null && selectedDay.exams.isNotEmpty() -> {
-                item(key = "agenda_header_${selectedDay.date}") {
-                    ExamDateHeader(
-                        date = selectedDay.date,
+        }
+    }
+}
+
+private fun LazyListScope.calendarMonthItems(
+    monthItem: ExamCalendarMonthItem,
+    isFirst: Boolean,
+    selectedDate: LocalDate?,
+    today: LocalDate,
+    locale: Locale,
+    showConvocatoria: Boolean,
+    highContrastEnabled: Boolean,
+    conflictCountByDate: Map<LocalDate, Int>,
+    onDayClick: (ExamCalendarDay) -> Unit,
+    onExamClick: (ExamWithSubject) -> Unit
+) {
+    when (monthItem) {
+        is ExamCalendarMonthItem.EmptyGapMonth -> {
+            item(key = "gap_${monthItem.month}") {
+                EmptyGapMonthStrip(
+                    month = monthItem.month,
+                    locale = locale,
+                    isFirst = isFirst
+                )
+            }
+        }
+        is ExamCalendarMonthItem.ActiveMonth -> {
+            item(key = "month_header_${monthItem.month}") {
+                CalendarMonthHeader(
+                    month = monthItem.month,
+                    locale = locale,
+                    isFirst = isFirst
+                )
+            }
+            monthItem.weeks.forEachIndexed { weekIndex, week ->
+                item(key = "week_${monthItem.month}_$weekIndex") {
+                    CalendarWeekWithInlineDrawer(
+                        week = week,
+                        selectedDate = selectedDate,
                         today = today,
-                        muted = selectedDay.isPast,
-                        conflict = selectedDay.conflict,
-                        conflictCount = selectedDayConflictCount,
-                        modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 2.dp)
-                    )
-                }
-                items(
-                    items = selectedDay.exams,
-                    key = { "calendar_exam_${it.exam.id}" }
-                ) { item ->
-                    ExamCard(
-                        item = item,
                         showConvocatoria = showConvocatoria,
-                        sameTime = item.exam.id in selectedDay.sameTimeExamIds,
-                        muted = selectedDay.isPast,
-                        highContrastEnabled = uiState.highContrast,
-                        onClick = { onExamClick(item) }
-                    )
-                }
-            }
-            else -> {
-                item(key = "agenda_empty_day_${selectedDay?.date}") {
-                    EmptyCalendarDayNotice(
-                        selectedDay = selectedDay,
-                        today = today
+                        highContrastEnabled = highContrastEnabled,
+                        conflictCountByDate = conflictCountByDate,
+                        onDayClick = onDayClick,
+                        onExamClick = onExamClick
                     )
                 }
             }
@@ -207,18 +214,146 @@ internal fun ExamsCalendarContent(
 }
 
 @Composable
-private fun ExamMonthCalendarCard(
+private fun CalendarMonthHeader(
     month: YearMonth,
-    weeks: List<List<ExamCalendarDay>>,
-    selectedDate: LocalDate?,
     locale: Locale,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
+    isFirst: Boolean
+) {
+    val title = remember(month, locale) { formatCalendarMonthTitle(month, locale) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (isFirst) 4.dp else 16.dp, bottom = 4.dp)
+    ) {
+        if (!isFirst) {
+            HorizontalDivider(
+                modifier = Modifier.padding(bottom = 14.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
+            )
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun EmptyGapMonthStrip(
+    month: YearMonth,
+    locale: Locale,
+    isFirst: Boolean
+) {
+    val title = remember(month, locale) { formatCalendarMonthTitle(month, locale) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = if (isFirst) 4.dp else 14.dp, bottom = 2.dp)
+    ) {
+        if (!isFirst) {
+            HorizontalDivider(
+                modifier = Modifier.padding(bottom = 12.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = DIVIDER_ALPHA)
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = stringResource(R.string.exams_calendar_no_exams_month),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CalendarWeekWithInlineDrawer(
+    week: List<ExamCalendarDay>,
+    selectedDate: LocalDate?,
+    today: LocalDate,
+    showConvocatoria: Boolean,
+    highContrastEnabled: Boolean,
+    conflictCountByDate: Map<LocalDate, Int>,
     onDayClick: (ExamCalendarDay) -> Unit,
+    onExamClick: (ExamWithSubject) -> Unit
+) {
+    val activeDay = week.firstOrNull { it.inCurrentMonth && it.date == selectedDate && it.exams.isNotEmpty() }
+    var lastExpandedDay by remember { mutableStateOf<ExamCalendarDay?>(null) }
+    if (activeDay != null) {
+        lastExpandedDay = activeDay
+    }
+    val drawerDay = activeDay ?: lastExpandedDay
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            week.forEach { day ->
+                if (day.inCurrentMonth) {
+                    ExamCalendarDayCell(
+                        day = day,
+                        isSelected = day.date == selectedDate,
+                        onClick = { onDayClick(day) },
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = activeDay != null,
+            enter = expandVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                fadeIn(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec()),
+            exit = shrinkVertically(animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()) +
+                fadeOut(animationSpec = MaterialTheme.motionScheme.fastEffectsSpec())
+        ) {
+            if (drawerDay != null) {
+                InlineDayAgendaDrawer(
+                    day = drawerDay,
+                    today = today,
+                    conflictCount = conflictCountByDate[drawerDay.date] ?: drawerDay.exams.size,
+                    showConvocatoria = showConvocatoria,
+                    highContrastEnabled = highContrastEnabled,
+                    onExamClick = onExamClick,
+                    modifier = Modifier.padding(top = 6.dp, bottom = 10.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineDayAgendaDrawer(
+    day: ExamCalendarDay,
+    today: LocalDate,
+    conflictCount: Int,
+    showConvocatoria: Boolean,
+    highContrastEnabled: Boolean,
+    onExamClick: (ExamWithSubject) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val monthTitle = remember(month, locale) { formatCalendarMonthTitle(month, locale) }
-
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -227,64 +362,38 @@ private fun ExamMonthCalendarCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onPreviousMonth) {
-                    Icon(
-                        imageVector = Icons.Default.ChevronLeft,
-                        contentDescription = stringResource(R.string.exams_calendar_prev_month)
-                    )
-                }
-                Text(
-                    text = monthTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+            ExamDateHeader(
+                date = day.date,
+                today = today,
+                muted = day.isPast,
+                conflict = day.conflict,
+                conflictCount = conflictCount,
+                modifier = Modifier.padding(horizontal = 2.dp)
+            )
+            day.exams.forEach { item ->
+                ExamCard(
+                    item = item,
+                    showConvocatoria = showConvocatoria,
+                    sameTime = item.exam.id in day.sameTimeExamIds,
+                    muted = day.isPast,
+                    highContrastEnabled = highContrastEnabled,
+                    onClick = { onExamClick(item) }
                 )
-                IconButton(onClick = onNextMonth) {
-                    Icon(
-                        imageVector = Icons.Default.ChevronRight,
-                        contentDescription = stringResource(R.string.exams_calendar_next_month)
-                    )
-                }
-            }
-
-            WeekdayHeaderRow(locale = locale)
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                weeks.forEach { week ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        week.forEach { day ->
-                            ExamCalendarDayCell(
-                                day = day,
-                                isSelected = day.date == selectedDate,
-                                onClick = { onDayClick(day) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
             }
         }
     }
 }
 
 @Composable
-private fun WeekdayHeaderRow(locale: Locale) {
+private fun WeekdayHeaderRow(
+    locale: Locale,
+    modifier: Modifier = Modifier
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         DayOfWeek.entries.forEach { dayOfWeek ->
@@ -296,6 +405,7 @@ private fun WeekdayHeaderRow(locale: Locale) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -337,16 +447,17 @@ private fun ExamCalendarDayCell(
 
     Surface(
         modifier = modifier
-            .height(46.dp)
-            .alpha(if (day.inCurrentMonth) 1f else OUT_OF_MONTH_ALPHA)
-            .clip(RoundedCornerShape(10.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(12.dp),
         color = containerColor,
         border = border
     ) {
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -380,73 +491,24 @@ private fun ExamCalendarDayCell(
     }
 }
 
-@Composable
-private fun EmptyCalendarMonthNotice(
-    nearestMonth: YearMonth?,
-    locale: Locale,
-    onJumpToMonth: (YearMonth) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.exams_calendar_no_exams_month),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-        if (nearestMonth != null) {
-            val monthLabel = remember(nearestMonth, locale) {
-                formatCalendarMonthTitle(nearestMonth, locale)
-            }
-            FilledTonalButton(onClick = { onJumpToMonth(nearestMonth) }) {
-                Text(text = stringResource(R.string.exams_calendar_jump_to_exams, monthLabel))
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyCalendarDayNotice(
-    selectedDay: ExamCalendarDay?,
-    today: LocalDate
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (selectedDay != null) {
-            ExamDateHeader(
-                date = selectedDay.date,
-                today = today,
-                muted = selectedDay.isPast,
-                conflict = ExamConflict.NONE,
-                conflictCount = 0,
-                showImminentIndicator = false
-            )
-        }
-        Text(
-            text = stringResource(R.string.exams_calendar_no_exams_day),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
 private fun formatCalendarMonthTitle(month: YearMonth, locale: Locale): String =
     DateTimeFormatter.ofPattern("LLLL yyyy", locale)
         .format(month)
         .replaceFirstChar { it.titlecase(locale) }
 
-private fun nearestExamMonth(current: YearMonth, examMonths: List<YearMonth>): YearMonth? =
-    examMonths.minWithOrNull(
-        compareBy<YearMonth> { abs(ChronoUnit.MONTHS.between(current, it)) }
-            .thenBy { if (it.isAfter(current)) 0 else 1 }
-            .thenBy { it }
-    )
+/** Returns the LazyColumn item index of [targetMonth]'s header so initial focus lands cleanly on it. */
+private fun findMonthHeaderItemIndex(
+    timeline: List<ExamCalendarMonthItem>,
+    targetMonth: YearMonth?
+): Int? {
+    if (targetMonth == null) return null
+    var itemIndex = 0
+    for (entry in timeline) {
+        if (entry.month == targetMonth) return itemIndex
+        itemIndex += when (entry) {
+            is ExamCalendarMonthItem.EmptyGapMonth -> 1
+            is ExamCalendarMonthItem.ActiveMonth -> 1 + entry.weeks.size
+        }
+    }
+    return null
+}

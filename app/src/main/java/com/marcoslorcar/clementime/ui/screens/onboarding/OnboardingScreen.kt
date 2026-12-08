@@ -32,17 +32,16 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -60,7 +59,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -153,7 +151,7 @@ fun WelcomePage() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LanguagePage(
     selectedLanguage: String,
@@ -188,29 +186,27 @@ fun LanguagePage(
         )
         Spacer(modifier = Modifier.height(32.dp))
 
-        SingleChoiceSegmentedButtonRow(
+        val languages = listOf(
+            "en" to stringResource(R.string.lang_en),
+            "es" to stringResource(R.string.lang_es)
+        )
+        ButtonGroup(
+            overflowIndicator = {},
             modifier = Modifier.fillMaxWidth()
         ) {
-            val languages = listOf("en" to stringResource(R.string.lang_en), "es" to stringResource(R.string.lang_es))
-            languages.forEachIndexed { index, (code, label) ->
-                SegmentedButton(
-                    selected = selectedLanguage == code,
-                    onClick = { onLanguageSelected(code) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = languages.size),
-                    label = { 
-                        Text(
-                            text = label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+            languages.forEach { (code, label) ->
+                toggleableItem(
+                    checked = selectedLanguage == code,
+                    label = label,
+                    onCheckedChange = { if (it) onLanguageSelected(code) },
+                    weight = 1f
                 )
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ThemePage(
     themeMode: String,
@@ -256,26 +252,21 @@ fun ThemePage(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(modifier = Modifier.height(8.dp))
-        SingleChoiceSegmentedButtonRow(
+        val modes = listOf(
+            "system" to stringResource(R.string.theme_system),
+            "light" to stringResource(R.string.theme_light),
+            "dark" to stringResource(R.string.theme_dark)
+        )
+        ButtonGroup(
+            overflowIndicator = {},
             modifier = Modifier.fillMaxWidth()
         ) {
-            val modes = listOf(
-                "system" to stringResource(R.string.theme_system),
-                "light" to stringResource(R.string.theme_light),
-                "dark" to stringResource(R.string.theme_dark)
-            )
-            modes.forEachIndexed { index, (id, label) ->
-                SegmentedButton(
-                    selected = themeMode == id,
-                    onClick = { onThemeModeSelected(id) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                    label = { 
-                        Text(
-                            text = label,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+            modes.forEach { (id, label) ->
+                toggleableItem(
+                    checked = themeMode == id,
+                    label = label,
+                    onCheckedChange = { if (it) onThemeModeSelected(id) },
+                    weight = 1f
                 )
             }
         }

@@ -27,6 +27,22 @@ data class ExamCalendarDay(
     val sameTimeExamIds: Set<Long>
 )
 
+/** One entry in the dynamic multi-month vertical calendar timeline. */
+sealed interface ExamCalendarMonthItem {
+    val month: YearMonth
+
+    /** Full Monday-first month grid for a month containing exams (or the fallback current month). */
+    data class ActiveMonth(
+        override val month: YearMonth,
+        val weeks: List<List<ExamCalendarDay>>
+    ) : ExamCalendarMonthItem
+
+    /** Compact collapsed separator for an empty month strictly between two exam months. */
+    data class EmptyGapMonth(
+        override val month: YearMonth
+    ) : ExamCalendarMonthItem
+}
+
 /**
  * Builds Monday-first 7-day week rows (4 to 6 rows) covering [month].
  *
@@ -60,6 +76,46 @@ fun buildCalendarMonthWeeks(
         )
     }
     return days.chunked(DAYS_PER_WEEK)
+}
+
+/**
+ * Builds the dynamic multi-month chronological timeline covering [exams] without hardcoding a
+ * fixed month count. Renders an [ExamCalendarMonthItem.ActiveMonth] for every month with exams and
+ * collapses empty intermediate months into [ExamCalendarMonthItem.EmptyGapMonth] strips. Falls
+ * back to a single active month for [today] when [exams] is empty.
+ */
+fun buildExamCalendarTimeline(
+    exams: List<ExamWithSubject>,
+    today: LocalDate,
+    conflictScope: List<ExamWithSubject> = exams
+): List<ExamCalendarMonthItem> {
+    val examMonths = examMonthsWithExams(exams)
+    if (examMonths.isEmpty()) {
+        val fallback = YearMonth.from(today)
+        return listOf(
+            ExamCalendarMonthItem.ActiveMonth(
+                month = fallback,
+                weeks = buildCalendarMonthWeeks(fallback, exams, today, conflictScope)
+            )
+        )
+    }
+    val activeMonthSet = examMonths.toSet()
+    val firstMonth = examMonths.first()
+    val lastMonth = examMonths.last()
+    val items = mutableListOf<ExamCalendarMonthItem>()
+    var cursor = firstMonth
+    while (!cursor.isAfter(lastMonth)) {
+        if (cursor in activeMonthSet) {
+            items += ExamCalendarMonthItem.ActiveMonth(
+                month = cursor,
+                weeks = buildCalendarMonthWeeks(cursor, exams, today, conflictScope)
+            )
+        } else {
+            items += ExamCalendarMonthItem.EmptyGapMonth(month = cursor)
+        }
+        cursor = cursor.plusMonths(1)
+    }
+    return items
 }
 
 private fun buildCalendarDay(
@@ -100,36 +156,16 @@ private fun buildCalendarDay(
 }
 
 /**
- * Returns the initial month to display: the earliest upcoming exam's month (`date >= today`),
- * falling back to the most recent past exam's month, or [today]'s month when [exams] is empty.
+ * Returns the initial exam date to expand in the calendar: the earliest upcoming exam date
+ * (`date >= today`), falling back to the most recent past exam date, or `null` when [exams] is empty.
  */
-fun initialExamCalendarMonth(exams: List<ExamWithSubject>, today: LocalDate): YearMonth {
-    val targetDate = exams
+fun initialSelectedExamDate(exams: List<ExamWithSubject>, today: LocalDate): LocalDate? =
+    exams
         .asSequence()
         .map { it.exam.date }
         .filter { !it.isBefore(today) }
         .minOrNull()
         ?: exams.maxOfOrNull { it.exam.date }
-    return targetDate?.let(YearMonth::from) ?: YearMonth.from(today)
-}
-
-/**
- * Returns the initial selected date within [month]: the earliest upcoming exam date (`date >= today`)
- * in [month], else the earliest exam date in [month], or `null` if [month] contains no exams.
- */
-fun initialSelectedDateInMonth(
-    month: YearMonth,
-    exams: List<ExamWithSubject>,
-    today: LocalDate
-): LocalDate? {
-    val datesInMonth = exams
-        .asSequence()
-        .map { it.exam.date }
-        .filter { YearMonth.from(it) == month }
-        .toList()
-    if (datesInMonth.isEmpty()) return null
-    return datesInMonth.filter { !it.isBefore(today) }.minOrNull() ?: datesInMonth.minOrNull()
-}
 
 /** Distinct sorted [YearMonth]s that have at least one exam in [exams]. */
 fun examMonthsWithExams(exams: List<ExamWithSubject>): List<YearMonth> =

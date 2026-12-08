@@ -181,7 +181,13 @@ class SubjectsViewModel @Inject constructor(
             _uiState.update { it.copy(isLoading = true) }
             scheduleDao.getAllSubjectsWithSlots()
                 .collect { list ->
-                    _uiState.update { it.copy(subjects = list, isLoading = false) }
+                    _uiState.update { state ->
+                        state.copy(
+                            subjects = list,
+                            isLoading = false,
+                            isExamsMode = if (list.isEmpty()) false else state.isExamsMode
+                        )
+                    }
                 }
         }
     }
@@ -304,8 +310,9 @@ class SubjectsViewModel @Inject constructor(
         when (event) {
             is SubjectsUiEvent.ToggleExamsMode -> {
                 _uiState.update {
+                    val nextExamsMode = if (it.isExamsMode) false else it.subjects.isNotEmpty()
                     it.copy(
-                        isExamsMode = !it.isExamsMode,
+                        isExamsMode = nextExamsMode,
                         selectedSubjectIds = emptySet(),
                         isSelectionModeForced = false
                     )
