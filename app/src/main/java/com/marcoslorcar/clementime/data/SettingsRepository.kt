@@ -77,6 +77,7 @@ open class SettingsRepository private constructor(
     private val subscribedFcmTopicKey = stringPreferencesKey("subscribed_fcm_topic")
     private val lastKnownExamsHashKey = stringPreferencesKey("last_known_exams_hash")
     private val examsImportNeedsSyncKey = booleanPreferencesKey("exams_import_needs_sync")
+    private val selectedExamConvocatoriaKey = stringPreferencesKey("selected_exam_convocatoria")
 
     private fun lastKnownScheduleHashKey(semester: Int) = stringPreferencesKey("last_known_schedule_hash_$semester")
     private fun lastNotifiedScheduleHashKey(semester: Int) = stringPreferencesKey("last_notified_schedule_hash_$semester")
@@ -317,6 +318,12 @@ open class SettingsRepository private constructor(
 
     internal val examsImportNeedsSyncFlow: Flow<Boolean>
         get() = readPreference(examsImportNeedsSyncKey, false)
+
+    open val selectedExamConvocatoriaFlow: Flow<String?>
+        get() = readPreference<String?>(null) { preferences -> preferences[selectedExamConvocatoriaKey] }
+
+    open suspend fun setSelectedExamConvocatoria(convocatoria: String) =
+        writePreference(selectedExamConvocatoriaKey, convocatoria)
 
     internal suspend fun getLinkedExamFaculty(): RemoteImportFaculty =
         RemoteImportFaculty(selectedUniversityIdFlow.first(), selectedFacultyIdFlow.first())

@@ -42,6 +42,7 @@ Three separate per-semester hash entries live in DataStore and have distinct mea
 3. `last_remote_subject_hashes_$semester`: JSON `Map<String, String>` of per-subject canonical upstream slot hashes (`ScheduleDiffChecker.computeRemoteSubjectHashes`) used to distinguish upstream schedule changes from deliberate manual user edits.
 **Do not collapse or interchange them.**
 
-Two faculty-level exam sync keys also live in DataStore (both cleared on faculty switch/unlink):
-- `last_known_exams_hash`: SHA-256 of the last successfully reconciled `exams.json` for the linked faculty.
-- `exams_import_needs_sync`: Boolean recovery flag set when import-time exam sync fails so background sync retries even if `last_known_exams_hash` already matches.
+Exam-related keys also live in DataStore:
+- `last_known_exams_hash`: SHA-256 of the last successfully reconciled `exams.json` for the linked faculty (cleared on faculty switch/unlink).
+- `exams_import_needs_sync`: Boolean recovery flag set when import-time exam sync fails so background sync retries even if `last_known_exams_hash` already matches (cleared on faculty switch/unlink).
+- `selected_exam_convocatoria`: Persisted Exams list convocatoria filter (`null`/absent = default to `Ordinaria` when present else `All`; `""` = explicit `All`; non-empty = specific convocatoria label).

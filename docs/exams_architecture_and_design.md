@@ -267,10 +267,10 @@ Add DataStore keys `last_known_exams_hash` and `exams_import_needs_sync` (recove
 
 - **Scope & Filtering**:
   - Strictly shows exams for **active** subjects in the currently selected semester (no "all faculty exams" browse mode).
-  - Horizontal filter chip row: `All` + the distinct `convocatoria` labels present in the current semester (e.g., `Ordinaria`, `Extraordinaria`, plus `Parcial` or custom labels if added manually).
+  - Horizontal filter chip row: `All` + the distinct `convocatoria` labels present in the current semester (e.g., `Ordinaria`, `Extraordinaria`, plus `Parcial` or custom labels if added manually). Defaults to `Ordinaria` when present (otherwise `All`) and persists the user's selected filter in DataStore (`selected_exam_convocatoria`).
 - **Chronological Date-Grouped Layout**:
   - Grouped under clean **date section headers** (e.g., `Thu, 17 Dec` with understated right-aligned relative timing like `In 5 days`, `Tomorrow`, `Today`).
-  - Each exam renders as a compact row/card with a thin subject-color accent matching `Subject.color`, subject title, time (`09:00`), convocatoria label (plain muted metadata text when viewing `All`), and a single-line truncated room preview (`Charles Babbage, Hedy Lamarr +3`).
+  - Each exam renders as a subject-tinted card matching `SubjectItemCard` (`Subject.color` at `30%` alpha, or `95%` high-contrast fill with luminance-based foreground), with a recessed time pill (`09:00`), subject title, convocatoria label (plain muted metadata text when viewing `All` or when only one convocatoria exists), and a single-line truncated room preview (`Charles Babbage, Hedy Lamarr +3`).
   - **Same-day / overlapping exam conflicts**:
     - Date grouping makes multiple exams on the same day immediately visible.
     - When two or more active exams share the same date (or exact same start time), show a simple, understated conflict cue on the date header / affected items without loud alarm banners.

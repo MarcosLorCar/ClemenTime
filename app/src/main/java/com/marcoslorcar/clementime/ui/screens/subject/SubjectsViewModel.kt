@@ -38,7 +38,7 @@ data class SubjectsUiState(
     val dayEndTime: LocalTime = LocalTime.of(21, 30),
     val isExamsMode: Boolean = false,
     val exams: List<ExamWithSubject> = emptyList(),
-    val examConvocatoriaFilter: String? = null,
+    val savedExamConvocatoria: String? = null,
     val isFacultyLinked: Boolean = false,
     val hasExamFeed: Boolean = false
 ) {
@@ -53,6 +53,9 @@ data class SubjectsUiState(
 
     val examConvocatorias: List<String>
         get() = examConvocatorias(exams)
+
+    val examConvocatoriaFilter: String?
+        get() = resolveConvocatoriaFilter(savedExamConvocatoria, examConvocatorias)
 
     val filteredExams: List<ExamWithSubject>
         get() = filterExamsByConvocatoria(exams, examConvocatoriaFilter)
@@ -141,6 +144,11 @@ class SubjectsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            settingsRepository.selectedExamConvocatoriaFlow.collect { saved ->
+                _uiState.update { it.copy(savedExamConvocatoria = saved) }
+            }
+        }
+        viewModelScope.launch {
             combine(
                 settingsRepository.dayStartHourFlow,
                 settingsRepository.dayStartMinuteFlow,
@@ -161,15 +169,7 @@ class SubjectsViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .flatMapLatest { semester -> scheduleDao.observeVisibleExamsBySemester(semester) }
                 .collect { exams ->
-                    _uiState.update { state ->
-                        state.copy(
-                            exams = exams,
-                            examConvocatoriaFilter = resolveConvocatoriaFilter(
-                                state.examConvocatoriaFilter,
-                                examConvocatorias(exams)
-                            )
-                        )
-                    }
+                    _uiState.update { state -> state.copy(exams = exams) }
                 }
         }
     }
@@ -310,8 +310,10 @@ class SubjectsViewModel @Inject constructor(
                 }
             }
             is SubjectsUiEvent.SelectExamConvocatoria -> {
-                _uiState.update {
-                    it.copy(examConvocatoriaFilter = resolveConvocatoriaFilter(event.convocatoria, it.examConvocatorias))
+                val persisted = event.convocatoria?.trim()?.takeIf { it.isNotEmpty() } ?: EXAM_CONVOCATORIA_ALL
+                _uiState.update { it.copy(savedExamConvocatoria = persisted) }
+                viewModelScope.launch {
+                    settingsRepository.setSelectedExamConvocatoria(persisted)
                 }
             }
             is SubjectsUiEvent.SaveManualExam -> {

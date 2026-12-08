@@ -33,6 +33,8 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -61,13 +63,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.ExamWithSubject
+import com.marcoslorcar.clementime.data.SUBJECT_CARD_ALPHA
+import com.marcoslorcar.clementime.data.SUBJECT_HIGH_CONTRAST_ALPHA
 import com.marcoslorcar.clementime.utils.fadingEdges
 import java.time.LocalDate
 
 private const val MUTED_ALPHA = 0.62f
 private const val IMMINENT_DAYS_THRESHOLD = 3L
-private const val TIME_TINT_ALPHA = 0.16f
-private const val HIGH_CONTRAST_ALPHA = 0.95f
+private const val HIGH_CONTRAST_SECONDARY_ALPHA = 0.75f
+private const val TIME_PILL_SURFACE_ALPHA = 0.65f
+private const val HIGH_CONTRAST_TIME_PILL_ALPHA = 0.14f
 private const val LUMINANCE_RED = 0.299
 private const val LUMINANCE_GREEN = 0.587
 private const val LUMINANCE_BLUE = 0.114
@@ -118,7 +123,7 @@ private fun ExamsList(
     val sections = remember(uiState.filteredExams, uiState.exams, today) {
         buildExamSections(uiState.filteredExams, today, conflictScope = uiState.exams)
     }
-    val showConvocatoria = uiState.examConvocatoriaFilter == null
+    val showConvocatoria = uiState.examConvocatoriaFilter == null || uiState.examConvocatorias.size <= 1
 
     Column(modifier = modifier.fillMaxSize()) {
         if (uiState.examConvocatorias.size > 1) {
@@ -245,11 +250,6 @@ private fun ExamDateSection(
 ) {
     val dayOffset = examDayOffset(group.date, today)
     val isImminent = !muted && dayOffset in 0L..IMMINENT_DAYS_THRESHOLD
-    val containerBorder = if (!muted && group.conflict == ExamConflict.SAME_TIME) {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f))
-    } else {
-        null
-    }
 
     Column(
         modifier = Modifier
@@ -291,30 +291,19 @@ private fun ExamDateSection(
             ExamConflictCue(group)
         }
 
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = containerBorder,
-            modifier = Modifier
-                .fillMaxWidth()
-                .alpha(if (muted) MUTED_ALPHA else 1f)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                group.exams.forEachIndexed { index, item ->
-                    ExamRow(
-                        item = item,
-                        showConvocatoria = showConvocatoria,
-                        sameTime = item.exam.id in group.sameTimeExamIds,
-                        highContrastEnabled = highContrastEnabled,
-                        onClick = { onExamClick(item) }
-                    )
-                    if (index < group.exams.lastIndex) {
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 88.dp, end = 16.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        )
-                    }
-                }
+            group.exams.forEach { item ->
+                ExamCard(
+                    item = item,
+                    showConvocatoria = showConvocatoria,
+                    sameTime = item.exam.id in group.sameTimeExamIds,
+                    muted = muted,
+                    highContrastEnabled = highContrastEnabled,
+                    onClick = { onExamClick(item) }
+                )
             }
         }
     }
@@ -348,79 +337,105 @@ private fun ExamConflictCue(group: ExamDateGroup) {
 }
 
 @Composable
-private fun ExamRow(
+private fun ExamCard(
     item: ExamWithSubject,
     showConvocatoria: Boolean,
     sameTime: Boolean,
+    muted: Boolean,
     highContrastEnabled: Boolean,
     onClick: () -> Unit
 ) {
     val exam = item.exam
     val roomPreview = remember(exam.rooms) { formatExamRoomPreview(exam.rooms) }
     val subjectColor = Color(item.subjectColor)
+    val cardBgColor = if (highContrastEnabled) {
+        subjectColor.copy(alpha = SUBJECT_HIGH_CONTRAST_ALPHA)
+    } else {
+        subjectColor.copy(alpha = SUBJECT_CARD_ALPHA)
+    }
+    val contentColor = if (highContrastEnabled) {
+        val luminance = LUMINANCE_RED * subjectColor.red +
+            LUMINANCE_GREEN * subjectColor.green +
+            LUMINANCE_BLUE * subjectColor.blue
+        if (luminance > LUMINANCE_THRESHOLD) Color.Black else Color.White
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val secondaryContentColor = if (highContrastEnabled) {
+        contentColor.copy(alpha = HIGH_CONTRAST_SECONDARY_ALPHA)
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
     val timeContainerColor = when {
         sameTime -> MaterialTheme.colorScheme.errorContainer
-        highContrastEnabled -> subjectColor.copy(alpha = HIGH_CONTRAST_ALPHA)
-        else -> subjectColor.copy(alpha = TIME_TINT_ALPHA)
+        highContrastEnabled -> contentColor.copy(alpha = HIGH_CONTRAST_TIME_PILL_ALPHA)
+        else -> MaterialTheme.colorScheme.surface.copy(alpha = TIME_PILL_SURFACE_ALPHA)
     }
-    val timeContentColor = when {
-        sameTime -> MaterialTheme.colorScheme.onErrorContainer
-        highContrastEnabled -> {
-            val luminance = LUMINANCE_RED * subjectColor.red +
-                LUMINANCE_GREEN * subjectColor.green +
-                LUMINANCE_BLUE * subjectColor.blue
-            if (luminance > LUMINANCE_THRESHOLD) Color.Black else Color.White
-        }
-        else -> MaterialTheme.colorScheme.onSurface
-    }
+    val timeContentColor = if (sameTime) MaterialTheme.colorScheme.onErrorContainer else contentColor
 
-    Row(
+    Card(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .alpha(if (muted) MUTED_ALPHA else 1f),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = if (!muted && sameTime) BorderStroke(1.5.dp, MaterialTheme.colorScheme.error) else null,
+        shape = RoundedCornerShape(12.dp)
     ) {
-        Box(
+        Surface(
             modifier = Modifier
-                .width(62.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(timeContainerColor)
-                .padding(vertical = 8.dp),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .clickable(onClick = onClick),
+            color = cardBgColor
         ) {
-            Text(
-                text = formatExamTime(exam.startTime),
-                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.SemiBold,
-                color = timeContentColor,
-                maxLines = 1
-            )
-        }
-        Spacer(modifier = Modifier.width(14.dp))
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                text = item.subjectName,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            ExamRowMetadata(
-                roomPreview = roomPreview,
-                convocatoria = exam.convocatoria.takeIf { showConvocatoria }
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(62.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(timeContainerColor)
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = formatExamTime(exam.startTime),
+                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.SemiBold,
+                        color = timeContentColor,
+                        maxLines = 1
+                    )
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = item.subjectName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = if (highContrastEnabled) FontWeight.Bold else FontWeight.SemiBold,
+                        color = contentColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    ExamRowMetadata(
+                        roomPreview = roomPreview,
+                        convocatoria = exam.convocatoria.takeIf { showConvocatoria },
+                        color = secondaryContentColor
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ExamRowMetadata(roomPreview: String, convocatoria: String?) {
+private fun ExamRowMetadata(roomPreview: String, convocatoria: String?, color: Color) {
     val secondaryText = remember(roomPreview, convocatoria) {
         listOfNotNull(
             roomPreview.takeIf { it.isNotEmpty() },
@@ -438,13 +453,13 @@ private fun ExamRowMetadata(roomPreview: String, convocatoria: String?) {
                 imageVector = Icons.Outlined.Place,
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = color
             )
         }
         Text(
             text = secondaryText,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

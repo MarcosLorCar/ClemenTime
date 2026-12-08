@@ -8,6 +8,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 
 /**
  * Pure (Android-free) presentation helpers shared by the Exams list, the exam sheets and the
@@ -20,6 +21,11 @@ import java.time.temporal.ChronoUnit
  * by the faculty feed, so manual and synced exams of the same call share one filter chip.
  */
 val EXAM_CONVOCATORIA_PRESETS = listOf("Parcial", "Ordinaria", "Extraordinaria")
+
+/** Sentinel stored in DataStore when the user explicitly selects the "All" filter. */
+const val EXAM_CONVOCATORIA_ALL = ""
+
+private val DEFAULT_CONVOCATORIA_CANDIDATES = setOf("ordinaria", "ordinary")
 
 private const val DEFAULT_EXAM_HOUR = 9
 private const val DEFAULT_ROOM_PREVIEW_COUNT = 2
@@ -46,9 +52,22 @@ fun formatExamRoomPreview(rooms: String, maxShown: Int = DEFAULT_ROOM_PREVIEW_CO
 fun examConvocatorias(exams: List<ExamWithSubject>): List<String> =
     exams.map { it.exam.convocatoria.trim() }.filter { it.isNotEmpty() }.distinct()
 
-/** Keeps [current] only if it is still offered; otherwise falls back to `All` (null). */
-fun resolveConvocatoriaFilter(current: String?, available: List<String>): String? =
-    current?.takeIf { it in available }
+/** Returns the default convocatoria ("Ordinaria" / "Ordinary") when present, otherwise `null` (All). */
+fun defaultExamConvocatoria(available: List<String>): String? =
+    available.firstOrNull { it.trim().lowercase(Locale.ROOT) in DEFAULT_CONVOCATORIA_CANDIDATES }
+
+/**
+ * Resolves the active convocatoria filter against [available] labels.
+ * - `saved == null` (unset): defaults to [defaultExamConvocatoria] (`Ordinaria` when present, else All).
+ * - `saved == ""` ([EXAM_CONVOCATORIA_ALL]): user explicitly picked All (`null`).
+ * - Otherwise: keeps [saved] if still offered, falling back to [defaultExamConvocatoria].
+ */
+fun resolveConvocatoriaFilter(saved: String?, available: List<String>): String? = when {
+    saved == null -> defaultExamConvocatoria(available)
+    saved == EXAM_CONVOCATORIA_ALL -> null
+    saved in available -> saved
+    else -> defaultExamConvocatoria(available)
+}
 
 fun filterExamsByConvocatoria(exams: List<ExamWithSubject>, convocatoria: String?): List<ExamWithSubject> =
     if (convocatoria == null) exams else exams.filter { it.exam.convocatoria.trim() == convocatoria }

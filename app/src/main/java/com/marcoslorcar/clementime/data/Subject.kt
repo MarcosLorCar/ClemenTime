@@ -39,8 +39,11 @@ data class Subject(
     }
 }
 
+const val SUBJECT_CARD_ALPHA = 0.3f
+const val SUBJECT_HIGH_CONTRAST_ALPHA = 0.95f
+
 val Subject.uiColor: Color
     get() = Color(this.color)
 
 val Subject.cardColor: Color
-    get() = uiColor.copy(alpha = 0.3f)
+    get() = uiColor.copy(alpha = SUBJECT_CARD_ALPHA)

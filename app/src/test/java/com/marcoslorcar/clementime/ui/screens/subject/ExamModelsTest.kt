@@ -77,9 +77,19 @@ class ExamModelsTest {
 
         val convocatorias = examConvocatorias(exams)
         assertEquals(listOf("Ordinaria", "Extraordinaria"), convocatorias)
+        assertEquals("Ordinaria", defaultExamConvocatoria(convocatorias))
+        assertEquals("Ordinary", defaultExamConvocatoria(listOf("Midterm", "Ordinary")))
+        assertNull(defaultExamConvocatoria(listOf("Parcial", "Extraordinaria")))
+
+        // Unset preference defaults to Ordinaria when present, otherwise All (null)
+        assertEquals("Ordinaria", resolveConvocatoriaFilter(null, convocatorias))
+        assertNull(resolveConvocatoriaFilter(null, listOf("Parcial")))
+        // Explicit All sentinel stays All even when Ordinaria exists
+        assertNull(resolveConvocatoriaFilter(EXAM_CONVOCATORIA_ALL, convocatorias))
+        // Explicit label is preserved when available, else falls back to default
         assertEquals("Extraordinaria", resolveConvocatoriaFilter("Extraordinaria", convocatorias))
-        assertNull(resolveConvocatoriaFilter("Parcial", convocatorias))
-        assertNull(resolveConvocatoriaFilter(null, convocatorias))
+        assertEquals("Ordinaria", resolveConvocatoriaFilter("Parcial", convocatorias))
+        assertNull(resolveConvocatoriaFilter("Parcial", listOf("Extraordinaria")))
 
         assertEquals(4, filterExamsByConvocatoria(exams, null).size)
         assertEquals(listOf(1L, 2L), filterExamsByConvocatoria(exams, "Ordinaria").map { it.exam.id })

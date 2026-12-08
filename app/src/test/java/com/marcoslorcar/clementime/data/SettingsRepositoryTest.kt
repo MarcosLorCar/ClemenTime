@@ -36,6 +36,18 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun selectedExamConvocatoria_defaultsNullAndPersistsExplicitChoices() = runTest {
+        val repository = SettingsRepository(InMemoryPreferences())
+        assertNull(repository.selectedExamConvocatoriaFlow.first())
+
+        repository.setSelectedExamConvocatoria("Extraordinaria")
+        assertEquals("Extraordinaria", repository.selectedExamConvocatoriaFlow.first())
+
+        repository.setSelectedExamConvocatoria("")
+        assertEquals("", repository.selectedExamConvocatoriaFlow.first())
+    }
+
+    @Test
     fun defaultUniversityAndFaculty_emitsEmptyOnFreshInstall() = runTest {
         val repository = SettingsRepository(null)
         val uni = repository.selectedUniversityIdFlow.first()

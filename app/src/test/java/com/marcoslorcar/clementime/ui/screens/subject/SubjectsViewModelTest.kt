@@ -43,6 +43,11 @@ class FakeSettingsRepository : com.marcoslorcar.clementime.data.SettingsReposito
     override val selectedFacultyIdFlow: Flow<String> = selectedFacultyIdSubject
     val lastKnownExamsHashSubject = MutableStateFlow("")
     override val lastKnownExamsHashFlow: Flow<String> = lastKnownExamsHashSubject
+    val selectedExamConvocatoriaSubject = MutableStateFlow<String?>(null)
+    override val selectedExamConvocatoriaFlow: Flow<String?> = selectedExamConvocatoriaSubject
+    override suspend fun setSelectedExamConvocatoria(convocatoria: String) {
+        selectedExamConvocatoriaSubject.value = convocatoria
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -237,21 +242,67 @@ class SubjectsViewModelTest {
         val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
         testDispatcher.scheduler.advanceUntilIdle()
 
-        // Semester 1 shows only active subject's exams (excludes inactive subject #2)
+        // Semester 1 shows only active subject's exams (excludes inactive subject #2) and defaults to Ordinaria
         assertEquals(listOf(11L, 10L), viewModel.uiState.value.exams.map { it.exam.id })
         assertEquals(listOf("Parcial", "Ordinaria"), viewModel.uiState.value.examConvocatorias)
+        assertEquals("Ordinaria", viewModel.uiState.value.examConvocatoriaFilter)
+        assertEquals(listOf(10L), viewModel.uiState.value.filteredExams.map { it.exam.id })
 
         viewModel.onEvent(SubjectsUiEvent.SelectExamConvocatoria("Parcial"))
+        testDispatcher.scheduler.advanceUntilIdle()
         assertEquals("Parcial", viewModel.uiState.value.examConvocatoriaFilter)
+        assertEquals("Parcial", fakeSettingsRepository.selectedExamConvocatoriaSubject.value)
         assertEquals(listOf(11L), viewModel.uiState.value.filteredExams.map { it.exam.id })
 
-        // Switch to Semester 2 where "Parcial" does not exist -> auto-resets filter to null (All)
+        // Switch to Semester 2 where "Parcial" does not exist -> falls back to default (Ordinaria) without losing saved pref
         viewModel.onEvent(SubjectsUiEvent.SemesterChanged(2))
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(2, viewModel.uiState.value.selectedSemester)
-        assertNull(viewModel.uiState.value.examConvocatoriaFilter)
+        assertEquals("Ordinaria", viewModel.uiState.value.examConvocatoriaFilter)
         assertEquals(listOf(13L), viewModel.uiState.value.filteredExams.map { it.exam.id })
+
+        // Switching back to Semester 1 restores the remembered "Parcial" selection
+        viewModel.onEvent(SubjectsUiEvent.SemesterChanged(1))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("Parcial", viewModel.uiState.value.examConvocatoriaFilter)
+        assertEquals(listOf(11L), viewModel.uiState.value.filteredExams.map { it.exam.id })
+    }
+
+    @Test
+    fun examConvocatoriaSelection_persistsAllAndSpecificAcrossRecreatedViewModel() = runTest {
+        val subject = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
+        val exams = listOf(
+            Exam(id = 10L, subjectId = 1L, convocatoria = "Ordinaria", date = LocalDate.of(2026, 12, 17), startTime = LocalTime.of(9, 0), rooms = "Aula 1"),
+            Exam(id = 11L, subjectId = 1L, convocatoria = "Extraordinaria", date = LocalDate.of(2027, 6, 10), startTime = LocalTime.of(9, 0), rooms = "Aula 2")
+        )
+        fakeDao = FakeScheduleDao(
+            initialSubjects = listOf(SubjectWithSlots(subject, emptyList())),
+            initialExams = exams
+        )
+
+        val firstVm = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("Ordinaria", firstVm.uiState.value.examConvocatoriaFilter)
+
+        // Explicitly selecting All persists the sentinel so a recreated ViewModel stays on All
+        firstVm.onEvent(SubjectsUiEvent.SelectExamConvocatoria(null))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNull(firstVm.uiState.value.examConvocatoriaFilter)
+        assertEquals(EXAM_CONVOCATORIA_ALL, fakeSettingsRepository.selectedExamConvocatoriaSubject.value)
+
+        val secondVm = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNull(secondVm.uiState.value.examConvocatoriaFilter)
+        assertEquals(listOf(10L, 11L), secondVm.uiState.value.filteredExams.map { it.exam.id })
+
+        // Selecting Extraordinaria persists across recreation as well
+        secondVm.onEvent(SubjectsUiEvent.SelectExamConvocatoria("Extraordinaria"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        val thirdVm = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("Extraordinaria", thirdVm.uiState.value.examConvocatoriaFilter)
+        assertEquals(listOf(11L), thirdVm.uiState.value.filteredExams.map { it.exam.id })
     }
 
     @Test

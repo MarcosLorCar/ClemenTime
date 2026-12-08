@@ -37,9 +37,10 @@ android {
         val passedVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
         val effectiveVersionName = passedVersionName ?: gitVersionName
 
-        // SemVer-derived versionCode for exact release/pre-release tags (e.g. 1.5.0 -> 1050099,
-        // 1.5.0-rc.1 -> 1050001). Prevents shallow-clone and hotfix-branch collisions while
-        // guaranteeing internal pre-releases sort strictly below their final production release.
+        // SemVer-derived versionCode for exact release/pre-release tags (e.g. 1.6.0 -> 1060099,
+        // 1.6.0-alpha.2 -> 1060002, 1.6.0-beta.1 -> 1060031, 1.6.0-rc.1 -> 1060061).
+        // Prevents shallow-clone, hotfix-branch, and alpha->beta->rc collisions while guaranteeing
+        // internal pre-releases sort strictly below their final production release.
         // Falls back to commit-count versioning for non-tag local development builds.
         val semVerMatch = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)\.?(\d+)?)?$""")
             .matchEntire(effectiveVersionName)
@@ -47,10 +48,21 @@ android {
             val major = match.groupValues[1].toInt()
             val minor = match.groupValues[2].toInt()
             val patch = match.groupValues[3].toInt()
-            val preTag = match.groupValues[4]
-            val preNum = match.groupValues[5].toIntOrNull()
+            val preTag = match.groupValues[4].lowercase()
+            val preNum = match.groupValues[5].toIntOrNull() ?: 1
             val base = major * 1_000_000 + minor * 10_000 + patch * 100
-            if (preTag.isEmpty()) base + 99 else base + (preNum ?: 1).coerceIn(1, 98)
+            if (preTag.isEmpty()) {
+                base + 99
+            } else {
+                val channelOffset = when (preTag) {
+                    "alpha" -> 0
+                    "beta" -> 30
+                    "rc" -> 60
+                    else -> 0
+                }
+                val maxNum = if (preTag == "rc") 38 else 30
+                base + (channelOffset + preNum.coerceIn(1, maxNum)).coerceIn(1, 98)
+            }
         }
 
         // Starting from 1000 for local dev builds to ensure it's higher than previous manual versions
