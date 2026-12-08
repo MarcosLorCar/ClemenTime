@@ -40,7 +40,8 @@ data class SubjectsUiState(
     val exams: List<ExamWithSubject> = emptyList(),
     val savedExamConvocatoria: String? = null,
     val isFacultyLinked: Boolean = false,
-    val hasExamFeed: Boolean = false
+    val hasExamFeed: Boolean = false,
+    val examViewMode: ExamViewMode = ExamViewMode.CALENDAR
 ) {
     val isInSelectionMode: Boolean
         get() = isSelectionModeForced || selectedSubjectIds.isNotEmpty()
@@ -87,6 +88,7 @@ sealed interface SubjectsUiEvent {
     object ToggleTools : SubjectsUiEvent
     sealed interface ExamEvent : SubjectsUiEvent
     object ToggleExamsMode : ExamEvent
+    data class SelectExamViewMode(val mode: ExamViewMode) : ExamEvent
     data class SelectExamConvocatoria(val convocatoria: String?) : ExamEvent
     data class SaveManualExam(val draft: ExamDraft) : ExamEvent
     data class DeleteManualExam(val examId: Long) : ExamEvent
@@ -308,6 +310,9 @@ class SubjectsViewModel @Inject constructor(
                         isSelectionModeForced = false
                     )
                 }
+            }
+            is SubjectsUiEvent.SelectExamViewMode -> {
+                _uiState.update { it.copy(examViewMode = event.mode) }
             }
             is SubjectsUiEvent.SelectExamConvocatoria -> {
                 val persisted = event.convocatoria?.trim()?.takeIf { it.isNotEmpty() } ?: EXAM_CONVOCATORIA_ALL

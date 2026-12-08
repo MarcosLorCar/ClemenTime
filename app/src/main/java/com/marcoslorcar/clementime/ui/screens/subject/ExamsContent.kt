@@ -1,6 +1,8 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -27,9 +29,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Button
@@ -40,6 +44,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -68,20 +75,21 @@ import com.marcoslorcar.clementime.data.SUBJECT_HIGH_CONTRAST_ALPHA
 import com.marcoslorcar.clementime.utils.fadingEdges
 import java.time.LocalDate
 
+private const val VIEW_MODE_SWITCH_MS = 160
+private const val VIEW_MODE_SEGMENT_COUNT = 2
 private const val MUTED_ALPHA = 0.62f
 private const val IMMINENT_DAYS_THRESHOLD = 3L
 private const val HIGH_CONTRAST_SECONDARY_ALPHA = 0.75f
-private const val TIME_PILL_SURFACE_ALPHA = 0.65f
-private const val HIGH_CONTRAST_TIME_PILL_ALPHA = 0.14f
 private const val LUMINANCE_RED = 0.299
 private const val LUMINANCE_GREEN = 0.587
 private const val LUMINANCE_BLUE = 0.114
 private const val LUMINANCE_THRESHOLD = 0.5
 
-/** Body of the Subjects screen in Exams mode: filter chips, date-grouped exams, empty states. */
+/** Body of the Subjects screen in Exams mode: view switcher, filter chips, calendar/list views, empty states. */
 @Composable
 internal fun ExamsContent(
     uiState: SubjectsUiState,
+    onSelectViewMode: (ExamViewMode) -> Unit,
     onSelectConvocatoria: (String?) -> Unit,
     onExamClick: (ExamWithSubject) -> Unit,
     onAddExam: () -> Unit,
@@ -101,8 +109,9 @@ internal fun ExamsContent(
             onAddExam = onAddExam,
             modifier = modifier
         )
-        else -> ExamsList(
+        else -> ExamsOverview(
             uiState = uiState,
+            onSelectViewMode = onSelectViewMode,
             onSelectConvocatoria = onSelectConvocatoria,
             onExamClick = onExamClick,
             modifier = modifier
@@ -111,21 +120,21 @@ internal fun ExamsContent(
 }
 
 @Composable
-private fun ExamsList(
+private fun ExamsOverview(
     uiState: SubjectsUiState,
+    onSelectViewMode: (ExamViewMode) -> Unit,
     onSelectConvocatoria: (String?) -> Unit,
     onExamClick: (ExamWithSubject) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val listState = rememberLazyListState()
-    var isPastExpanded by rememberSaveable { mutableStateOf(false) }
     val today = remember(uiState.exams) { LocalDate.now() }
-    val sections = remember(uiState.filteredExams, uiState.exams, today) {
-        buildExamSections(uiState.filteredExams, today, conflictScope = uiState.exams)
-    }
     val showConvocatoria = uiState.examConvocatoriaFilter == null || uiState.examConvocatorias.size <= 1
 
     Column(modifier = modifier.fillMaxSize()) {
+        ExamViewModeSwitcher(
+            selectedMode = uiState.examViewMode,
+            onSelect = onSelectViewMode
+        )
         if (uiState.examConvocatorias.size > 1) {
             ConvocatoriaFilterRow(
                 convocatorias = uiState.examConvocatorias,
@@ -133,50 +142,141 @@ private fun ExamsList(
                 onSelect = onSelectConvocatoria
             )
         }
-        LazyColumn(
-            state = listState,
+        Crossfade(
+            targetState = uiState.examViewMode,
+            animationSpec = tween(VIEW_MODE_SWITCH_MS),
+            label = "examsViewMode",
             modifier = Modifier
                 .weight(1f)
-                .fadingEdges(listState),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 92.dp)
-        ) {
-            if (sections.upcoming.isEmpty()) {
-                item(key = "no_upcoming") {
-                    Text(
-                        text = stringResource(R.string.exams_no_upcoming),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 20.dp, horizontal = 4.dp)
-                    )
-                }
+                .fillMaxWidth()
+        ) { viewMode ->
+            when (viewMode) {
+                ExamViewMode.CALENDAR -> ExamsCalendarContent(
+                    uiState = uiState,
+                    today = today,
+                    showConvocatoria = showConvocatoria,
+                    onExamClick = onExamClick,
+                    modifier = Modifier.fillMaxSize()
+                )
+                ExamViewMode.LIST -> ExamsListContent(
+                    uiState = uiState,
+                    today = today,
+                    showConvocatoria = showConvocatoria,
+                    onExamClick = onExamClick,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
-            examGroupItems(
-                groups = sections.upcoming,
-                today = today,
-                muted = false,
-                showConvocatoria = showConvocatoria,
-                highContrastEnabled = uiState.highContrast,
-                onExamClick = onExamClick
+        }
+    }
+}
+
+@Composable
+private fun ExamViewModeSwitcher(
+    selectedMode: ExamViewMode,
+    onSelect: (ExamViewMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    SingleChoiceSegmentedButtonRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)
+    ) {
+        SegmentedButton(
+            selected = selectedMode == ExamViewMode.CALENDAR,
+            onClick = { onSelect(ExamViewMode.CALENDAR) },
+            shape = SegmentedButtonDefaults.itemShape(index = 0, count = VIEW_MODE_SEGMENT_COUNT),
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.CalendarMonth,
+                    contentDescription = null,
+                    modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
+                )
+            }
+        ) {
+            Text(
+                text = stringResource(R.string.exams_view_calendar),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            if (sections.past.isNotEmpty()) {
-                item(key = "past_toggle") {
-                    PastExamsToggle(
-                        count = sections.pastCount,
-                        expanded = isPastExpanded,
-                        onToggle = { isPastExpanded = !isPastExpanded },
-                        modifier = Modifier.padding(top = if (sections.upcoming.isEmpty()) 4.dp else 16.dp)
-                    )
-                }
-                if (isPastExpanded) {
-                    examGroupItems(
-                        groups = sections.past,
-                        today = today,
-                        muted = true,
-                        showConvocatoria = showConvocatoria,
-                        highContrastEnabled = uiState.highContrast,
-                        onExamClick = onExamClick
-                    )
-                }
+        }
+        SegmentedButton(
+            selected = selectedMode == ExamViewMode.LIST,
+            onClick = { onSelect(ExamViewMode.LIST) },
+            shape = SegmentedButtonDefaults.itemShape(index = 1, count = VIEW_MODE_SEGMENT_COUNT),
+            icon = {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ViewList,
+                    contentDescription = null,
+                    modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
+                )
+            }
+        ) {
+            Text(
+                text = stringResource(R.string.exams_view_list),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExamsListContent(
+    uiState: SubjectsUiState,
+    today: LocalDate,
+    showConvocatoria: Boolean,
+    onExamClick: (ExamWithSubject) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val listState = rememberLazyListState()
+    var isPastExpanded by rememberSaveable { mutableStateOf(false) }
+    val sections = remember(uiState.filteredExams, uiState.exams, today) {
+        buildExamSections(uiState.filteredExams, today, conflictScope = uiState.exams)
+    }
+
+    LazyColumn(
+        state = listState,
+        modifier = modifier
+            .fillMaxSize()
+            .fadingEdges(listState),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 92.dp)
+    ) {
+        if (sections.upcoming.isEmpty()) {
+            item(key = "no_upcoming") {
+                Text(
+                    text = stringResource(R.string.exams_no_upcoming),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 20.dp, horizontal = 4.dp)
+                )
+            }
+        }
+        examGroupItems(
+            groups = sections.upcoming,
+            today = today,
+            muted = false,
+            showConvocatoria = showConvocatoria,
+            highContrastEnabled = uiState.highContrast,
+            onExamClick = onExamClick
+        )
+        if (sections.past.isNotEmpty()) {
+            item(key = "past_toggle") {
+                PastExamsToggle(
+                    count = sections.pastCount,
+                    expanded = isPastExpanded,
+                    onToggle = { isPastExpanded = !isPastExpanded },
+                    modifier = Modifier.padding(top = if (sections.upcoming.isEmpty()) 4.dp else 16.dp)
+                )
+            }
+            if (isPastExpanded) {
+                examGroupItems(
+                    groups = sections.past,
+                    today = today,
+                    muted = true,
+                    showConvocatoria = showConvocatoria,
+                    highContrastEnabled = uiState.highContrast,
+                    onExamClick = onExamClick
+                )
             }
         }
     }
@@ -248,48 +348,19 @@ private fun ExamDateSection(
     isFirst: Boolean,
     onExamClick: (ExamWithSubject) -> Unit
 ) {
-    val dayOffset = examDayOffset(group.date, today)
-    val isImminent = !muted && dayOffset in 0L..IMMINENT_DAYS_THRESHOLD
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = if (isFirst) 8.dp else 20.dp)
     ) {
-        Column(modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isImminent) {
-                    Box(
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .size(6.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
-                }
-                Text(
-                    text = examShortDate(group.date),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = examRelativeLabel(dayOffset),
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    fontWeight = if (isImminent) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (isImminent) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-            ExamConflictCue(group)
-        }
+        ExamDateHeader(
+            date = group.date,
+            today = today,
+            muted = muted,
+            conflict = group.conflict,
+            conflictCount = group.conflictCount,
+            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp)
+        )
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -310,12 +381,61 @@ private fun ExamDateSection(
 }
 
 @Composable
-private fun ExamConflictCue(group: ExamDateGroup) {
-    if (group.conflict == ExamConflict.NONE) return
-    val text = if (group.conflict == ExamConflict.SAME_TIME) {
+internal fun ExamDateHeader(
+    date: LocalDate,
+    today: LocalDate,
+    muted: Boolean,
+    conflict: ExamConflict,
+    conflictCount: Int,
+    modifier: Modifier = Modifier,
+    showImminentIndicator: Boolean = true
+) {
+    val dayOffset = examDayOffset(date, today)
+    val isImminent = showImminentIndicator && !muted && dayOffset in 0L..IMMINENT_DAYS_THRESHOLD
+
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isImminent) {
+                Box(
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
+            Text(
+                text = examShortDate(date),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (muted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = examRelativeLabel(dayOffset),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                fontWeight = if (isImminent) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (isImminent) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+        ExamConflictCue(conflict = conflict, conflictCount = conflictCount)
+    }
+}
+
+@Composable
+internal fun ExamConflictCue(conflict: ExamConflict, conflictCount: Int) {
+    if (conflict == ExamConflict.NONE) return
+    val text = if (conflict == ExamConflict.SAME_TIME) {
         stringResource(R.string.exam_conflict_same_time)
     } else {
-        pluralStringResource(R.plurals.exam_conflict_same_day, group.conflictCount, group.conflictCount)
+        pluralStringResource(R.plurals.exam_conflict_same_day, conflictCount, conflictCount)
     }
     Row(
         modifier = Modifier.padding(top = 4.dp),
@@ -337,7 +457,7 @@ private fun ExamConflictCue(group: ExamDateGroup) {
 }
 
 @Composable
-private fun ExamCard(
+internal fun ExamCard(
     item: ExamWithSubject,
     showConvocatoria: Boolean,
     sameTime: Boolean,
@@ -366,12 +486,11 @@ private fun ExamCard(
     } else {
         MaterialTheme.colorScheme.onSurfaceVariant
     }
-    val timeContainerColor = when {
-        sameTime -> MaterialTheme.colorScheme.errorContainer
-        highContrastEnabled -> contentColor.copy(alpha = HIGH_CONTRAST_TIME_PILL_ALPHA)
-        else -> MaterialTheme.colorScheme.surface.copy(alpha = TIME_PILL_SURFACE_ALPHA)
+    val timeColor = if (!muted && sameTime && !highContrastEnabled) {
+        MaterialTheme.colorScheme.error
+    } else {
+        contentColor
     }
-    val timeContentColor = if (sameTime) MaterialTheme.colorScheme.onErrorContainer else contentColor
 
     Card(
         modifier = Modifier
@@ -387,33 +506,17 @@ private fun ExamCard(
                 .clickable(onClick = onClick),
             color = cardBgColor
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 64.dp)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
             ) {
-                Box(
-                    modifier = Modifier
-                        .width(62.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(timeContainerColor)
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = formatExamTime(exam.startTime),
-                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.SemiBold,
-                        color = timeContentColor,
-                        maxLines = 1
-                    )
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
                         text = item.subjectName,
@@ -421,14 +524,35 @@ private fun ExamCard(
                         fontWeight = if (highContrastEnabled) FontWeight.Bold else FontWeight.SemiBold,
                         color = contentColor,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                    ExamRowMetadata(
-                        roomPreview = roomPreview,
-                        convocatoria = exam.convocatoria.takeIf { showConvocatoria },
-                        color = secondaryContentColor
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (!muted && sameTime) {
+                            Icon(
+                                imageVector = Icons.Outlined.ErrorOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = timeColor
+                            )
+                        }
+                        Text(
+                            text = formatExamTime(exam.startTime),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.SemiBold,
+                            color = timeColor,
+                            maxLines = 1
+                        )
+                    }
                 }
+                ExamRowMetadata(
+                    roomPreview = roomPreview,
+                    convocatoria = exam.convocatoria.takeIf { showConvocatoria },
+                    color = secondaryContentColor
+                )
             }
         }
     }

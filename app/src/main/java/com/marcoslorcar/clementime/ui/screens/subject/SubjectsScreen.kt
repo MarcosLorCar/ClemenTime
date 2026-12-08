@@ -389,6 +389,7 @@ fun SubjectsContent(
             if (isExamsMode) {
                 ExamsContent(
                     uiState = uiState,
+                    onSelectViewMode = { onEvent(SubjectsUiEvent.SelectExamViewMode(it)) },
                     onSelectConvocatoria = { onEvent(SubjectsUiEvent.SelectExamConvocatoria(it)) },
                     onExamClick = { examSheetTarget = ExamSheetTarget.Detail(it) },
                     onAddExam = { examSheetTarget = ExamSheetTarget.Editor(null) },

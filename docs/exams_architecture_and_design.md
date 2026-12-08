@@ -263,18 +263,23 @@ Add DataStore keys `last_known_exams_hash` and `exams_import_needs_sync` (recove
     - Subject-only top-bar actions (`FilterList` course-group filter, `Delete` nuke-all, multi-select mode) animate out cleanly.
     - The FAB switches to **"Add Exam"** (opening the manual Add/Edit Exam bottom sheet).
 
-### 4.2. Exams List View
+### 4.2. Exams Calendar & List Views
 
-- **Scope & Filtering**:
+- **View Switcher & Scope**:
   - Strictly shows exams for **active** subjects in the currently selected semester (no "all faculty exams" browse mode).
-  - Horizontal filter chip row: `All` + the distinct `convocatoria` labels present in the current semester (e.g., `Ordinaria`, `Extraordinaria`, plus `Parcial` or custom labels if added manually). Defaults to `Ordinaria` when present (otherwise `All`) and persists the user's selected filter in DataStore (`selected_exam_convocatoria`).
-- **Chronological Date-Grouped Layout**:
+  - A Material 3 `SingleChoiceSegmentedButtonRow` at the top switches smoothly (`Crossfade`) between **Calendar** (default, `ExamViewMode.CALENDAR`) and **List** (`ExamViewMode.LIST`).
+  - Horizontal filter chip row sits directly below the view switcher when multiple calls exist: `All` + the distinct `convocatoria` labels present in the current semester (e.g., `Ordinaria`, `Extraordinaria`, plus `Parcial` or custom labels if added manually). Defaults to `Ordinaria` when present (otherwise `All`), persists the user's selected filter in DataStore (`selected_exam_convocatoria`), and applies uniformly to both Calendar and List views.
+- **Month Calendar View (Default)**:
+  - Monday-first month grid (`ExamsCalendarContent` backed by pure Kotlin `ExamCalendarModels`) displaying localized month/year navigation controls, weekday headers, subject-colored indicator dots (up to 3 per day, muted for past dates), today ring, selected-day tonal highlight, and an error border on upcoming days with exact same-time exam clashes.
+  - Auto-anchors to the earliest upcoming exam's month (falling back to the most recent past exam's month, or today's month) and updates automatically when the semester, convocatoria filter, or exam date set changes.
+  - Below the calendar card, renders the selected day's agenda using the shared `ExamDateHeader`, `ExamConflictCue`, and `ExamCard` components; empty months offer a one-tap button to jump to the nearest month with exams.
+- **Chronological Date-Grouped List View**:
   - Grouped under clean **date section headers** (e.g., `Thu, 17 Dec` with understated right-aligned relative timing like `In 5 days`, `Tomorrow`, `Today`).
-  - Each exam renders as a subject-tinted card matching `SubjectItemCard` (`Subject.color` at `30%` alpha, or `95%` high-contrast fill with luminance-based foreground), with a recessed time pill (`09:00`), subject title, convocatoria label (plain muted metadata text when viewing `All` or when only one convocatoria exists), and a single-line truncated room preview (`Charles Babbage, Hedy Lamarr +3`).
+  - Each exam renders as a subject-tinted card matching `SubjectItemCard` (`Subject.color` at `30%` alpha, or `95%` high-contrast fill with luminance-based foreground), with subject title on the left, plain tabular start time (`09:00`) aligned to the trailing edge (no badge chrome), and a full-width single-line truncated room preview (`Charles Babbage, Hedy Lamarr +3`) + optional convocatoria label below.
   - **Same-day / overlapping exam conflicts**:
-    - Date grouping makes multiple exams on the same day immediately visible.
+    - Both views evaluate conflicts against the full semester's visible exams (`conflictScope`) so convocatoria filtering never hides a real overlap.
     - When two or more active exams share the same date (or exact same start time), show a simple, understated conflict cue on the date header / affected items without loud alarm banners.
-  - **Past exams**:
+  - **Past exams (List view)**:
     - Exams with `date < LocalDate.now()` are placed in a muted, collapsed **"Past exams (N)"** section at the bottom of the list so upcoming exams always occupy the top viewport.
 - **Tap Interaction & Bottom Sheets**:
   - Tapping any exam opens a **Exam Detail Bottom Sheet** displaying:

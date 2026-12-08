@@ -382,4 +382,16 @@ class SubjectsViewModelTest {
         assertTrue(viewModel.uiState.value.isFacultyLinked)
         assertTrue(viewModel.uiState.value.hasExamFeed)
     }
+
+    @Test
+    fun examViewMode_defaultsToCalendarAndUpdatesOnSelectEvent() = runTest {
+        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        assertEquals(ExamViewMode.CALENDAR, viewModel.uiState.value.examViewMode)
+
+        viewModel.onEvent(SubjectsUiEvent.SelectExamViewMode(ExamViewMode.LIST))
+        assertEquals(ExamViewMode.LIST, viewModel.uiState.value.examViewMode)
+
+        viewModel.onEvent(SubjectsUiEvent.SelectExamViewMode(ExamViewMode.CALENDAR))
+        assertEquals(ExamViewMode.CALENDAR, viewModel.uiState.value.examViewMode)
+    }
 }
