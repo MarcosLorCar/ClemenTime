@@ -1,7 +1,7 @@
 # Exams Support — Architecture & Design Specification
 
-> **Status:** Planned design specification (not yet implemented).
-> Do not treat Room v3, `exams.json`, or `Quiz` toggle behavior described below as live until the implementation PR lands and updates `.agents/skills/*/SKILL.md`.
+> **Status:** Implemented (live).
+> Room v3 (`Exam`, `ExamDao`, `MIGRATION_2_3`), `schedules/dist/<uni>/<fac>/exams.json`, catalog v2 `exams` block, `hash_exams` FCM delivery, and the `Assignment` mode toggle in `SubjectsScreen` / per-subject section in `AddEditSubjectScreen` are live. See `.agents/skills/{schedule-pipeline,room-and-data,widget-and-workers}/SKILL.md` for concise subsystem rules.
 
 ## 1. Overview & Goals
 
@@ -209,7 +209,7 @@ Extend `FacultyCatalogEntry` in `schedules_catalog.json` with an optional `exams
 
 ### 3.1. Room Schema (`DB v2 → v3`)
 
-Add an `Exam` entity (`tableName = "exams"`) with explicit `MIGRATION_2_3` registered in **both** [`AppDatabase.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/AppDatabase.kt) and [`DatabaseModule.kt`](../app/src/main/java/com/marcoslorcar/clementime/di/DatabaseModule.kt), plus corresponding methods in [`ScheduleDao.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/ScheduleDao.kt) and [`FakeScheduleDao.kt`](../app/src/test/java/com/marcoslorcar/clementime/testing/FakeScheduleDao.kt).
+Add an `Exam` entity (`tableName = "exams"`, with a `UNIQUE` index on `(subjectId, remoteKey)` and `ExamWithSubject` projection) with explicit `MIGRATION_2_3` registered in **both** [`AppDatabase.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/AppDatabase.kt) and [`DatabaseModule.kt`](../app/src/main/java/com/marcoslorcar/clementime/di/DatabaseModule.kt), plus [`ExamDao.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/ExamDao.kt) (extended by [`ScheduleDao.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/ScheduleDao.kt)) and mirrored in [`FakeScheduleDao.kt`](../app/src/test/java/com/marcoslorcar/clementime/testing/FakeScheduleDao.kt).
 
 | Column | Kotlin Type | Notes |
 | --- | --- | --- |
@@ -218,7 +218,7 @@ Add an `Exam` entity (`tableName = "exams"`) with explicit `MIGRATION_2_3` regis
 | `convocatoria` | `String` | e.g., `"Ordinaria"`, `"Extraordinaria"`, `"Parcial"`, or custom label |
 | `date` | `LocalDate` | Stored via Room type converter (`ISO_LOCAL_DATE`) |
 | `startTime` | `LocalTime` | Stored via existing Room `LocalTime` converter |
-| `rooms` | `String` | Comma-separated or newline-joined classroom names (formatted cleanly in UI) |
+| `rooms` | `String` | Newline-joined classroom names for synced official exams (`aulas.joinToString("\n")`); free-text for manual exams (formatted cleanly in UI) |
 | `notes` | `String` | Optional free-text notes (used by manual exams; default `""`) |
 | `isFromRemote` | `Boolean` | `true` for faculty-synced official exams, `false` for manual exams |
 | `remoteKey` | `String?` | Deterministic key (`<convocatoria_id>:<codigo>`) for synced exams; `null` for manual exams |
@@ -236,15 +236,15 @@ Add an `Exam` entity (`tableName = "exams"`) with explicit `MIGRATION_2_3` regis
 
 ### 3.3. DataStore & Background Sync Lifecycle
 
-Add a DataStore key `last_known_exams_hash` in [`SettingsRepository.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/SettingsRepository.kt) (cleared when unlinking/switching faculties).
+Add DataStore keys `last_known_exams_hash` and `exams_import_needs_sync` (recovery flag set if import-time exam sync fails so background sync retries even when the remote hash matches) in [`SettingsRepository.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/SettingsRepository.kt); both are cleared when unlinking/switching faculties.
 
 1. **At subject import time (`ImportRepository`)**:
-   - If the selected faculty in `schedules_catalog.json` defines `exams`, download and SHA-256-verify `exams.json` via `RemoteScheduleFetcher` and insert matching remote exams for imported subjects (matching `Subject.code in exam.codigos` and `Subject.semester == TermCodeParser.parse(exam.periodo)`).
+   - If the selected faculty in `schedules_catalog.json` defines `exams`, download and SHA-256-verify `exams.json` via `RemoteScheduleFetcher` and reconcile matching remote exams via `ExamDao.reconcileRemoteExams` / `ExamSyncReconciler` (matching `Subject.code in exam.codigos` and `Subject.semester == TermCodeParser.parseTermIndex(exam.periodo)`). If download/verification fails, `exams_import_needs_sync` is set to `true` for later recovery.
 2. **Background & automatic sync (`ClemenTimeFirebaseMessagingService` + `ScheduleUpdateWorker`)**:
-   - `ClemenTimeFirebaseMessagingService` checks `hash_exams` alongside `hash_{term}` and enqueues expedited `ScheduleUpdateWorker` when it differs from `last_known_exams_hash`.
+   - `ClemenTimeFirebaseMessagingService` checks `hash_exams` (and `exams_import_needs_sync`) alongside `hash_{term}` and enqueues expedited `ScheduleUpdateWorker` when it differs from `last_known_exams_hash` or recovery is pending.
    - `ScheduleUpdateWorker` checks the linked faculty's `exams.hash`:
      - If `last_known_exams_hash` is absent (e.g., existing ESI user upgrading to the version with exam support), it **backfills** exams for all currently stored matching subjects without firing a noisy "changed" alert.
-     - On subsequent hash changes, it silently updates remote exams (inserting new ones, updating changed date/time/rooms, removing remote exams dropped upstream while keeping `isHidden` flags and all manual exams intact).
+     - On subsequent hash changes, `ExamSyncReconciler` reconciles remote exams (inserting new ones, updating changed date/time/rooms, removing remote exams dropped upstream while keeping `isHidden` flags and all manual exams intact).
      - If any **upcoming, non-hidden** official exam for an **active** subject changed its `date`, `startTime`, or `rooms`, post a concise notification summarizing the change.
    - Hash verification failures follow the same `ScheduleHashMismatchException` → `Result.retry()` path as schedules and do not advance `last_known_exams_hash`.
 
@@ -255,7 +255,7 @@ Add a DataStore key `last_known_exams_hash` in [`SettingsRepository.kt`](../app/
 ### 4.1. Navigation & Top-Bar Toggle (`SubjectsScreen`)
 
 - Keep the **3 bottom-navigation tabs** (`Schedule`, `Subjects`, `More`) unchanged.
-- In [`SubjectsScreen.kt`](../app/src/main/java/com/marcoslorcar/clementime/ui/screens/subject/SubjectsScreen.kt), add a top-bar mode toggle button using **`Icons.Outlined.Quiz` ↔ `Icons.Filled.Quiz`** (distinct from the neighboring `DateRange` semester icon and the bottom-nav `School` icon):
+- In [`SubjectsScreen.kt`](../app/src/main/java/com/marcoslorcar/clementime/ui/screens/subject/SubjectsScreen.kt), add a top-bar mode toggle button using **`Icons.AutoMirrored.Outlined.Assignment` ↔ `Icons.AutoMirrored.Filled.Assignment`** (distinct from the neighboring `DateRange` semester icon and the bottom-nav `School` icon):
   - Uses a tonal highlight when Exams mode is active (`FilledTonalIconToggleButton` or tinted toggle consistent with `DateRange` / `FilterList`).
   - Smoothly animates the icon transition (`AnimatedContent` with subtle crossfade + scale) and animates the top-bar title between `"Subjects"` and `"Exams"`, while crossfading the screen body.
   - **In Exams mode**:
@@ -263,18 +263,23 @@ Add a DataStore key `last_known_exams_hash` in [`SettingsRepository.kt`](../app/
     - Subject-only top-bar actions (`FilterList` course-group filter, `Delete` nuke-all, multi-select mode) animate out cleanly.
     - The FAB switches to **"Add Exam"** (opening the manual Add/Edit Exam bottom sheet).
 
-### 4.2. Exams List View
+### 4.2. Exams Calendar & List Views
 
-- **Scope & Filtering**:
+- **View Switcher & Scope**:
+  - The top-bar Exams toggle button is hidden until at least one subject exists in the app, and Exams mode automatically exits if all subjects are removed.
   - Strictly shows exams for **active** subjects in the currently selected semester (no "all faculty exams" browse mode).
-  - Horizontal filter chip row: `All` + the distinct `convocatoria` labels present in the current semester (e.g., `Ordinaria`, `Extraordinaria`, plus `Parcial` or custom labels if added manually).
-- **Chronological Date-Grouped Layout**:
+  - A single compact top controls row pairs a Material 3 Expressive tonal dropdown pill on the left (`All` + distinct `convocatoria` labels such as `Ordinaria`, `Extraordinaria`, hidden when `<= 1` call exists) with a compact 2-icon connected **`ToggleButton`** group (`ButtonGroupDefaults.connectedLeading/TrailingButtonShapes()`) on the right that crossfades between **Calendar** (default, `ExamViewMode.CALENDAR`) and **List** (`ExamViewMode.LIST`).
+  - Convocatoria selection defaults to `Ordinaria` when present (otherwise `All`), persists in DataStore (`selected_exam_convocatoria`), and applies uniformly to both Calendar and List views.
+- **Dynamic Multi-Month Calendar View (Default)**:
+  - Vertical multi-month calendar (`ExamsCalendarContent` backed by pure Kotlin `ExamCalendarModels.buildExamCalendarTimeline`) using an M3 Expressive tonal surface ladder (`surfaceContainer` sticky weekday header with `outlineVariant` divider, `surfaceContainerLow` scrollable calendar canvas, and `surfaceContainerHigh` inline agenda drawer) so light mode and dynamic color have clear depth without extra borders. Dynamically renders every month spanned by the active filter (collapsing empty intermediate months into compact 1-line strips—never hardcoded to a fixed month count), with `48.dp` minimum day cells, blank out-of-month spacers (no duplicate dates), subject-colored dots (up to 3 per day), today ring, selected-day tonal highlight, and an error border on upcoming days with exact same-time exam clashes.
+  - Auto-anchors to the earliest upcoming exam date (falling back to the most recent past exam date) and expands that day's exams in a tonal inline drawer directly beneath its week row using M3 Expressive spring motion (`MaterialTheme.motionScheme.defaultSpatialSpec()`). Tapping the selected day again or tapping an empty day collapses the drawer cleanly.
+- **Chronological Date-Grouped List View**:
   - Grouped under clean **date section headers** (e.g., `Thu, 17 Dec` with understated right-aligned relative timing like `In 5 days`, `Tomorrow`, `Today`).
-  - Each exam renders as a compact row/card with a thin subject-color accent matching `Subject.color`, subject title, time (`09:00`), convocatoria label (plain muted metadata text when viewing `All`), and a single-line truncated room preview (`Charles Babbage, Hedy Lamarr +3`).
+  - Each exam renders as a subject-tinted card matching `SubjectItemCard` (`Subject.color` at `30%` alpha, or `95%` high-contrast fill with luminance-based foreground), with subject title on the left, plain tabular start time (`09:00`) aligned to the trailing edge (no badge chrome), and a full-width single-line truncated room preview (`Charles Babbage, Hedy Lamarr +3`) + optional convocatoria label below.
   - **Same-day / overlapping exam conflicts**:
-    - Date grouping makes multiple exams on the same day immediately visible.
+    - Both views evaluate conflicts against the full semester's visible exams (`conflictScope`) so convocatoria filtering never hides a real overlap.
     - When two or more active exams share the same date (or exact same start time), show a simple, understated conflict cue on the date header / affected items without loud alarm banners.
-  - **Past exams**:
+  - **Past exams (List view)**:
     - Exams with `date < LocalDate.now()` are placed in a muted, collapsed **"Past exams (N)"** section at the bottom of the list so upcoming exams always occupy the top viewport.
 - **Tap Interaction & Bottom Sheets**:
   - Tapping any exam opens a **Exam Detail Bottom Sheet** displaying:

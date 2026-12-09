@@ -1,5 +1,6 @@
 package com.marcoslorcar.clementime.data
 
+import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.worker.FcmTopicManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -9,6 +10,42 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsRepositoryTest {
+
+    @Test
+    fun examHashIsClearedWhenFacultySwitchesOrUnlinks() = runTest {
+        val repository = SettingsRepository(InMemoryPreferences())
+        repository.setSelectedFaculty("university", "faculty")
+        repository.setLastKnownExamsHash("first")
+        repository.setSelectedFaculty("UNIVERSITY", "Faculty", facultyName = "Updated name")
+        assertEquals("first", repository.getLastKnownExamsHash())
+
+        repository.setSelectedFaculty("other-university", "faculty")
+        assertEquals("", repository.lastKnownExamsHashFlow.first())
+
+        repository.setLastKnownExamsHash("second")
+        repository.setSelectedFaculty("", "")
+        assertEquals("", repository.getLastKnownExamsHash())
+    }
+
+    @Test
+    fun resetScheduleHashesAlsoClearsKnownExamHash() = runTest {
+        val repository = SettingsRepository(InMemoryPreferences())
+        repository.setLastKnownExamsHash("first")
+        repository.resetScheduleHashes()
+        assertEquals("", repository.getLastKnownExamsHash())
+    }
+
+    @Test
+    fun selectedExamConvocatoria_defaultsNullAndPersistsExplicitChoices() = runTest {
+        val repository = SettingsRepository(InMemoryPreferences())
+        assertNull(repository.selectedExamConvocatoriaFlow.first())
+
+        repository.setSelectedExamConvocatoria("Extraordinaria")
+        assertEquals("Extraordinaria", repository.selectedExamConvocatoriaFlow.first())
+
+        repository.setSelectedExamConvocatoria("")
+        assertEquals("", repository.selectedExamConvocatoriaFlow.first())
+    }
 
     @Test
     fun defaultUniversityAndFaculty_emitsEmptyOnFreshInstall() = runTest {

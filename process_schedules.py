@@ -172,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[Published] {outcome.key}: {', '.join(changed_items)}")
         else:
             print(f"[Unchanged] {outcome.key}: public files are current.")
+        for warning in outcome.warnings:
+            print(f"[Warning] {outcome.key}: {warning}", file=sys.stderr)
 
     if result.written_files:
         shared_indexes = sorted(path for path in result.written_files if path in {"schedules_catalog.json", "schedules_index.json"})

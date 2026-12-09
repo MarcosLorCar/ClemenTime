@@ -1,0 +1,2268 @@
+[
+  {
+    "id": "ord-1c:Cálculo",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "Cálculo",
+    "codigos": [
+      "Cálculo"
+    ],
+    "asignatura": "Cálculo y Métodos Numéricos",
+    "fecha": "2026-12-17",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-1c:CompAvanz",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "CompAvanz",
+    "codigos": [
+      "CompAvanz"
+    ],
+    "asignatura": "Computadores Avanzados",
+    "fecha": "2026-12-17",
+    "hora": "12:00",
+    "aulas": [
+      "Steve Jobs"
+    ]
+  },
+  {
+    "id": "ord-1c:ProcLeng",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "ProcLeng",
+    "codigos": [
+      "ProcLeng"
+    ],
+    "asignatura": "Procesadores de Lenguajes",
+    "fecha": "2026-12-17",
+    "hora": "12:00",
+    "aulas": [
+      "Ángela Ruiz Robles"
+    ]
+  },
+  {
+    "id": "ord-1c:ProcesIS",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "ProcesIS",
+    "codigos": [
+      "ProcesIS"
+    ],
+    "asignatura": "Procesos de Ingeniería del Software",
+    "fecha": "2026-12-17",
+    "hora": "12:00",
+    "aulas": [
+      "Grace Murray Hopper"
+    ]
+  },
+  {
+    "id": "ord-1c:SegSisInf",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SegSisInf",
+    "codigos": [
+      "SegSisInf"
+    ],
+    "asignatura": "Seguridad en Sistemas Informáticos",
+    "fecha": "2026-12-17",
+    "hora": "12:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "ord-1c:ArCo",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "ArCo",
+    "codigos": [
+      "ArCo"
+    ],
+    "asignatura": "Arquitectura de Computadores",
+    "fecha": "2026-12-17",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "ord-1c:Lógica",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "Lógica",
+    "codigos": [
+      "Lógica"
+    ],
+    "asignatura": "Lógica",
+    "fecha": "2026-12-18",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-1c:ComerElect",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "ComerElect",
+    "codigos": [
+      "ComerElect"
+    ],
+    "asignatura": "Comercio Electrónico",
+    "fecha": "2026-12-18",
+    "hora": "16:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "ord-1c:DisSInterac",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DisSInterac",
+    "codigos": [
+      "DisSInterac"
+    ],
+    "asignatura": "Diseño de Sistemas Interactivos",
+    "fecha": "2026-12-18",
+    "hora": "16:00",
+    "aulas": [
+      "Ángela Ruiz Robles"
+    ]
+  },
+  {
+    "id": "ord-1c:GesPrySw",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "GesPrySw",
+    "codigos": [
+      "GesPrySw"
+    ],
+    "asignatura": "Gestión de Proyectos Software",
+    "fecha": "2026-12-18",
+    "hora": "16:00",
+    "aulas": [
+      "Grace Murray Hopper"
+    ]
+  },
+  {
+    "id": "ord-1c:SegRed",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SegRed",
+    "codigos": [
+      "SegRed"
+    ],
+    "asignatura": "Seguridad en Redes",
+    "fecha": "2026-12-18",
+    "hora": "16:00",
+    "aulas": [
+      "Steve Jobs"
+    ]
+  },
+  {
+    "id": "ord-1c:FunProg1",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "FunProg1",
+    "codigos": [
+      "FunProg1"
+    ],
+    "asignatura": "Fundamentos de la Programación I",
+    "fecha": "2026-12-21",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-1c:IngNeg",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IngNeg",
+    "codigos": [
+      "IngNeg"
+    ],
+    "asignatura": "Ingeniería de Negocio",
+    "fecha": "2026-12-21",
+    "hora": "12:00",
+    "aulas": [
+      "Ángela Ruiz Robles"
+    ]
+  },
+  {
+    "id": "ord-1c:SisInt",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SisInt",
+    "codigos": [
+      "SisInt",
+      "SistInt"
+    ],
+    "asignatura": "Sistemas Inteligentes",
+    "fecha": "2026-12-21",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-1c:EstDatos",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "EstDatos",
+    "codigos": [
+      "EstDatos"
+    ],
+    "asignatura": "Estructura de Datos",
+    "fecha": "2026-12-22",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-1c:QSistSw",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "QSistSw",
+    "codigos": [
+      "QSistSw"
+    ],
+    "asignatura": "Calidad de Sistemas Software",
+    "fecha": "2026-12-22",
+    "hora": "16:00",
+    "aulas": [
+      "Grace Murray Hopper"
+    ]
+  },
+  {
+    "id": "ord-1c:SisEmpot",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SisEmpot",
+    "codigos": [
+      "SisEmpot"
+    ],
+    "asignatura": "Sistemas Empotrados",
+    "fecha": "2026-12-22",
+    "hora": "16:00",
+    "aulas": [
+      "Steve Jobs"
+    ]
+  },
+  {
+    "id": "ord-1c:SisMultAg",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SisMultAg",
+    "codigos": [
+      "SisMultAg"
+    ],
+    "asignatura": "Sistemas Multiagentes",
+    "fecha": "2026-12-22",
+    "hora": "16:00",
+    "aulas": [
+      "Ángela Ruiz Robles"
+    ]
+  },
+  {
+    "id": "ord-1c:TecSWeb",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "TecSWeb",
+    "codigos": [
+      "TecSWeb"
+    ],
+    "asignatura": "Tecnologías y Sistemas Web",
+    "fecha": "2026-12-22",
+    "hora": "16:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "ord-1c:Física",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "Física",
+    "codigos": [
+      "Física"
+    ],
+    "asignatura": "Fundamentos Físicos de la Informática",
+    "fecha": "2026-12-23",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-1c:TecApAut",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "TecApAut",
+    "codigos": [
+      "TecApAut"
+    ],
+    "asignatura": "Técnicas de Aprendizaje Automático",
+    "fecha": "2026-12-23",
+    "hora": "12:00",
+    "aulas": [
+      "Ángela Ruiz Robles"
+    ]
+  },
+  {
+    "id": "ord-1c:SistDistr",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SistDistr",
+    "codigos": [
+      "SistDistr"
+    ],
+    "asignatura": "Sistemas Distribuidos",
+    "fecha": "2026-12-23",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "ord-1c:SSOO1",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SSOO1",
+    "codigos": [
+      "SSOO1"
+    ],
+    "asignatura": "Sistemas Operativos",
+    "fecha": "2027-01-08",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-1c:MinerDat",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "MinerDat",
+    "codigos": [
+      "MinerDat"
+    ],
+    "asignatura": "Minería de Datos",
+    "fecha": "2027-01-08",
+    "hora": "16:00",
+    "aulas": [
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "ord-1c:Multimedia",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "Multimedia",
+    "codigos": [
+      "Multimedia"
+    ],
+    "asignatura": "Multimedia",
+    "fecha": "2027-01-08",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage"
+    ]
+  },
+  {
+    "id": "ord-1c:PlanIntSS",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "PlanIntSS",
+    "codigos": [
+      "PlanIntSS"
+    ],
+    "asignatura": "Planificación e Integración de Sistemas y Servicios",
+    "fecha": "2027-01-08",
+    "hora": "16:00",
+    "aulas": [
+      "Hedy Lamarr"
+    ]
+  },
+  {
+    "id": "ord-1c:SegSisSw",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SegSisSw",
+    "codigos": [
+      "SegSisSw"
+    ],
+    "asignatura": "Seguridad de Sistemas Software",
+    "fecha": "2027-01-08",
+    "hora": "16:00",
+    "aulas": [
+      "Edsger W. Dijkstra"
+    ]
+  },
+  {
+    "id": "ord-1c:TeCo",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "TeCo",
+    "codigos": [
+      "TeCo"
+    ],
+    "asignatura": "Tecnología de Computadores",
+    "fecha": "2027-01-11",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-1c:IPO1",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IPO1",
+    "codigos": [
+      "IPO1"
+    ],
+    "asignatura": "Interacción Persona-Ordenador I",
+    "fecha": "2027-01-11",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "ord-1c:OrCo",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "OrCo",
+    "codigos": [
+      "OrCo"
+    ],
+    "asignatura": "Organización de Computadores",
+    "fecha": "2027-01-12",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-1c:IngSw2",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IngSw2",
+    "codigos": [
+      "IngSw2"
+    ],
+    "asignatura": "Ingeniería del Software II",
+    "fecha": "2027-01-12",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "ord-1c:IngSw1",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IngSw1",
+    "codigos": [
+      "IngSw1"
+    ],
+    "asignatura": "Ingeniería del Software I",
+    "fecha": "2027-01-13",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-1c:FunGesEmp",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "FunGesEmp",
+    "codigos": [
+      "FunGesEmp",
+      "FunGesEmpr"
+    ],
+    "asignatura": "Fundamentos de Gestión Empresarial",
+    "fecha": "2027-01-13",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-1c:ArCo",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "ArCo",
+    "codigos": [
+      "ArCo"
+    ],
+    "asignatura": "Arquitectura de Computadores",
+    "fecha": "2027-01-22",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-1c:CompAvanz",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "CompAvanz",
+    "codigos": [
+      "CompAvanz"
+    ],
+    "asignatura": "Computadores Avanzados",
+    "fecha": "2027-01-22",
+    "hora": "16:00",
+    "aulas": [
+      "Hedy Lamarr"
+    ]
+  },
+  {
+    "id": "extra-1c:ProcLeng",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "ProcLeng",
+    "codigos": [
+      "ProcLeng"
+    ],
+    "asignatura": "Procesadores de Lenguajes",
+    "fecha": "2027-01-22",
+    "hora": "16:00",
+    "aulas": [
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-1c:ProcesIS",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "ProcesIS",
+    "codigos": [
+      "ProcesIS"
+    ],
+    "asignatura": "Procesos de Ingeniería del Software",
+    "fecha": "2027-01-22",
+    "hora": "16:00",
+    "aulas": [
+      "Edsger W. Dijkstra"
+    ]
+  },
+  {
+    "id": "extra-1c:SegSisInf",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SegSisInf",
+    "codigos": [
+      "SegSisInf"
+    ],
+    "asignatura": "Seguridad en Sistemas Informáticos",
+    "fecha": "2027-01-22",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage"
+    ]
+  },
+  {
+    "id": "extra-1c:Cálculo",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "Cálculo",
+    "codigos": [
+      "Cálculo"
+    ],
+    "asignatura": "Cálculo y Métodos Numéricos",
+    "fecha": "2027-01-26",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "extra-1c:ComerElect",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "ComerElect",
+    "codigos": [
+      "ComerElect"
+    ],
+    "asignatura": "Comercio Electrónico",
+    "fecha": "2027-01-26",
+    "hora": "12:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-1c:DisSInterac",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DisSInterac",
+    "codigos": [
+      "DisSInterac"
+    ],
+    "asignatura": "Diseño de Sistemas Interactivos",
+    "fecha": "2027-01-26",
+    "hora": "12:00",
+    "aulas": [
+      "John Carmack"
+    ]
+  },
+  {
+    "id": "extra-1c:GesPrySw",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "GesPrySw",
+    "codigos": [
+      "GesPrySw"
+    ],
+    "asignatura": "Gestión de Proyectos Software",
+    "fecha": "2027-01-26",
+    "hora": "12:00",
+    "aulas": [
+      "Grace Murray Hopper"
+    ]
+  },
+  {
+    "id": "extra-1c:SegRed",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SegRed",
+    "codigos": [
+      "SegRed"
+    ],
+    "asignatura": "Seguridad en Redes",
+    "fecha": "2027-01-26",
+    "hora": "12:00",
+    "aulas": [
+      "Dennis Ritchie"
+    ]
+  },
+  {
+    "id": "extra-1c:SSOO1",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SSOO1",
+    "codigos": [
+      "SSOO1"
+    ],
+    "asignatura": "Sistemas Operativos",
+    "fecha": "2027-01-26",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "extra-1c:Lógica",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "Lógica",
+    "codigos": [
+      "Lógica"
+    ],
+    "asignatura": "Lógica",
+    "fecha": "2027-01-27",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "extra-1c:QSistSw",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "QSistSw",
+    "codigos": [
+      "QSistSw"
+    ],
+    "asignatura": "Calidad de Sistemas Software",
+    "fecha": "2027-01-27",
+    "hora": "16:00",
+    "aulas": [
+      "Grace Murray Hopper"
+    ]
+  },
+  {
+    "id": "extra-1c:SisEmpot",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SisEmpot",
+    "codigos": [
+      "SisEmpot"
+    ],
+    "asignatura": "Sistemas Empotrados",
+    "fecha": "2027-01-27",
+    "hora": "16:00",
+    "aulas": [
+      "Dennis Ritchie"
+    ]
+  },
+  {
+    "id": "extra-1c:SisMultAg",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SisMultAg",
+    "codigos": [
+      "SisMultAg"
+    ],
+    "asignatura": "Sistemas Multiagentes",
+    "fecha": "2027-01-27",
+    "hora": "16:00",
+    "aulas": [
+      "John Carmack"
+    ]
+  },
+  {
+    "id": "extra-1c:TecSWeb",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "TecSWeb",
+    "codigos": [
+      "TecSWeb"
+    ],
+    "asignatura": "Tecnologías y Sistemas Web",
+    "fecha": "2027-01-27",
+    "hora": "16:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-1c:FunProg1",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "FunProg1",
+    "codigos": [
+      "FunProg1"
+    ],
+    "asignatura": "Fundamentos de la Programación I",
+    "fecha": "2027-01-28",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "extra-1c:IngNeg",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IngNeg",
+    "codigos": [
+      "IngNeg"
+    ],
+    "asignatura": "Ingeniería de Negocio",
+    "fecha": "2027-01-28",
+    "hora": "12:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-1c:SisInt",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SisInt",
+    "codigos": [
+      "SisInt",
+      "SistInt"
+    ],
+    "asignatura": "Sistemas Inteligentes",
+    "fecha": "2027-01-28",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-1c:EstDatos",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "EstDatos",
+    "codigos": [
+      "EstDatos"
+    ],
+    "asignatura": "Estructura de Datos",
+    "fecha": "2027-01-29",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "extra-1c:FunGesEmp",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "FunGesEmp",
+    "codigos": [
+      "FunGesEmp",
+      "FunGesEmpr"
+    ],
+    "asignatura": "Fundamentos de Gestión Empresarial",
+    "fecha": "2027-01-29",
+    "hora": "16:00",
+    "aulas": [
+      "Tim Berners-Lee",
+      "Grace Murray Hopper",
+      "John Carmack"
+    ]
+  },
+  {
+    "id": "extra-1c:MinerDat",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "MinerDat",
+    "codigos": [
+      "MinerDat"
+    ],
+    "asignatura": "Minería de Datos",
+    "fecha": "2027-01-29",
+    "hora": "18:00",
+    "aulas": [
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-1c:Multimedia",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "Multimedia",
+    "codigos": [
+      "Multimedia"
+    ],
+    "asignatura": "Multimedia",
+    "fecha": "2027-01-29",
+    "hora": "18:00",
+    "aulas": [
+      "Charles Babbage"
+    ]
+  },
+  {
+    "id": "extra-1c:PlanIntSS",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "PlanIntSS",
+    "codigos": [
+      "PlanIntSS"
+    ],
+    "asignatura": "Planificación e Integración de Sistemas y Servicios",
+    "fecha": "2027-01-29",
+    "hora": "18:00",
+    "aulas": [
+      "Hedy Lamarr"
+    ]
+  },
+  {
+    "id": "extra-1c:SegSisSw",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SegSisSw",
+    "codigos": [
+      "SegSisSw"
+    ],
+    "asignatura": "Seguridad de Sistemas Software",
+    "fecha": "2027-01-29",
+    "hora": "18:00",
+    "aulas": [
+      "Edsger W. Dijkstra"
+    ]
+  },
+  {
+    "id": "extra-1c:Física",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "Física",
+    "codigos": [
+      "Física"
+    ],
+    "asignatura": "Fundamentos Físicos de la Informática",
+    "fecha": "2027-02-01",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "extra-1c:TecApAut",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "TecApAut",
+    "codigos": [
+      "TecApAut"
+    ],
+    "asignatura": "Técnicas de Aprendizaje Automático",
+    "fecha": "2027-02-01",
+    "hora": "12:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-1c:SistDistr",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SistDistr",
+    "codigos": [
+      "SistDistr"
+    ],
+    "asignatura": "Sistemas Distribuidos",
+    "fecha": "2027-02-01",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-1c:IngSw1",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IngSw1",
+    "codigos": [
+      "IngSw1"
+    ],
+    "asignatura": "Ingeniería del Software I",
+    "fecha": "2027-02-02",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-1c:IPO1",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IPO1",
+    "codigos": [
+      "IPO1"
+    ],
+    "asignatura": "Interacción Persona-Ordenador I",
+    "fecha": "2027-02-02",
+    "hora": "16:00",
+    "aulas": [
+      "Grace Murray Hopper"
+    ]
+  },
+  {
+    "id": "extra-1c:TeCo",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "TeCo",
+    "codigos": [
+      "TeCo"
+    ],
+    "asignatura": "Tecnología de Computadores",
+    "fecha": "2027-02-03",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "extra-1c:IngSw2",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IngSw2",
+    "codigos": [
+      "IngSw2"
+    ],
+    "asignatura": "Ingeniería del Software II",
+    "fecha": "2027-02-03",
+    "hora": "12:00",
+    "aulas": [
+      "Tim Berners-Lee",
+      "Grace Murray Hopper",
+      "John Carmack"
+    ]
+  },
+  {
+    "id": "extra-1c:OrCo",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "OrCo",
+    "codigos": [
+      "OrCo"
+    ],
+    "asignatura": "Organización de Computadores",
+    "fecha": "2027-02-03",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:Algebra",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "Algebra",
+    "codigos": [
+      "Algebra",
+      "Álgebra"
+    ],
+    "asignatura": "Álgebra y Matemática Discreta",
+    "fecha": "2027-05-20",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:DIR",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DIR",
+    "codigos": [
+      "DIR"
+    ],
+    "asignatura": "Diseño de Infraestructuras de Red",
+    "fecha": "2027-05-20",
+    "hora": "16:00",
+    "aulas": [
+      "Hedy Lamarr"
+    ]
+  },
+  {
+    "id": "ord-2c:DesarrolloBBDD",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DesarrolloBBDD",
+    "codigos": [
+      "DesarrolloBBDD"
+    ],
+    "asignatura": "Desarrollo de Bases de Datos",
+    "fecha": "2027-05-20",
+    "hora": "16:00",
+    "aulas": [
+      "Edsger W. Dijkstra"
+    ]
+  },
+  {
+    "id": "ord-2c:GestionSI",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "GestionSI",
+    "codigos": [
+      "GestionSI"
+    ],
+    "asignatura": "Gestión de Sistemas de Información",
+    "fecha": "2027-05-20",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage"
+    ]
+  },
+  {
+    "id": "ord-2c:ProgDeclarativa",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "ProgDeclarativa",
+    "codigos": [
+      "ProgDeclarativa"
+    ],
+    "asignatura": "Programación Declarativa",
+    "fecha": "2027-05-20",
+    "hora": "16:00",
+    "aulas": [
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "ord-2c:Estadística",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "Estadística",
+    "codigos": [
+      "Estadística"
+    ],
+    "asignatura": "Estadística",
+    "fecha": "2027-05-21",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:RySM",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "RySM",
+    "codigos": [
+      "RySM"
+    ],
+    "asignatura": "Redes y Servicios Móviles",
+    "fecha": "2027-05-21",
+    "hora": "16:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "ord-2c:PCTR",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "PCTR",
+    "codigos": [
+      "PCTR"
+    ],
+    "asignatura": "Programación Concurrente y Tiempo Real",
+    "fecha": "2027-05-24",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:Redes I",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "Redes I",
+    "codigos": [
+      "Redes I"
+    ],
+    "asignatura": "Redes I",
+    "fecha": "2027-05-24",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:API",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "API",
+    "codigos": [
+      "API"
+    ],
+    "asignatura": "Aspectos Profesionales de la Informática",
+    "fecha": "2027-05-25",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:AuditoríaSI",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "AuditoríaSI",
+    "codigos": [
+      "AuditoríaSI"
+    ],
+    "asignatura": "Auditoría de Sistemas de Información",
+    "fecha": "2027-05-25",
+    "hora": "16:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "ord-2c:MetodProg",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "MetodProg",
+    "codigos": [
+      "MetodProg"
+    ],
+    "asignatura": "Metodología de la Programación",
+    "fecha": "2027-05-26",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:Eco",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "Eco",
+    "codigos": [
+      "Eco"
+    ],
+    "asignatura": "Estructura de Computadores",
+    "fecha": "2027-05-26",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:FPII",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "FPII",
+    "codigos": [
+      "FPII"
+    ],
+    "asignatura": "Fundamentos de la Programación II",
+    "fecha": "2027-05-28",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:DisAlgoritmos",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DisAlgoritmos",
+    "codigos": [
+      "DisAlgoritmos"
+    ],
+    "asignatura": "Diseño de Algoritmos",
+    "fecha": "2027-05-28",
+    "hora": "16:00",
+    "aulas": [
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "ord-2c:IngRequisitos",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IngRequisitos",
+    "codigos": [
+      "IngRequisitos"
+    ],
+    "asignatura": "Ingeniería de Requisitos",
+    "fecha": "2027-05-28",
+    "hora": "16:00",
+    "aulas": [
+      "Edsger W. Dijkstra"
+    ]
+  },
+  {
+    "id": "ord-2c:IntegracionSI",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IntegracionSI",
+    "codigos": [
+      "IntegracionSI"
+    ],
+    "asignatura": "Integración de Sistemas Informáticos",
+    "fecha": "2027-05-28",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage"
+    ]
+  },
+  {
+    "id": "ord-2c:SSOOII",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SSOOII",
+    "codigos": [
+      "SSOOII"
+    ],
+    "asignatura": "Sistemas Operativos II",
+    "fecha": "2027-05-28",
+    "hora": "16:00",
+    "aulas": [
+      "Hedy Lamarr"
+    ]
+  },
+  {
+    "id": "ord-2c:BBDD",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "BBDD",
+    "codigos": [
+      "BBDD"
+    ],
+    "asignatura": "Bases de Datos",
+    "fecha": "2027-06-01",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:BBDDAvanzadas",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "BBDDAvanzadas",
+    "codigos": [
+      "BBDDAvanzadas"
+    ],
+    "asignatura": "Bases de Datos Avanzadas",
+    "fecha": "2027-06-01",
+    "hora": "09:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "ord-2c:DiseñoSW",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DiseñoSW",
+    "codigos": [
+      "DiseñoSW"
+    ],
+    "asignatura": "Diseño de Software",
+    "fecha": "2027-06-01",
+    "hora": "16:00",
+    "aulas": [
+      "Edsger W. Dijkstra"
+    ]
+  },
+  {
+    "id": "ord-2c:DyGRedes",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DyGRedes",
+    "codigos": [
+      "DyGRedes"
+    ],
+    "asignatura": "Diseño y Gestión de Redes",
+    "fecha": "2027-06-01",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage"
+    ]
+  },
+  {
+    "id": "ord-2c:GyARedes",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "GyARedes",
+    "codigos": [
+      "GyARedes"
+    ],
+    "asignatura": "Gestión y Administración de Redes",
+    "fecha": "2027-06-01",
+    "hora": "16:00",
+    "aulas": [
+      "Hedy Lamarr"
+    ]
+  },
+  {
+    "id": "ord-2c:TeoríaAC",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "TeoríaAC",
+    "codigos": [
+      "TeoríaAC"
+    ],
+    "asignatura": "Teoría de Autómatas y Computación",
+    "fecha": "2027-06-01",
+    "hora": "16:00",
+    "aulas": [
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "ord-2c:Redes II",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "Redes II",
+    "codigos": [
+      "Redes II"
+    ],
+    "asignatura": "Redes II",
+    "fecha": "2027-06-02",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:SistInf",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SistInf",
+    "codigos": [
+      "SistInf"
+    ],
+    "asignatura": "Sistemas de Información",
+    "fecha": "2027-06-02",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon",
+      "-1.22"
+    ]
+  },
+  {
+    "id": "ord-2c:DSBmicro",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DSBmicro",
+    "codigos": [
+      "DSBmicro"
+    ],
+    "asignatura": "Diseño de Sistemas Basados en Microprocesador",
+    "fecha": "2027-06-03",
+    "hora": "09:00",
+    "aulas": [
+      "Hedy Lamarr"
+    ]
+  },
+  {
+    "id": "ord-2c:IPOII",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IPOII",
+    "codigos": [
+      "IPOII"
+    ],
+    "asignatura": "Interacción Persona-Ordenador II",
+    "fecha": "2027-06-03",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage"
+    ]
+  },
+  {
+    "id": "ord-2c:SIEmpresariales",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SIEmpresariales",
+    "codigos": [
+      "SIEmpresariales"
+    ],
+    "asignatura": "Sistemas de Información Empresariales",
+    "fecha": "2027-06-03",
+    "hora": "09:00",
+    "aulas": [
+      "Edsger W. Dijkstra"
+    ]
+  },
+  {
+    "id": "ord-2c:SistConocimiento",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SistConocimiento",
+    "codigos": [
+      "SistConocimiento"
+    ],
+    "asignatura": "Sistemas basados en Conocimiento",
+    "fecha": "2027-06-03",
+    "hora": "09:00",
+    "aulas": [
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "ord-2c:DesSistWeb",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DesSistWeb",
+    "codigos": [
+      "DesSistWeb"
+    ],
+    "asignatura": "Desarrollo de Sistemas Web",
+    "fecha": "2027-06-03",
+    "hora": "16:00",
+    "aulas": [
+      "Grace Murray Hopper"
+    ]
+  },
+  {
+    "id": "ord-2c:AFI",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "AFI",
+    "codigos": [
+      "AFI"
+    ],
+    "asignatura": "Análisis Forense Informático",
+    "fecha": "2027-06-03",
+    "hora": "18:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-2c:PCTR",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "PCTR",
+    "codigos": [
+      "PCTR"
+    ],
+    "asignatura": "Programación Concurrente y Tiempo Real",
+    "fecha": "2027-06-14",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:DIR",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DIR",
+    "codigos": [
+      "DIR"
+    ],
+    "asignatura": "Diseño de Infraestructuras de Red",
+    "fecha": "2027-06-14",
+    "hora": "16:00",
+    "aulas": [
+      "Hedy Lamarr"
+    ]
+  },
+  {
+    "id": "extra-2c:DesarrolloBBDD",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DesarrolloBBDD",
+    "codigos": [
+      "DesarrolloBBDD"
+    ],
+    "asignatura": "Desarrollo de Bases de Datos",
+    "fecha": "2027-06-14",
+    "hora": "16:00",
+    "aulas": [
+      "Edsger W. Dijkstra"
+    ]
+  },
+  {
+    "id": "extra-2c:GestionSI",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "GestionSI",
+    "codigos": [
+      "GestionSI"
+    ],
+    "asignatura": "Gestión de Sistemas de Información",
+    "fecha": "2027-06-14",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage"
+    ]
+  },
+  {
+    "id": "extra-2c:ProgDeclarativa",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "ProgDeclarativa",
+    "codigos": [
+      "ProgDeclarativa"
+    ],
+    "asignatura": "Programación Declarativa",
+    "fecha": "2027-06-14",
+    "hora": "16:00",
+    "aulas": [
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:BBDD",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "BBDD",
+    "codigos": [
+      "BBDD"
+    ],
+    "asignatura": "Bases de Datos",
+    "fecha": "2027-06-15",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:RySM",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "RySM",
+    "codigos": [
+      "RySM"
+    ],
+    "asignatura": "Redes y Servicios Móviles",
+    "fecha": "2027-06-15",
+    "hora": "16:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-2c:Algebra",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "Algebra",
+    "codigos": [
+      "Algebra",
+      "Álgebra"
+    ],
+    "asignatura": "Álgebra y Matemática Discreta",
+    "fecha": "2027-06-16",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:API",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "API",
+    "codigos": [
+      "API"
+    ],
+    "asignatura": "Aspectos Profesionales de la Informática",
+    "fecha": "2027-06-16",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:DisAlgoritmos",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DisAlgoritmos",
+    "codigos": [
+      "DisAlgoritmos"
+    ],
+    "asignatura": "Diseño de Algoritmos",
+    "fecha": "2027-06-17",
+    "hora": "09:00",
+    "aulas": [
+      "Dennis Ritchie"
+    ]
+  },
+  {
+    "id": "extra-2c:IngRequisitos",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IngRequisitos",
+    "codigos": [
+      "IngRequisitos"
+    ],
+    "asignatura": "Ingeniería de Requisitos",
+    "fecha": "2027-06-17",
+    "hora": "09:00",
+    "aulas": [
+      "Grace Murray Hopper"
+    ]
+  },
+  {
+    "id": "extra-2c:IntegracionSI",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IntegracionSI",
+    "codigos": [
+      "IntegracionSI"
+    ],
+    "asignatura": "Integración de Sistemas Informáticos",
+    "fecha": "2027-06-17",
+    "hora": "09:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-2c:SSOOII",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SSOOII",
+    "codigos": [
+      "SSOOII"
+    ],
+    "asignatura": "Sistemas Operativos II",
+    "fecha": "2027-06-17",
+    "hora": "09:00",
+    "aulas": [
+      "John Carmack"
+    ]
+  },
+  {
+    "id": "extra-2c:MetodProg",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "MetodProg",
+    "codigos": [
+      "MetodProg"
+    ],
+    "asignatura": "Metodología de la Programación",
+    "fecha": "2027-06-17",
+    "hora": "16:00",
+    "aulas": [
+      "Grace Murray Hopper",
+      "Tim Berners-Lee",
+      "Dennis Ritchie",
+      "John Carmack"
+    ]
+  },
+  {
+    "id": "extra-2c:FPII",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "FPII",
+    "codigos": [
+      "FPII"
+    ],
+    "asignatura": "Fundamentos de la Programación II",
+    "fecha": "2027-06-18",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:AuditoríaSI",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "AuditoríaSI",
+    "codigos": [
+      "AuditoríaSI"
+    ],
+    "asignatura": "Auditoría de Sistemas de Información",
+    "fecha": "2027-06-18",
+    "hora": "16:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-2c:Redes I",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "Redes I",
+    "codigos": [
+      "Redes I"
+    ],
+    "asignatura": "Redes I",
+    "fecha": "2027-06-21",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:DiseñoSW",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DiseñoSW",
+    "codigos": [
+      "DiseñoSW"
+    ],
+    "asignatura": "Diseño de Software",
+    "fecha": "2027-06-21",
+    "hora": "16:00",
+    "aulas": [
+      "Edsger W. Dijkstra"
+    ]
+  },
+  {
+    "id": "extra-2c:DyGRedes",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DyGRedes",
+    "codigos": [
+      "DyGRedes"
+    ],
+    "asignatura": "Diseño y Gestión de Redes",
+    "fecha": "2027-06-21",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage"
+    ]
+  },
+  {
+    "id": "extra-2c:GyARedes",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "GyARedes",
+    "codigos": [
+      "GyARedes"
+    ],
+    "asignatura": "Gestión y Administración de Redes",
+    "fecha": "2027-06-21",
+    "hora": "16:00",
+    "aulas": [
+      "Hedy Lamarr"
+    ]
+  },
+  {
+    "id": "extra-2c:TeoríaAC",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "TeoríaAC",
+    "codigos": [
+      "TeoríaAC"
+    ],
+    "asignatura": "Teoría de Autómatas y Computación",
+    "fecha": "2027-06-21",
+    "hora": "16:00",
+    "aulas": [
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:Estadística",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "Estadística",
+    "codigos": [
+      "Estadística"
+    ],
+    "asignatura": "Estadística",
+    "fecha": "2027-06-22",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:BBDDAvanzadas",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "BBDDAvanzadas",
+    "codigos": [
+      "BBDDAvanzadas"
+    ],
+    "asignatura": "Bases de Datos Avanzadas",
+    "fecha": "2027-06-22",
+    "hora": "16:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-2c:AFI",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "AFI",
+    "codigos": [
+      "AFI"
+    ],
+    "asignatura": "Análisis Forense Informático",
+    "fecha": "2027-06-23",
+    "hora": "09:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-2c:Eco",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "Eco",
+    "codigos": [
+      "Eco"
+    ],
+    "asignatura": "Estructura de Computadores",
+    "fecha": "2027-06-23",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:Redes II",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "Redes II",
+    "codigos": [
+      "Redes II"
+    ],
+    "asignatura": "Redes II",
+    "fecha": "2027-06-24",
+    "hora": "09:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:DSBmicro",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DSBmicro",
+    "codigos": [
+      "DSBmicro"
+    ],
+    "asignatura": "Diseño de Sistemas Basados en Microprocesador",
+    "fecha": "2027-06-24",
+    "hora": "16:00",
+    "aulas": [
+      "Hedy Lamarr"
+    ]
+  },
+  {
+    "id": "extra-2c:IPOII",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IPOII",
+    "codigos": [
+      "IPOII"
+    ],
+    "asignatura": "Interacción Persona-Ordenador II",
+    "fecha": "2027-06-24",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage"
+    ]
+  },
+  {
+    "id": "extra-2c:SIEmpresariales",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SIEmpresariales",
+    "codigos": [
+      "SIEmpresariales"
+    ],
+    "asignatura": "Sistemas de Información Empresariales",
+    "fecha": "2027-06-24",
+    "hora": "16:00",
+    "aulas": [
+      "Edsger W. Dijkstra"
+    ]
+  },
+  {
+    "id": "extra-2c:SistConocimiento",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SistConocimiento",
+    "codigos": [
+      "SistConocimiento"
+    ],
+    "asignatura": "Sistemas basados en Conocimiento",
+    "fecha": "2027-06-24",
+    "hora": "16:00",
+    "aulas": [
+      "Claude Shannon"
+    ]
+  },
+  {
+    "id": "extra-2c:DesSistWeb",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DesSistWeb",
+    "codigos": [
+      "DesSistWeb"
+    ],
+    "asignatura": "Desarrollo de Sistemas Web",
+    "fecha": "2027-06-25",
+    "hora": "09:00",
+    "aulas": [
+      "Tim Berners-Lee"
+    ]
+  },
+  {
+    "id": "extra-2c:SistInf",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SistInf",
+    "codigos": [
+      "SistInf"
+    ],
+    "asignatura": "Sistemas de Información",
+    "fecha": "2027-06-25",
+    "hora": "16:00",
+    "aulas": [
+      "Charles Babbage",
+      "Hedy Lamarr",
+      "Edsger W. Dijkstra",
+      "Claude Shannon"
+    ]
+  }
+]

@@ -11,11 +11,15 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.marcoslorcar.clementime.BuildConfig
+import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -23,9 +27,18 @@ import javax.inject.Singleton
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 @Singleton
-open class SettingsRepository @Inject constructor(
-    @param:ApplicationContext private val context: Context?
+open class SettingsRepository private constructor(
+    private val settingsStore: () -> DataStore<Preferences>?
 ) {
+    @Inject
+    constructor(@ApplicationContext context: Context?) : this({ context?.dataStore })
+
+    internal constructor(store: DataStore<Preferences>) : this({ store })
+
+    internal val examSyncMutex = Mutex()
+    // The import flow saves subjects before it links the selected faculty.
+    private var pendingExamImport: Pair<RemoteImportFaculty, String?>? = null
+
     private val themeKey = stringPreferencesKey("theme_mode")
     private val scrollableTabsKey = booleanPreferencesKey("scrollable_tabs")
     private val showNowLineKey = booleanPreferencesKey("show_now_line")
@@ -62,6 +75,9 @@ open class SettingsRepository @Inject constructor(
     private val selectedFcmTopicPrefixKey = stringPreferencesKey("selected_fcm_topic_prefix")
     private val syncModeKey = stringPreferencesKey("sync_mode")
     private val subscribedFcmTopicKey = stringPreferencesKey("subscribed_fcm_topic")
+    private val lastKnownExamsHashKey = stringPreferencesKey("last_known_exams_hash")
+    private val examsImportNeedsSyncKey = booleanPreferencesKey("exams_import_needs_sync")
+    private val selectedExamConvocatoriaKey = stringPreferencesKey("selected_exam_convocatoria")
 
     private fun lastKnownScheduleHashKey(semester: Int) = stringPreferencesKey("last_known_schedule_hash_$semester")
     private fun lastNotifiedScheduleHashKey(semester: Int) = stringPreferencesKey("last_notified_schedule_hash_$semester")
@@ -72,7 +88,7 @@ open class SettingsRepository @Inject constructor(
         defaultValue: T,
         mapper: (Preferences) -> T
     ): Flow<T> = try {
-        context?.dataStore?.data?.map(mapper) ?: flowOf(defaultValue)
+        settingsStore()?.data?.map(mapper) ?: flowOf(defaultValue)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -86,7 +102,7 @@ open class SettingsRepository @Inject constructor(
     @Suppress("TooGenericExceptionCaught")
     private suspend fun editPreferences(block: (MutablePreferences) -> Unit) {
         try {
-            context?.dataStore?.edit(block)
+            settingsStore()?.edit(block)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -262,13 +278,17 @@ open class SettingsRepository @Inject constructor(
         preferences[dayEndMinuteKey] = minute
     }
 
-    open suspend fun resetScheduleHashes() = editPreferences { preferences ->
-        for (semester in PeriodConfig.MIN_PERIOD_COUNT..PeriodConfig.MAX_PERIOD_COUNT) {
-            preferences.remove(lastKnownScheduleHashKey(semester))
-            preferences.remove(lastNotifiedScheduleHashKey(semester))
-            preferences.remove(lastRemoteSubjectHashesKey(semester))
+    open suspend fun resetScheduleHashes() = examSyncMutex.withLock {
+        editPreferences { preferences ->
+            for (semester in PeriodConfig.MIN_PERIOD_COUNT..PeriodConfig.MAX_PERIOD_COUNT) {
+                preferences.remove(lastKnownScheduleHashKey(semester))
+                preferences.remove(lastNotifiedScheduleHashKey(semester))
+                preferences.remove(lastRemoteSubjectHashesKey(semester))
+            }
+            preferences.remove(lastScheduleSyncTimestampKey)
+            preferences.remove(lastKnownExamsHashKey)
+            preferences.remove(examsImportNeedsSyncKey)
         }
-        preferences.remove(lastScheduleSyncTimestampKey)
     }
 
     open suspend fun resetOnboardingAndTooltips() = editPreferences { preferences ->
@@ -285,6 +305,41 @@ open class SettingsRepository @Inject constructor(
 
     open suspend fun setLastKnownScheduleHash(semester: Int, hash: String) =
         writePreference(lastKnownScheduleHashKey(semester), hash)
+
+    open val lastKnownExamsHashFlow: Flow<String>
+        get() = readPreference(lastKnownExamsHashKey, "")
+
+    suspend fun getLastKnownExamsHash(): String = lastKnownExamsHashFlow.first()
+
+    open suspend fun setLastKnownExamsHash(hash: String) = editPreferences { preferences ->
+        preferences[lastKnownExamsHashKey] = hash
+        preferences.remove(examsImportNeedsSyncKey)
+    }
+
+    internal val examsImportNeedsSyncFlow: Flow<Boolean>
+        get() = readPreference(examsImportNeedsSyncKey, false)
+
+    open val selectedExamConvocatoriaFlow: Flow<String?>
+        get() = readPreference<String?>(null) { preferences -> preferences[selectedExamConvocatoriaKey] }
+
+    open suspend fun setSelectedExamConvocatoria(convocatoria: String) =
+        writePreference(selectedExamConvocatoriaKey, convocatoria)
+
+    internal suspend fun getLinkedExamFaculty(): RemoteImportFaculty =
+        RemoteImportFaculty(selectedUniversityIdFlow.first(), selectedFacultyIdFlow.first())
+
+    internal fun hasPendingExamImportForAnotherFaculty(faculty: RemoteImportFaculty): Boolean =
+        pendingExamImport?.let { !it.first.matches(faculty) } ?: false
+
+    // Called with examSyncMutex held so the faculty cannot change before the hash is recorded.
+    internal suspend fun recordExamImport(faculty: RemoteImportFaculty, hash: String?) {
+        pendingExamImport = null
+        when {
+            !faculty.matches(getLinkedExamFaculty()) -> pendingExamImport = faculty to hash
+            hash != null -> setLastKnownExamsHash(hash)
+            else -> writePreference(examsImportNeedsSyncKey, true)
+        }
+    }
 
     open suspend fun setLastNotifiedScheduleHash(semester: Int, hash: String) =
         writePreference(lastNotifiedScheduleHashKey(semester), hash)
@@ -359,9 +414,43 @@ open class SettingsRepository @Inject constructor(
         universityName: String? = null,
         facultyName: String? = null,
         fcmTopicPrefix: String? = null
-    ) = editPreferences { preferences ->
-        preferences[selectedUniversityIdKey] = universityId.trim()
-        preferences[selectedFacultyIdKey] = facultyId.trim()
+    ) = examSyncMutex.withLock {
+        val faculty = RemoteImportFaculty(universityId.trim(), facultyId.trim())
+        val imported = pendingExamImport
+        editPreferences { preferences ->
+            updateFacultyPreferences(preferences, faculty, universityName, facultyName, fcmTopicPrefix)
+            if (faculty.facultyId.isNotBlank() && imported != null && imported.first.matches(faculty)) {
+                val hash = imported.second
+                if (hash == null) {
+                    preferences[examsImportNeedsSyncKey] = true
+                } else {
+                    preferences[lastKnownExamsHashKey] = hash
+                    preferences.remove(examsImportNeedsSyncKey)
+                }
+            }
+        }
+        pendingExamImport = null
+    }
+
+    private fun updateFacultyPreferences(
+        preferences: MutablePreferences,
+        faculty: RemoteImportFaculty,
+        universityName: String?,
+        facultyName: String?,
+        fcmTopicPrefix: String?
+    ) {
+        val oldUniversityId = resolveSelectedUniversityId(
+            preferences[selectedUniversityIdKey], preferences[lastKnownScheduleHashKey(1)], preferences[lastKnownScheduleHashKey(2)]
+        )
+        val oldFacultyId = resolveSelectedFacultyId(
+            preferences[selectedFacultyIdKey], preferences[lastKnownScheduleHashKey(1)], preferences[lastKnownScheduleHashKey(2)]
+        )
+        if (faculty.facultyId.isBlank() || !faculty.matches(RemoteImportFaculty(oldUniversityId, oldFacultyId))) {
+            preferences.remove(lastKnownExamsHashKey)
+            preferences.remove(examsImportNeedsSyncKey)
+        }
+        preferences[selectedUniversityIdKey] = faculty.universityId
+        preferences[selectedFacultyIdKey] = faculty.facultyId
         if (universityName.isNullOrBlank()) {
             preferences.remove(selectedUniversityNameKey)
         } else {

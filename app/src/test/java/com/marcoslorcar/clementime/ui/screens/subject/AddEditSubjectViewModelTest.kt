@@ -2,7 +2,9 @@ package com.marcoslorcar.clementime.ui.screens.subject
 
 import androidx.lifecycle.SavedStateHandle
 import com.marcoslorcar.clementime.data.EntryType
+import com.marcoslorcar.clementime.data.Exam
 import com.marcoslorcar.clementime.data.Subject
+import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -11,9 +13,12 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
 import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -210,5 +215,86 @@ class AddEditSubjectViewModelTest {
 
         viewModel.confirmDeleteOriginal()
         assertNull(viewModel.uiState.value.deleteOriginalPrompt)
+    }
+
+    @Test
+    fun existingSubject_observesAndManagesManualAndRemoteExams() {
+        val subject = Subject(id = 7L, code = "SO", name = "Sistemas Operativos", color = 1, isActive = true)
+        val remoteExam = Exam(
+            id = 100L,
+            subjectId = 7L,
+            convocatoria = "Ordinaria",
+            date = LocalDate.of(2026, 12, 17),
+            startTime = LocalTime.of(9, 0),
+            rooms = "Charles Babbage",
+            isFromRemote = true,
+            remoteKey = "ord-1c:SO",
+            isHidden = false
+        )
+        fakeDao = FakeScheduleDao(
+            initialSubjects = listOf(SubjectWithSlots(subject, emptyList())),
+            initialExams = listOf(remoteExam)
+        )
+
+        val viewModel = AddEditSubjectViewModel(
+            SavedStateHandle(mapOf("subjectId" to 7L)),
+            fakeDao,
+            fakeSettingsRepository
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf(100L), viewModel.uiState.value.exams.map { it.id })
+
+        // Save manual exam (bound automatically to subject 7 even if draft has another subjectId)
+        viewModel.saveManualExam(
+            ExamDraft(
+                subjectId = 999L,
+                convocatoria = "Parcial",
+                date = LocalDate.of(2026, 11, 2),
+                startTime = LocalTime.of(12, 0),
+                rooms = "Aula 2.1",
+                notes = "Unit 1"
+            )
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val manual = viewModel.uiState.value.exams.first { !it.isFromRemote }
+        assertEquals(7L, manual.subjectId)
+        assertEquals("Parcial", manual.convocatoria)
+
+        // Edit manual exam
+        viewModel.saveManualExam(manual.toDraft().copy(convocatoria = "Parcial 1", notes = "Units 1-2"))
+        testDispatcher.scheduler.advanceUntilIdle()
+        val edited = viewModel.uiState.value.exams.first { it.id == manual.id }
+        assertEquals("Parcial 1", edited.convocatoria)
+        assertEquals("Units 1-2", edited.notes)
+
+        // Hide and restore remote exam
+        viewModel.setRemoteExamHidden(100L, true)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.exams.first { it.id == 100L }.isHidden)
+
+        viewModel.setRemoteExamHidden(100L, false)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.exams.first { it.id == 100L }.isHidden)
+
+        // Delete manual exam
+        viewModel.deleteManualExam(manual.id)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf(100L), viewModel.uiState.value.exams.map { it.id })
+    }
+
+    @Test
+    fun newSubject_ignoresSaveManualExam() {
+        val viewModel = AddEditSubjectViewModel(SavedStateHandle(), fakeDao, fakeSettingsRepository)
+        viewModel.saveManualExam(
+            ExamDraft(
+                subjectId = 1L,
+                convocatoria = "Parcial",
+                date = LocalDate.of(2026, 11, 2)
+            )
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.exams.isEmpty())
     }
 }

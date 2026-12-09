@@ -3,16 +3,21 @@ package com.marcoslorcar.clementime.ui.screens.subject
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.PeriodConfig
 import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalTime
@@ -30,13 +35,31 @@ data class SubjectsUiState(
     val isSemesterSwitcherVisible: Boolean = false,
     val isToolsVisible: Boolean = false,
     val dayStartTime: LocalTime = LocalTime.of(8, 30),
-    val dayEndTime: LocalTime = LocalTime.of(21, 30)
+    val dayEndTime: LocalTime = LocalTime.of(21, 30),
+    val isExamsMode: Boolean = false,
+    val exams: List<ExamWithSubject> = emptyList(),
+    val savedExamConvocatoria: String? = null,
+    val isFacultyLinked: Boolean = false,
+    val hasExamFeed: Boolean = false,
+    val examViewMode: ExamViewMode = ExamViewMode.CALENDAR
 ) {
     val isInSelectionMode: Boolean
         get() = isSelectionModeForced || selectedSubjectIds.isNotEmpty()
 
     val subjectsInSelectedSemester: List<SubjectWithSlots>
         get() = subjects.filter { it.subject.semester == selectedSemester }
+
+    val activeSubjectsInSelectedSemester: List<SubjectWithSlots>
+        get() = subjectsInSelectedSemester.filter { it.subject.isActive }
+
+    val examConvocatorias: List<String>
+        get() = examConvocatorias(exams)
+
+    val examConvocatoriaFilter: String?
+        get() = resolveConvocatoriaFilter(savedExamConvocatoria, examConvocatorias)
+
+    val filteredExams: List<ExamWithSubject>
+        get() = filterExamsByConvocatoria(exams, examConvocatoriaFilter)
 
     val filteredSubjects: List<SubjectWithSlots>
         get() = subjectsInSelectedSemester
@@ -63,7 +86,13 @@ sealed interface SubjectsUiEvent {
     object ToggleSemesterSwitcher : SubjectsUiEvent
     object CloseSemesterSwitcher : SubjectsUiEvent
     object ToggleTools : SubjectsUiEvent
-
+    sealed interface ExamEvent : SubjectsUiEvent
+    object ToggleExamsMode : ExamEvent
+    data class SelectExamViewMode(val mode: ExamViewMode) : ExamEvent
+    data class SelectExamConvocatoria(val convocatoria: String?) : ExamEvent
+    data class SaveManualExam(val draft: ExamDraft) : ExamEvent
+    data class DeleteManualExam(val examId: Long) : ExamEvent
+    data class HideRemoteExam(val examId: Long) : ExamEvent
 }
 
 @HiltViewModel
@@ -79,6 +108,7 @@ class SubjectsViewModel @Inject constructor(
     init {
         loadSubjects()
         observeSettings()
+        observeExams()
     }
 
     private fun observeSettings() {
@@ -106,6 +136,21 @@ class SubjectsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
+            settingsRepository.selectedFacultyIdFlow.collect { facultyId ->
+                _uiState.update { it.copy(isFacultyLinked = facultyId.isNotBlank()) }
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.lastKnownExamsHashFlow.collect { hash ->
+                _uiState.update { it.copy(hasExamFeed = hash.isNotBlank()) }
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.selectedExamConvocatoriaFlow.collect { saved ->
+                _uiState.update { it.copy(savedExamConvocatoria = saved) }
+            }
+        }
+        viewModelScope.launch {
             combine(
                 settingsRepository.dayStartHourFlow,
                 settingsRepository.dayStartMinuteFlow,
@@ -119,12 +164,30 @@ class SubjectsViewModel @Inject constructor(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeExams() {
+        viewModelScope.launch {
+            _uiState.map { it.selectedSemester }
+                .distinctUntilChanged()
+                .flatMapLatest { semester -> scheduleDao.observeVisibleExamsBySemester(semester) }
+                .collect { exams ->
+                    _uiState.update { state -> state.copy(exams = exams) }
+                }
+        }
+    }
+
     private fun loadSubjects() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             scheduleDao.getAllSubjectsWithSlots()
                 .collect { list ->
-                    _uiState.update { it.copy(subjects = list, isLoading = false) }
+                    _uiState.update { state ->
+                        state.copy(
+                            subjects = list,
+                            isLoading = false,
+                            isExamsMode = if (list.isEmpty()) false else state.isExamsMode
+                        )
+                    }
                 }
         }
     }
@@ -239,7 +302,41 @@ class SubjectsViewModel @Inject constructor(
                     )
                 }
             }
+            is SubjectsUiEvent.ExamEvent -> handleExamEvent(event)
+        }
+    }
 
+    private fun handleExamEvent(event: SubjectsUiEvent.ExamEvent) {
+        when (event) {
+            is SubjectsUiEvent.ToggleExamsMode -> {
+                _uiState.update {
+                    val nextExamsMode = if (it.isExamsMode) false else it.subjects.isNotEmpty()
+                    it.copy(
+                        isExamsMode = nextExamsMode,
+                        selectedSubjectIds = emptySet(),
+                        isSelectionModeForced = false
+                    )
+                }
+            }
+            is SubjectsUiEvent.SelectExamViewMode -> {
+                _uiState.update { it.copy(examViewMode = event.mode) }
+            }
+            is SubjectsUiEvent.SelectExamConvocatoria -> {
+                val persisted = event.convocatoria?.trim()?.takeIf { it.isNotEmpty() } ?: EXAM_CONVOCATORIA_ALL
+                _uiState.update { it.copy(savedExamConvocatoria = persisted) }
+                viewModelScope.launch {
+                    settingsRepository.setSelectedExamConvocatoria(persisted)
+                }
+            }
+            is SubjectsUiEvent.SaveManualExam -> {
+                viewModelScope.launch { scheduleDao.saveManualExam(event.draft) }
+            }
+            is SubjectsUiEvent.DeleteManualExam -> {
+                viewModelScope.launch { scheduleDao.deleteManualExamById(event.examId) }
+            }
+            is SubjectsUiEvent.HideRemoteExam -> {
+                viewModelScope.launch { scheduleDao.setRemoteExamHidden(event.examId, true) }
+            }
         }
     }
 }

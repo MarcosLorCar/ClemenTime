@@ -372,6 +372,7 @@
     <string name="checking_updates">Buscando actualizaciones de horario…</string>
     <string name="no_schedule_updates_found">No hay actualizaciones de horario.</string>
     <string name="schedule_updates_found">Cambios de horario en: %1$s</string>
+    <string name="exam_updates_found">Han cambiado los datos de próximos exámenes de %1$s</string>
 
     <!-- Developer / Debug Settings strings -->
     <string name="developer_settings_header">Opciones de desarrollo</string>
@@ -422,5 +423,59 @@
     <string name="settings_linked_faculty_title">Facultad vinculada</string>
     <string name="settings_linked_faculty_none">Ninguna facultad vinculada — importa un horario online</string>
     <string name="settings_check_updates_no_faculty">Importa primero un horario online para vincular una facultad y buscar actualizaciones.</string>
+
+    <!-- Exams UI strings -->
+    <string name="exams_screen_title">Exámenes</string>
+    <string name="content_description_switch_to_exams">Cambiar a exámenes</string>
+    <string name="content_description_switch_to_subjects">Cambiar a asignaturas</string>
+    <string name="content_description_add_exam">Añadir examen</string>
+    <string name="exams_filter_all">Todos</string>
+    <string name="exams_view_calendar">Calendario</string>
+    <string name="exams_view_list">Lista</string>
+    <string name="exams_calendar_no_exams_month">Sin exámenes este mes</string>
+    <string name="exams_past_section">Exámenes pasados (%1$d)</string>
+    <string name="exams_no_upcoming">No hay próximos exámenes en este filtro.</string>
+    <string name="exams_empty_no_subjects_title">Aún no hay asignaturas activas</string>
+    <string name="exams_empty_no_subjects_linked">Importa tus asignaturas de tu facultad vinculada o añádelas manualmente para ver y seguir tus exámenes.</string>
+    <string name="exams_empty_no_subjects_unlinked">Importa un horario o añade asignaturas manualmente antes de añadir exámenes.</string>
+    <string name="exams_empty_title">Aún no hay exámenes</string>
+    <string name="exams_empty_feed_subtitle">No se han encontrado exámenes oficiales para tus asignaturas activas en este periodo. Puedes añadir uno manual.</string>
+    <string name="exams_empty_manual_subtitle">Añade tus próximos parciales o finales para tenerlos siempre junto a tu horario.</string>
+    <string name="exams_add_title">Añadir examen</string>
+    <string name="exams_edit_title">Editar examen</string>
+    <string name="exam_relative_today">Hoy</string>
+    <string name="exam_relative_tomorrow">Mañana</string>
+    <string name="exam_relative_yesterday">Ayer</string>
+    <plurals name="exam_relative_in_days">
+        <item quantity="one">En %1$d día</item>
+        <item quantity="other">En %1$d días</item>
+    </plurals>
+    <plurals name="exam_relative_days_ago">
+        <item quantity="one">Hace %1$d día</item>
+        <item quantity="other">Hace %1$d días</item>
+    </plurals>
+    <plurals name="exam_conflict_same_day">
+        <item quantity="one">%1$d examen este día</item>
+        <item quantity="other">%1$d exámenes este día</item>
+    </plurals>
+    <string name="exam_conflict_same_time">Exámenes a la misma hora</string>
+    <string name="exam_detail_no_rooms">Aula por confirmar</string>
+    <string name="exam_detail_official_hint">Sincronizado con el calendario oficial de la facultad</string>
+    <string name="exam_action_open_subject">Abrir asignatura</string>
+    <string name="exam_action_hide">Ocultar examen</string>
+    <string name="exam_action_edit">Editar</string>
+    <string name="exam_action_delete">Eliminar</string>
+    <string name="exam_action_restore">Restaurar</string>
+    <string name="exam_delete_title">¿Eliminar examen?</string>
+    <string name="exam_delete_message">Este examen manual se eliminará permanentemente.</string>
+    <string name="exam_editor_subject_label">Asignatura</string>
+    <string name="exam_editor_convocatoria_label">Convocatoria (ej. Parcial, Ordinaria)</string>
+    <string name="exam_editor_pick_date">Seleccionar fecha</string>
+    <string name="exam_editor_rooms_label">Aula o ubicación</string>
+    <string name="exam_editor_rooms_hint">Separa varias aulas con comas</string>
+    <string name="exam_editor_notes_label">Notas (opcional)</string>
+    <string name="subject_exams_header">Exámenes (%1$d)</string>
+    <string name="subject_exams_empty">Aún no hay exámenes programados</string>
+    <string name="subject_exams_hidden_section">Exámenes oficiales ocultos (%1$d)</string>
 </resources>
 

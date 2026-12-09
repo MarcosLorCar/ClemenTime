@@ -54,7 +54,13 @@ python -m unittest discover -s schedules/script -p "test_*.py"
 - Exit codes: `0` (all succeeded), `2` (partial success: valid faculties
   published, at least one failed), `1` (fatal/config error or all failed).
 - ESI keeps `schedules/input/schedules.json`, `schedules/input/esi_meta.json`,
+  `schedules/input/esi_exams.json`, `schedules/input/esi_exams_meta.json`,
   and root paths `1C.json`/`2C.json` (`legacy_index=True`).
+- Optional exam feeds are declared per adapter via `exams_source_url` and
+  `exams_path` in `adapters/<faculty>/config.json`. Exam fetch/normalization
+  failures are isolated from timetable sync: a transient exam error retains the
+  previously published `exams.json`, its catalog hash/timestamp, and prior
+  `schedules/input/*_exams*.json` cache instead of blocking timetable updates.
 - New faculties keep their own `schedules/script/adapters/<faculty>/config.json`,
   isolated cache `schedules/input/<faculty>/`, and nested dist paths via
   `contract.default_period_path` (`<uni>/<fac>/<period>.json`).
@@ -76,13 +82,21 @@ python -m unittest discover -s schedules/script -p "test_*.py"
   `TermCodeParser`. Missing source data retains the existing file. Removing a
   previously published period requires explicit `removed_periods` on
   `FacultySpec` or `--remove-period`; an empty period requires `allow_empty=True`.
+- Optional faculty exams publish to `schedules/dist/<uni>/<fac>/exams.json`
+  as a flat JSON array (`id`, `periodo`, `convocatoria_id`, `convocatoria`,
+  `codigo`, `codigos`, `asignatura`, `fecha`, `hora`, `aulas`) and add an
+  optional `exams` block (`path`, `hash`, `updatedTime`) to the faculty's entry
+  in `schedules_catalog.json` (catalog v2 only; legacy `schedules_index.json`
+  is unchanged).
 - Hashes cover the exact published LF bytes (enforced by `json_bytes()` and
   `.gitattributes`); unchanged hashes preserve `updatedTime`. `--index-only`
   preserves unregistered/foreign catalog entries.
 - FCM dispatches only after a confirmed `git push` and only for faculties in
-  `changed_schedule_faculties` (raw/meta changes do not trigger FCM). Failed
-  FCM delivery never reverts pushed data; retry via `retry_fcm=true` in workflow
-  dispatch or `notify_fcm.py --faculty <uni/fac>`.
+  `changed_schedule_faculties` (which triggers on either term hash or
+  `exams.hash` changes; raw/meta changes do not trigger FCM). `notify_fcm.py`
+  includes `hash_exams` in the topic payload when the faculty publishes exams.
+  Failed FCM delivery never reverts pushed data; retry via `retry_fcm=true` in
+  workflow dispatch or `notify_fcm.py --faculty <uni/fac>`.
 
 ## ESI Rules
 

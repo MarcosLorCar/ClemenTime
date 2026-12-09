@@ -7,6 +7,8 @@
   "subgroups_label": "Laboratorios",
   "legacy_index": true,
   "source_url": "https://esi.uclm.es/TV/hall/horarios.json",
+  "exams_source_url": "https://esi.uclm.es/TV/hall/examenes.json",
+  "exams_path": "uclm/esi/exams.json",
   "periods": [
     {
       "id": "1C",

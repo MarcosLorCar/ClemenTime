@@ -2,6 +2,7 @@ package com.marcoslorcar.clementime.data.importing.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * Root schema for imported JSON schedules.
@@ -45,8 +46,14 @@ data class JsonSubject(
     val semester: Int? = null,
     val theorySlots: List<JsonTimeSlot> = emptyList(),
     val labVariants: Map<String, List<JsonTimeSlot>> = emptyMap(), // Map of lab variants, keyed by group name (e.g. "Lab-A1")
-    val isDummy: Boolean = false
+    val isDummy: Boolean = false,
+    @Transient internal val remoteFaculty: RemoteImportFaculty? = null
 )
+
+data class RemoteImportFaculty(val universityId: String, val facultyId: String) {
+    internal fun matches(other: RemoteImportFaculty): Boolean =
+        universityId.equals(other.universityId, ignoreCase = true) && facultyId.equals(other.facultyId, ignoreCase = true)
+}
 
 /**
  * Class schedule slot details in the JSON schema.

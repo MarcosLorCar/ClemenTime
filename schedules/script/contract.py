@@ -53,6 +53,7 @@ class FacultySpec:
     period_count: int | None = None
     legacy_index: bool = False
     removed_periods: tuple[str, ...] = ()
+    exams_path: str | None = None
 
 
 @dataclass(frozen=True)
@@ -84,7 +85,7 @@ class Candidate(Generic[Payload]):
 
 @dataclass(frozen=True)
 class Unchanged:
-    pass
+    commit_cache: Callable[[], None] | None = field(default=None, compare=False, repr=False)
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,14 @@ class ParseFailure:
 
 
 @dataclass(frozen=True)
+class FacultyExams:
+    """Normalized exam wire bytes plus names of exam subjects that were skipped."""
+
+    content: bytes
+    skipped_subjects: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class FacultyOutcome:
     key: FacultyKey
     status: FacultyStatus
@@ -106,9 +115,10 @@ class FacultyOutcome:
     removed_files: tuple[str, ...] = ()
     stage: str | None = None
     diagnostic: str | None = None
+    warnings: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, object]:
-        return {
+        data: dict[str, object] = {
             "faculty": str(self.key),
             "status": self.status,
             "changed_periods": list(self.changed_periods),
@@ -117,6 +127,9 @@ class FacultyOutcome:
             "stage": self.stage,
             "diagnostic": self.diagnostic,
         }
+        if self.warnings:
+            data["warnings"] = list(self.warnings)
+        return data
 
 
 @dataclass(frozen=True)
@@ -159,3 +172,16 @@ class FacultyAdapter(Protocol[Payload]):
     def read_local(self, fixture: Path | None) -> Candidate[Payload] | SourceFailure: ...
 
     def normalize(self, payload: Payload, *, strict: bool) -> FacultySchedule | ParseFailure: ...
+
+
+class ExamAdapter(Protocol):
+    """Optional capability: adapters with an exam feed (spec.exams_path must also be set)."""
+
+    @property
+    def exams_enabled(self) -> bool: ...
+
+    def acquire_exams(self, *, force: bool) -> Candidate[bytes] | Unchanged | SourceFailure: ...
+
+    def read_local_exams(self) -> Candidate[bytes] | SourceFailure: ...
+
+    def normalize_exams(self, payload: bytes, spec: FacultySpec) -> FacultyExams | ParseFailure: ...

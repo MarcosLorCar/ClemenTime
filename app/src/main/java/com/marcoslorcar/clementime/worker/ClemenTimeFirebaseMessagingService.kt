@@ -44,6 +44,15 @@ class ClemenTimeFirebaseMessagingService : FirebaseMessagingService() {
                 }
 
                 val data = message.data
+                val incomingExamHash = data["hash_exams"]?.takeIf { it.isNotBlank() }
+                if (incomingExamHash != null &&
+                    (!incomingExamHash.equals(settingsRepository.getLastKnownExamsHash(), ignoreCase = true) ||
+                        settingsRepository.examsImportNeedsSyncFlow.first())
+                ) {
+                    ScheduleUpdateWorker.enqueueOneTimeWork(applicationContext, expedited = true)
+                    return@withTimeoutOrNull
+                }
+
                 val activeSemesters = scheduleDao.getAllSubjectsWithSlots().first()
                     .filter { it.subject.isActive }
                     .map { it.subject.semester }
@@ -64,7 +73,11 @@ class ClemenTimeFirebaseMessagingService : FirebaseMessagingService() {
                     val lastKnownHash = settingsRepository
                         .getLastKnownScheduleHashFlow(semester)
                         .first()
-                    incomingHash.isNullOrBlank() || incomingHash != lastKnownHash
+                    if (incomingHash.isNullOrBlank()) {
+                        incomingExamHash == null
+                    } else {
+                        incomingHash != lastKnownHash
+                    }
                 }
 
                 if (shouldSync) {

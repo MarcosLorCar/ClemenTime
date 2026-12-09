@@ -41,6 +41,13 @@ its cache in `schedules/input/`. The legacy CLI still supports running
 `process_schedules.py` for the cached ESI input, passing a positional local JSON
 file, and using `--check-esi` for remote sync.
 
+Adapters may declare an optional exam feed with `exams_source_url` + `exams_path`
+(both required together; ESI publishes `uclm/esi/exams.json` and a catalog `exams`
+block, plus `hash_exams` in the FCM payload). Exam input is cached as
+`schedules/input/esi_exams.json` / `esi_exams_meta.json` only after publication
+succeeds. A failing exam endpoint never blocks timetables: the previously published
+`exams.json`, catalog entry, and cache are retained and a warning is reported.
+
 See the [modular pipeline contract](../../docs/modular_schedule_pipeline.md),
 [pipeline diagrams](../../docs/pipeline_diagrams.md), and the
 [ESI operating guide](../../docs/esi_api_schedule_pipeline.md).

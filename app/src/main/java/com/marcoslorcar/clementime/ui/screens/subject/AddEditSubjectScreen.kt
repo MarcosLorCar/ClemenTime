@@ -55,6 +55,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.marcoslorcar.clementime.R
+import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.ui.components.ClassSlotItemCard
 import com.marcoslorcar.clementime.ui.components.ClemenTimeTopBar
@@ -108,7 +109,10 @@ fun AddEditSubjectScreen(
         onSelectLabGroup = viewModel::selectLabGroup,
         onMarkLabTooltipSeen = viewModel::markLabSelectionTooltipSeen,
         onConfirmDeleteOriginal = viewModel::confirmDeleteOriginal,
-        onDismissDeleteOriginalPrompt = viewModel::dismissDeleteOriginalPrompt
+        onDismissDeleteOriginalPrompt = viewModel::dismissDeleteOriginalPrompt,
+        onSaveManualExam = viewModel::saveManualExam,
+        onDeleteManualExam = viewModel::deleteManualExam,
+        onSetRemoteExamHidden = viewModel::setRemoteExamHidden
     )
 }
 
@@ -140,12 +144,16 @@ fun AddEditSubjectContent(
     onSelectLabGroup: (String?) -> Unit = {},
     onMarkLabTooltipSeen: () -> Unit = {},
     onConfirmDeleteOriginal: () -> Unit = {},
-    onDismissDeleteOriginalPrompt: () -> Unit = {}
+    onDismissDeleteOriginalPrompt: () -> Unit = {},
+    onSaveManualExam: (ExamDraft) -> Unit = {},
+    onDeleteManualExam: (Long) -> Unit = {},
+    onSetRemoteExamHidden: (Long, Boolean) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val scrollState = rememberScrollState()
     var showNotesSheet by remember { mutableStateOf(false) }
     var showManualLabTooltip by remember { mutableStateOf(false) }
+    var examSheetTarget by remember { mutableStateOf<ExamSheetTarget?>(null) }
 
     val labGroups = remember(uiState.slots) {
         uiState.slots.filter { it.entryType == com.marcoslorcar.clementime.data.EntryType.LAB }
@@ -387,6 +395,25 @@ fun AddEditSubjectContent(
                 }
             }
 
+            val savedSubjectId = uiState.subjectId?.takeIf { !uiState.isNewSubject && it > 0L }
+            if (savedSubjectId != null) {
+                SubjectExamsSection(
+                    exams = uiState.exams,
+                    onExamClick = { exam ->
+                        examSheetTarget = ExamSheetTarget.Detail(
+                            ExamWithSubject(
+                                exam = exam,
+                                subjectName = uiState.name,
+                                subjectColor = uiState.color
+                            )
+                        )
+                    },
+                    onAddExam = { examSheetTarget = ExamSheetTarget.Editor(null) },
+                    onRestoreExam = { examId -> onSetRemoteExamHidden(examId, false) },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+
             Spacer(modifier = Modifier.height(80.dp))
         }
     }
@@ -429,6 +456,24 @@ fun AddEditSubjectContent(
                     onSaveSubjectWithoutExit()
                 }
             }
+        )
+    }
+
+    val savedSubjectOption = remember(uiState.subjectId, uiState.isNewSubject, uiState.name, uiState.color) {
+        uiState.subjectId?.takeIf { !uiState.isNewSubject && it > 0L }?.let { id ->
+            listOf(ExamSubjectOption(id = id, name = uiState.name, color = uiState.color))
+        } ?: emptyList()
+    }
+
+    if (savedSubjectOption.isNotEmpty()) {
+        ExamSheetHost(
+            target = examSheetTarget,
+            subjectOptions = savedSubjectOption,
+            isSubjectLocked = true,
+            onTargetChange = { examSheetTarget = it },
+            onSaveExam = onSaveManualExam,
+            onDeleteExam = onDeleteManualExam,
+            onHideExam = { examId -> onSetRemoteExamHidden(examId, true) }
         )
     }
 

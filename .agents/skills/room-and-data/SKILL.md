@@ -2,26 +2,29 @@
 name: room-and-data
 description: >-
   Detailed guide for Room database entities, migrations, DAO semantics, and DataStore synchronization in ClemenTime.
-  Use when modifying Room entities (Subject, ClassSlot), writing database migrations, changing ScheduleDao, or dealing with DataStore hashes.
+  Use when modifying Room entities (Subject, ClassSlot, Exam), writing database migrations, changing ScheduleDao/ExamDao, or dealing with DataStore hashes.
 ---
 
 # Room Database & Data Layer Architecture
 
 ## Data Model
 
-Two Room entities:
+Three Room entities:
 - `Subject` (1) -> `ClassSlot` (N, cascade delete), exposed via `SubjectWithSlots` relation and `ScheduleDao` `Flow`s.
+- `Subject` (1) -> `Exam` (N, cascade delete, `tableName = "exams"`), with a `UNIQUE` index on `(subjectId, remoteKey)` and `ExamWithSubject` projection, exposed via `ExamDao` (extended by `ScheduleDao` and mirrored in `FakeScheduleDao`).
 
 Key fields:
 - `Subject.selectedLabGroup`: Pins one lab variant. Pinned subjects are excluded from conflict solver search.
 - `Subject.isDummy`: Placeholder subject, skipped by the conflict solver.
 - `Subject.semester`: Academic period index `1..8` (configured via `PeriodConfig` in `data/AcademicPeriod.kt`; UI filters by `SettingsRepository.currentSemesterKey`).
 - `ClassSlot.entryType`: `THEORY` or `LAB`. Theory is fixed; labs are the degrees of freedom.
+- `Exam.isFromRemote` / `Exam.remoteKey` / `Exam.isHidden`: Official synced exams (`isFromRemote = true`, deterministic `remoteKey`, newline-joined `rooms`) are immutable in UI and reconciled by `(subjectId, remoteKey)` preserving `isHidden`; manual exams (`isFromRemote = false`, `remoteKey = null`) are never modified or deleted by background sync.
 
 ## Room Migrations are Explicit
 
-- Database version 2, `exportSchema = false`, no destructive fallback.
-- `MIGRATION_1_2` is declared in `AppDatabase` **and** registered in `di/DatabaseModule`.
+- Database version 3, `exportSchema = false`, no destructive fallback.
+- `MIGRATION_1_2` and `MIGRATION_2_3` are declared in `AppDatabase` **and** registered in `di/DatabaseModule`.
+- `Converters.kt` includes `LocalDate` (`ISO_LOCAL_DATE`) alongside `LocalTime`.
 - A schema change requires updating **both places** or the app crashes on upgrade.
 
 ## DAO Upsert Semantics
@@ -38,3 +41,8 @@ Three separate per-semester hash entries live in DataStore and have distinct mea
 2. `last_notified_schedule_hash_$semester`: Prevents duplicate notifications for the same remote version while the user has not yet accepted/ignored it.
 3. `last_remote_subject_hashes_$semester`: JSON `Map<String, String>` of per-subject canonical upstream slot hashes (`ScheduleDiffChecker.computeRemoteSubjectHashes`) used to distinguish upstream schedule changes from deliberate manual user edits.
 **Do not collapse or interchange them.**
+
+Exam-related keys also live in DataStore:
+- `last_known_exams_hash`: SHA-256 of the last successfully reconciled `exams.json` for the linked faculty (cleared on faculty switch/unlink).
+- `exams_import_needs_sync`: Boolean recovery flag set when import-time exam sync fails so background sync retries even if `last_known_exams_hash` already matches (cleared on faculty switch/unlink).
+- `selected_exam_convocatoria`: Persisted Exams list convocatoria filter (`null`/absent = default to `Ordinaria` when present else `All`; `""` = explicit `All`; non-empty = specific convocatoria label).

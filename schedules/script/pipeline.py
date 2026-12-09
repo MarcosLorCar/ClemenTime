@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -41,6 +41,37 @@ def _ensure_no_symlinks_under(dist_resolved: Path, relative: PurePosixPath, key:
         cursor = cursor / part
         if cursor.is_symlink():
             raise ValueError(f"Symlink path not allowed for {key}: {raw_path}")
+
+
+def _claim_output_path(
+    dist_resolved: Path, key: FacultyKey, raw_path: str, paths: set[Path], paths_ci: set[str]
+) -> None:
+    """Validate one published output path and reserve it so no two outputs collide."""
+    if "\\" in raw_path:
+        raise ValueError(f"Invalid output path for {key}: {raw_path}")
+    path = PurePosixPath(raw_path)
+    if (
+        path.is_absolute()
+        or ".." in path.parts
+        or "." in path.parts
+        or raw_path != path.as_posix()
+        or path.suffix != ".json"
+        or not all(re.fullmatch(r"[a-zA-Z0-9_.-]+", part) for part in path.parts)
+    ):
+        raise ValueError(f"Invalid output path for {key}: {raw_path}")
+    _ensure_no_symlinks_under(dist_resolved, path, key, raw_path)
+    target = dist_resolved / path
+    resolved_target = target.resolve()
+    target_ci = target.as_posix().lower()
+    if (
+        resolved_target != target
+        or not resolved_target.is_relative_to(dist_resolved)
+        or target_ci in paths_ci
+        or any(target.is_relative_to(known) or known.is_relative_to(target) for known in paths)
+    ):
+        raise ValueError(f"Conflicting or unsafe output path for {key}: {raw_path}")
+    paths.add(target)
+    paths_ci.add(target_ci)
 
 
 def validate_specs(specs: Iterable[FacultySpec], dist: Path) -> None:
@@ -90,31 +121,10 @@ def validate_specs(specs: Iterable[FacultySpec], dist: Path) -> None:
             ids.add(period.id)
             indices.add(period.index)
 
-            if "\\" in period.path:
-                raise ValueError(f"Invalid output path for {key}: {period.path}")
-            path = PurePosixPath(period.path)
-            if (
-                path.is_absolute()
-                or ".." in path.parts
-                or "." in path.parts
-                or period.path != path.as_posix()
-                or path.suffix != ".json"
-                or not all(re.fullmatch(r"[a-zA-Z0-9_.-]+", part) for part in path.parts)
-            ):
-                raise ValueError(f"Invalid output path for {key}: {period.path}")
-            _ensure_no_symlinks_under(dist_resolved, path, key, period.path)
-            target = dist_resolved / path
-            resolved_target = target.resolve()
-            target_ci = target.as_posix().lower()
-            if (
-                resolved_target != target
-                or not resolved_target.is_relative_to(dist_resolved)
-                or target_ci in paths_ci
-                or any(target.is_relative_to(known) or known.is_relative_to(target) for known in paths)
-            ):
-                raise ValueError(f"Conflicting or unsafe output path for {key}: {period.path}")
-            paths.add(target)
-            paths_ci.add(target_ci)
+            _claim_output_path(dist_resolved, key, period.path, paths, paths_ci)
+
+        if spec.exams_path:
+            _claim_output_path(dist_resolved, key, spec.exams_path, paths, paths_ci)
 
         removed_seen: set[str] = set()
         for removed_id in spec.removed_periods:
@@ -191,6 +201,33 @@ def serialize_schedule(spec: FacultySpec, schedule: FacultySchedule) -> dict[str
 class _StagedFaculty:
     schedules: dict[str, bytes]
     commit_cache: Callable[[], None] | None = None
+    exam_commit_cache: Callable[[], None] | None = None
+    warnings: tuple[str, ...] = ()
+
+
+def _stage_exams(
+    spec: FacultySpec, adapter: Any, *, remote: bool, force: bool
+) -> tuple[bytes | None, Callable[[], None] | None, tuple[str, ...]]:
+    """Stage optional exams without ever blocking the timetable; failures retain the published exams."""
+    retained = "retained previously published exams"
+    source = adapter.acquire_exams(force=force) if remote else adapter.read_local_exams()
+    deferred_commit: Callable[[], None] | None = None
+    if isinstance(source, Unchanged):
+        deferred_commit = source.commit_cache
+        print(f"[Source] {spec.key}: exams unchanged. Reprocessing the cached exam input.")
+        source = adapter.read_local_exams()
+    if isinstance(source, SourceFailure):
+        return None, None, (f"exams source: {source.diagnostic} ({retained}).",)
+    exams = adapter.normalize_exams(source.payload, spec)
+    if isinstance(exams, ParseFailure):
+        return None, None, (f"exams parse: {exams.diagnostic} ({retained}).",)
+    warnings = ()
+    if exams.skipped_subjects:
+        warnings = (
+            f"exams: skipped {len(exams.skipped_subjects)} subject(s) not in mappings: "
+            + ", ".join(exams.skipped_subjects),
+        )
+    return exams.content, source.commit_cache or deferred_commit, warnings
 
 
 def stage_faculty(
@@ -203,7 +240,9 @@ def stage_faculty(
     strict: bool = False,
 ) -> _StagedFaculty | SourceFailure | ParseFailure:
     source = adapter.acquire(force=force) if remote else adapter.read_local(fixture)
+    deferred_commit: Callable[[], None] | None = None
     if isinstance(source, Unchanged):
+        deferred_commit = source.commit_cache
         print(f"[Source] {spec.key}: Unchanged. Reprocessing the cached input with the current pipeline.")
         source = adapter.read_local(None)
     if isinstance(source, SourceFailure):
@@ -216,7 +255,18 @@ def stage_faculty(
         serialized = serialize_schedule(spec, schedule)
     except ValueError as error:
         return ParseFailure(str(error))
-    return _StagedFaculty(schedules=serialized, commit_cache=source.commit_cache)
+    exam_commit = None
+    warnings: tuple[str, ...] = ()
+    if spec.exams_path and fixture is None and getattr(adapter, "exams_enabled", False):
+        exams, exam_commit, warnings = _stage_exams(spec, adapter, remote=remote, force=force)
+        if exams is not None:
+            serialized[spec.exams_path] = exams
+    return _StagedFaculty(
+        schedules=serialized,
+        commit_cache=source.commit_cache or deferred_commit,
+        exam_commit_cache=exam_commit,
+        warnings=warnings,
+    )
 
 
 def run_batch_pipeline(
@@ -240,6 +290,8 @@ def run_batch_pipeline(
     staged_specs: list[FacultySpec] = []
     schedules_by_faculty: dict[FacultyKey, dict[str, bytes]] = {}
     cache_commits: dict[FacultyKey, Callable[[], None]] = {}
+    exam_cache_commits: dict[FacultyKey, Callable[[], None]] = {}
+    warnings_by_key: dict[FacultyKey, tuple[str, ...]] = {}
     pre_failures: dict[FacultyKey, FacultyOutcome] = {}
 
     for spec, adapter in entries:
@@ -266,6 +318,10 @@ def run_batch_pipeline(
         schedules_by_faculty[spec.key] = staged.schedules
         if staged.commit_cache is not None:
             cache_commits[spec.key] = staged.commit_cache
+        if staged.exam_commit_cache is not None and spec.exams_path in staged.schedules:
+            exam_cache_commits[spec.key] = staged.exam_commit_cache
+        if staged.warnings:
+            warnings_by_key[spec.key] = staged.warnings
 
     if not staged_specs:
         return BatchResult(outcomes=tuple(pre_failures[spec.key] for spec, _ in entries))
@@ -293,6 +349,20 @@ def run_batch_pipeline(
                     stage="cache",
                     diagnostic=f"Could not persist input cache: {error}",
                 )
+    for outcome in published.outcomes:
+        if outcome.status != "failed" and outcome.key in exam_cache_commits:
+            try:
+                exam_cache_commits[outcome.key]()
+            except OSError as error:
+                outcomes_by_key[outcome.key] = replace(
+                    outcomes_by_key[outcome.key],
+                    status="failed",
+                    stage="cache",
+                    diagnostic=f"Could not persist exams input cache: {error}",
+                )
+    for key, warnings in warnings_by_key.items():
+        if key in outcomes_by_key:
+            outcomes_by_key[key] = replace(outcomes_by_key[key], warnings=warnings)
     ordered_outcomes = tuple(outcomes_by_key[spec.key] for spec, _ in entries if spec.key in outcomes_by_key)
     return BatchResult(
         outcomes=ordered_outcomes,
@@ -327,6 +397,9 @@ def format_batch_summary(result: BatchResult, *, mode: str) -> str:
             detail = "No published changes"
         safe_detail = detail.replace("|", "\\|").replace("\n", " ")
         lines.append(f"| `{outcome.key}` | **{outcome.status}** | {changed} | {safe_detail} |")
+    for outcome in result.outcomes:
+        for warning in outcome.warnings:
+            lines.extend(["", f"> **Warning** `{outcome.key}`: {warning}"])
     if result.changed_schedule_faculties:
         targets = ", ".join(f"`{key}`" for key in result.changed_schedule_faculties)
         lines.extend(["", f"Faculties eligible for FCM after confirmed push: {targets}"])

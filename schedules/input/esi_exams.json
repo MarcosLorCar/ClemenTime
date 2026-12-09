@@ -1,0 +1,1411 @@
+{
+    "metadata": {
+        "titulo": "Exámenes Grado Ingeniería Informática - ESI",
+        "centro": "Escuela Superior de Informática",
+        "titulacion": "Grado en Ingeniería Informática",
+        "cursoAcademico": "2026/2027",
+        "colorCorporativo": "#0397D8"
+    },
+    "convocatorias": [
+        {
+            "id": "ord-1c",
+            "nombre": "Ordinaria - Primer Cuatrimestre",
+            "convocatoria": "Ordinaria",
+            "cuatrimestre": "Primer cuatrimestre",
+            "fechaInicio": "2026-12-17",
+            "fechaFin": "2027-01-13",
+            "examenes": [
+                {
+                    "id": 1,
+                    "subject": "Cálculo y Métodos Numéricos",
+                    "date": "2026-12-17",
+                    "displayDate": "Jueves 17 de diciembre",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 2,
+                    "subject": "Computadores Avanzados",
+                    "date": "2026-12-17",
+                    "displayDate": "Jueves 17 de diciembre",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "IC",
+                    "rooms": "Steve Jobs"
+                },
+                {
+                    "id": 3,
+                    "subject": "Procesadores de Lenguajes",
+                    "date": "2026-12-17",
+                    "displayDate": "Jueves 17 de diciembre",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "CO",
+                    "rooms": "Ángela Ruiz Robles"
+                },
+                {
+                    "id": 4,
+                    "subject": "Procesos de Ingeniería del Software",
+                    "date": "2026-12-17",
+                    "displayDate": "Jueves 17 de diciembre",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "IS",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 5,
+                    "subject": "Seguridad en Sistemas Informáticos",
+                    "date": "2026-12-17",
+                    "displayDate": "Jueves 17 de diciembre",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "TI",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 6,
+                    "subject": "Aplicaciones Distribuidas de Internet",
+                    "date": "2026-12-17",
+                    "displayDate": "Jueves 17 de diciembre",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Ángela Ruiz Robles"
+                },
+                {
+                    "id": 7,
+                    "subject": "Arquitectura de Computadores",
+                    "date": "2026-12-17",
+                    "displayDate": "Jueves 17 de diciembre",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 8,
+                    "subject": "Lógica",
+                    "date": "2026-12-18",
+                    "displayDate": "Viernes 18 de diciembre",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 9,
+                    "subject": "Comercio Electrónico",
+                    "date": "2026-12-18",
+                    "displayDate": "Viernes 18 de diciembre",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "TI",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 10,
+                    "subject": "Diseño de Sistemas Interactivos",
+                    "date": "2026-12-18",
+                    "displayDate": "Viernes 18 de diciembre",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "CO",
+                    "rooms": "Ángela Ruiz Robles"
+                },
+                {
+                    "id": 11,
+                    "subject": "Gestión de Proyectos Software",
+                    "date": "2026-12-18",
+                    "displayDate": "Viernes 18 de diciembre",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "IS",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 12,
+                    "subject": "Seguridad en Redes",
+                    "date": "2026-12-18",
+                    "displayDate": "Viernes 18 de diciembre",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "IC",
+                    "rooms": "Steve Jobs"
+                },
+                {
+                    "id": 13,
+                    "subject": "Fundamentos de la Programación I",
+                    "date": "2026-12-21",
+                    "displayDate": "Lunes 21 de diciembre",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 14,
+                    "subject": "Ingeniería de Negocio",
+                    "date": "2026-12-21",
+                    "displayDate": "Lunes 21 de diciembre",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Ángela Ruiz Robles"
+                },
+                {
+                    "id": 15,
+                    "subject": "Sistemas Inteligentes",
+                    "date": "2026-12-21",
+                    "displayDate": "Lunes 21 de diciembre",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 16,
+                    "subject": "Estructura de Datos",
+                    "date": "2026-12-22",
+                    "displayDate": "Martes 22 de diciembre",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 17,
+                    "subject": "Calidad de Sistemas Software",
+                    "date": "2026-12-22",
+                    "displayDate": "Martes 22 de diciembre",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "IS",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 18,
+                    "subject": "Sistemas Empotrados",
+                    "date": "2026-12-22",
+                    "displayDate": "Martes 22 de diciembre",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "IC",
+                    "rooms": "Steve Jobs"
+                },
+                {
+                    "id": 19,
+                    "subject": "Sistemas Multiagentes",
+                    "date": "2026-12-22",
+                    "displayDate": "Martes 22 de diciembre",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "CO",
+                    "rooms": "Ángela Ruiz Robles"
+                },
+                {
+                    "id": 20,
+                    "subject": "Tecnologías y Sistemas Web",
+                    "date": "2026-12-22",
+                    "displayDate": "Martes 22 de diciembre",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "TI",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 21,
+                    "subject": "Fundamentos Físicos de la Informática",
+                    "date": "2026-12-23",
+                    "displayDate": "Miércoles 23 de diciembre",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 22,
+                    "subject": "Técnicas de Aprendizaje Automático",
+                    "date": "2026-12-23",
+                    "displayDate": "Miércoles 23 de diciembre",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Ángela Ruiz Robles"
+                },
+                {
+                    "id": 23,
+                    "subject": "Sistemas Distribuidos",
+                    "date": "2026-12-23",
+                    "displayDate": "Miércoles 23 de diciembre",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 24,
+                    "subject": "Sistemas Operativos",
+                    "date": "2027-01-08",
+                    "displayDate": "Viernes 8 de enero",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 25,
+                    "subject": "Minería de Datos",
+                    "date": "2027-01-08",
+                    "displayDate": "Viernes 8 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "CO",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 26,
+                    "subject": "Multimedia",
+                    "date": "2027-01-08",
+                    "displayDate": "Viernes 8 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "TI",
+                    "rooms": "Charles Babbage"
+                },
+                {
+                    "id": 27,
+                    "subject": "Planificación e Integración de Sistemas y Servicios",
+                    "date": "2027-01-08",
+                    "displayDate": "Viernes 8 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "IC",
+                    "rooms": "Hedy Lamarr"
+                },
+                {
+                    "id": 28,
+                    "subject": "Seguridad de Sistemas Software",
+                    "date": "2027-01-08",
+                    "displayDate": "Viernes 8 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "IS",
+                    "rooms": "Edsger W. Dijkstra"
+                },
+                {
+                    "id": 29,
+                    "subject": "Tecnología de Computadores",
+                    "date": "2027-01-11",
+                    "displayDate": "Lunes 11 de enero",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 30,
+                    "subject": "Interacción Persona-Ordenador I",
+                    "date": "2027-01-11",
+                    "displayDate": "Lunes 11 de enero",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 31,
+                    "subject": "Organización de Computadores",
+                    "date": "2027-01-12",
+                    "displayDate": "Martes 12 de enero",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 32,
+                    "subject": "Ingeniería del Software II",
+                    "date": "2027-01-12",
+                    "displayDate": "Martes 12 de enero",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 33,
+                    "subject": "Ingeniería del Software I",
+                    "date": "2027-01-13",
+                    "displayDate": "Miércoles 13 de enero",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 34,
+                    "subject": "Fundamentos de Gestión Empresarial",
+                    "date": "2027-01-13",
+                    "displayDate": "Miércoles 13 de enero",
+                    "time": "16:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                }
+            ]
+        },
+        {
+            "id": "extra-1c",
+            "nombre": "Extraordinaria - Primer Cuatrimestre",
+            "convocatoria": "Extraordinaria",
+            "cuatrimestre": "Primer cuatrimestre",
+            "fechaInicio": "2027-01-22",
+            "fechaFin": "2027-02-03",
+            "examenes": [
+                {
+                    "id": 1,
+                    "subject": "Arquitectura de Computadores",
+                    "date": "2027-01-22",
+                    "displayDate": "Viernes 22 de enero",
+                    "time": "9:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 2,
+                    "subject": "Aplicaciones Distribuidas de Internet",
+                    "date": "2027-01-22",
+                    "displayDate": "Viernes 22 de enero",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 3,
+                    "subject": "Computadores Avanzados",
+                    "date": "2027-01-22",
+                    "displayDate": "Viernes 22 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "IC",
+                    "rooms": "Hedy Lamarr"
+                },
+                {
+                    "id": 4,
+                    "subject": "Procesadores de Lenguajes",
+                    "date": "2027-01-22",
+                    "displayDate": "Viernes 22 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "CO",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 5,
+                    "subject": "Procesos de Ingeniería del Software",
+                    "date": "2027-01-22",
+                    "displayDate": "Viernes 22 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "IS",
+                    "rooms": "Edsger W. Dijkstra"
+                },
+                {
+                    "id": 6,
+                    "subject": "Seguridad en Sistemas Informáticos",
+                    "date": "2027-01-22",
+                    "displayDate": "Viernes 22 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "TI",
+                    "rooms": "Charles Babbage"
+                },
+                {
+                    "id": 7,
+                    "subject": "Cálculo y Métodos Numéricos",
+                    "date": "2027-01-26",
+                    "displayDate": "Martes 26 de enero",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 8,
+                    "subject": "Comercio Electrónico",
+                    "date": "2027-01-26",
+                    "displayDate": "Martes 26 de enero",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "TI",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 9,
+                    "subject": "Diseño de Sistemas Interactivos",
+                    "date": "2027-01-26",
+                    "displayDate": "Martes 26 de enero",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "CO",
+                    "rooms": "John Carmack"
+                },
+                {
+                    "id": 10,
+                    "subject": "Gestión de Proyectos Software",
+                    "date": "2027-01-26",
+                    "displayDate": "Martes 26 de enero",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "IS",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 11,
+                    "subject": "Seguridad en Redes",
+                    "date": "2027-01-26",
+                    "displayDate": "Martes 26 de enero",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "IC",
+                    "rooms": "Dennis Ritchie"
+                },
+                {
+                    "id": 12,
+                    "subject": "Sistemas Operativos",
+                    "date": "2027-01-26",
+                    "displayDate": "Martes 26 de enero",
+                    "time": "16:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 13,
+                    "subject": "Lógica",
+                    "date": "2027-01-27",
+                    "displayDate": "Miércoles 27 de enero",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 14,
+                    "subject": "Calidad de Sistemas Software",
+                    "date": "2027-01-27",
+                    "displayDate": "Miércoles 27 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "IS",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 15,
+                    "subject": "Sistemas Empotrados",
+                    "date": "2027-01-27",
+                    "displayDate": "Miércoles 27 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "IC",
+                    "rooms": "Dennis Ritchie"
+                },
+                {
+                    "id": 16,
+                    "subject": "Sistemas Multiagentes",
+                    "date": "2027-01-27",
+                    "displayDate": "Miércoles 27 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "CO",
+                    "rooms": "John Carmack"
+                },
+                {
+                    "id": 17,
+                    "subject": "Tecnologías y Sistemas Web",
+                    "date": "2027-01-27",
+                    "displayDate": "Miércoles 27 de enero",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "TI",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 18,
+                    "subject": "Fundamentos de la Programación I",
+                    "date": "2027-01-28",
+                    "displayDate": "Jueves 28 de enero",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 19,
+                    "subject": "Ingeniería de Negocio",
+                    "date": "2027-01-28",
+                    "displayDate": "Jueves 28 de enero",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 20,
+                    "subject": "Sistemas Inteligentes",
+                    "date": "2027-01-28",
+                    "displayDate": "Jueves 28 de enero",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 21,
+                    "subject": "Estructura de Datos",
+                    "date": "2027-01-29",
+                    "displayDate": "Viernes 29 de enero",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 22,
+                    "subject": "Fundamentos de Gestión Empresarial",
+                    "date": "2027-01-29",
+                    "displayDate": "Viernes 29 de enero",
+                    "time": "16:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Tim Berners-Lee, Grace Murray Hopper, John Carmack"
+                },
+                {
+                    "id": 23,
+                    "subject": "Minería de Datos",
+                    "date": "2027-01-29",
+                    "displayDate": "Viernes 29 de enero",
+                    "time": "18:00",
+                    "course": "4",
+                    "type": "CO",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 24,
+                    "subject": "Multimedia",
+                    "date": "2027-01-29",
+                    "displayDate": "Viernes 29 de enero",
+                    "time": "18:00",
+                    "course": "4",
+                    "type": "TI",
+                    "rooms": "Charles Babbage"
+                },
+                {
+                    "id": 25,
+                    "subject": "Planificación e Integración de Sistemas y Servicios",
+                    "date": "2027-01-29",
+                    "displayDate": "Viernes 29 de enero",
+                    "time": "18:00",
+                    "course": "4",
+                    "type": "IC",
+                    "rooms": "Hedy Lamarr"
+                },
+                {
+                    "id": 26,
+                    "subject": "Seguridad de Sistemas Software",
+                    "date": "2027-01-29",
+                    "displayDate": "Viernes 29 de enero",
+                    "time": "18:00",
+                    "course": "4",
+                    "type": "IS",
+                    "rooms": "Edsger W. Dijkstra"
+                },
+                {
+                    "id": 27,
+                    "subject": "Fundamentos Físicos de la Informática",
+                    "date": "2027-02-01",
+                    "displayDate": "Lunes 1 de febrero",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 28,
+                    "subject": "Técnicas de Aprendizaje Automático",
+                    "date": "2027-02-01",
+                    "displayDate": "Lunes 1 de febrero",
+                    "time": "12:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 29,
+                    "subject": "Sistemas Distribuidos",
+                    "date": "2027-02-01",
+                    "displayDate": "Lunes 1 de febrero",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 30,
+                    "subject": "Ingeniería del Software I",
+                    "date": "2027-02-02",
+                    "displayDate": "Martes 2 de febrero",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 31,
+                    "subject": "Interacción Persona-Ordenador I",
+                    "date": "2027-02-02",
+                    "displayDate": "Martes 2 de febrero",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 32,
+                    "subject": "Tecnología de Computadores",
+                    "date": "2027-02-03",
+                    "displayDate": "Miércoles 3 de febrero",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 33,
+                    "subject": "Ingeniería del Software II",
+                    "date": "2027-02-03",
+                    "displayDate": "Miércoles 3 de febrero",
+                    "time": "12:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Tim Berners-Lee, Grace Murray Hopper, John Carmack"
+                },
+                {
+                    "id": 34,
+                    "subject": "Organización de Computadores",
+                    "date": "2027-02-03",
+                    "displayDate": "Miércoles 3 de febrero",
+                    "time": "16:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                }
+            ]
+        },
+        {
+            "id": "ord-2c",
+            "nombre": "Ordinaria - Segundo Cuatrimestre",
+            "convocatoria": "Ordinaria",
+            "cuatrimestre": "Segundo cuatrimestre",
+            "fechaInicio": "2027-05-20",
+            "fechaFin": "2027-06-03",
+            "examenes": [
+                {
+                    "id": 1,
+                    "subject": "Álgebra y Matemática Discreta",
+                    "date": "2027-05-20",
+                    "displayDate": "Jueves 20 de mayo",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 2,
+                    "subject": "Desarrollo de Bases de Datos",
+                    "date": "2027-05-20",
+                    "displayDate": "Jueves 20 de mayo",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IS",
+                    "rooms": "Edsger W. Dijkstra"
+                },
+                {
+                    "id": 3,
+                    "subject": "Diseño de Infraestructuras de Red",
+                    "date": "2027-05-20",
+                    "displayDate": "Jueves 20 de mayo",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IC",
+                    "rooms": "Hedy Lamarr"
+                },
+                {
+                    "id": 4,
+                    "subject": "Gestión de Sistemas de Información",
+                    "date": "2027-05-20",
+                    "displayDate": "Jueves 20 de mayo",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "TI",
+                    "rooms": "Charles Babbage"
+                },
+                {
+                    "id": 5,
+                    "subject": "Programación Declarativa",
+                    "date": "2027-05-20",
+                    "displayDate": "Jueves 20 de mayo",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "CO",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 6,
+                    "subject": "Estadística",
+                    "date": "2027-05-21",
+                    "displayDate": "Viernes 21 de mayo",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 7,
+                    "subject": "Redes y Servicios Móviles",
+                    "date": "2027-05-21",
+                    "displayDate": "Viernes 21 de mayo",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 8,
+                    "subject": "Programación Concurrente y Tiempo Real",
+                    "date": "2027-05-24",
+                    "displayDate": "Lunes 24 de mayo",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 9,
+                    "subject": "Redes I",
+                    "date": "2027-05-24",
+                    "displayDate": "Lunes 24 de mayo",
+                    "time": "16:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 10,
+                    "subject": "Aspectos Profesionales de la Informática",
+                    "date": "2027-05-25",
+                    "displayDate": "Martes 25 de mayo",
+                    "time": "9:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 11,
+                    "subject": "Auditoría de Sistemas de Información",
+                    "date": "2027-05-25",
+                    "displayDate": "Martes 25 de mayo",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 12,
+                    "subject": "Gráficos por Computador",
+                    "date": "2027-05-25",
+                    "displayDate": "Martes 25 de mayo",
+                    "time": "18:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 13,
+                    "subject": "Metodología de la Programación",
+                    "date": "2027-05-26",
+                    "displayDate": "Miércoles 26 de mayo",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 14,
+                    "subject": "Estructura de Computadores",
+                    "date": "2027-05-26",
+                    "displayDate": "Miércoles 26 de mayo",
+                    "time": "16:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 15,
+                    "subject": "Fundamentos de la Programación II",
+                    "date": "2027-05-28",
+                    "displayDate": "Viernes 28 de mayo",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 16,
+                    "subject": "Diseño de Algoritmos",
+                    "date": "2027-05-28",
+                    "displayDate": "Viernes 28 de mayo",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "CO",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 17,
+                    "subject": "Ingeniería de Requisitos",
+                    "date": "2027-05-28",
+                    "displayDate": "Viernes 28 de mayo",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IS",
+                    "rooms": "Edsger W. Dijkstra"
+                },
+                {
+                    "id": 18,
+                    "subject": "Integración de Sistemas Informáticos",
+                    "date": "2027-05-28",
+                    "displayDate": "Viernes 28 de mayo",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "TI",
+                    "rooms": "Charles Babbage"
+                },
+                {
+                    "id": 19,
+                    "subject": "Sistemas Operativos II",
+                    "date": "2027-05-28",
+                    "displayDate": "Viernes 28 de mayo",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IC",
+                    "rooms": "Hedy Lamarr"
+                },
+                {
+                    "id": 20,
+                    "subject": "Bases de Datos",
+                    "date": "2027-06-01",
+                    "displayDate": "Martes 1 de junio",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 21,
+                    "subject": "Bases de Datos Avanzadas",
+                    "date": "2027-06-01",
+                    "displayDate": "Martes 1 de junio",
+                    "time": "9:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 22,
+                    "subject": "Diseño VLSI",
+                    "date": "2027-06-01",
+                    "displayDate": "Martes 1 de junio",
+                    "time": "13:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 23,
+                    "subject": "Diseño de Software",
+                    "date": "2027-06-01",
+                    "displayDate": "Martes 1 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IS",
+                    "rooms": "Edsger W. Dijkstra"
+                },
+                {
+                    "id": 24,
+                    "subject": "Diseño y Gestión de Redes",
+                    "date": "2027-06-01",
+                    "displayDate": "Martes 1 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "TI",
+                    "rooms": "Charles Babbage"
+                },
+                {
+                    "id": 25,
+                    "subject": "Gestión y Administración de Redes",
+                    "date": "2027-06-01",
+                    "displayDate": "Martes 1 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IC",
+                    "rooms": "Hedy Lamarr"
+                },
+                {
+                    "id": 26,
+                    "subject": "Teoría de Autómatas y Computación",
+                    "date": "2027-06-01",
+                    "displayDate": "Martes 1 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "CO",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 27,
+                    "subject": "Redes II",
+                    "date": "2027-06-02",
+                    "displayDate": "Miércoles 2 de junio",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 28,
+                    "subject": "Sistemas de Información",
+                    "date": "2027-06-02",
+                    "displayDate": "Miércoles 2 de junio",
+                    "time": "16:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon, -1.22"
+                },
+                {
+                    "id": 29,
+                    "subject": "Diseño de Sistemas Basados en Microprocesador",
+                    "date": "2027-06-03",
+                    "displayDate": "Jueves 3 de junio",
+                    "time": "9:00",
+                    "course": "3",
+                    "type": "IC",
+                    "rooms": "Hedy Lamarr"
+                },
+                {
+                    "id": 30,
+                    "subject": "Interacción Persona-Ordenador II",
+                    "date": "2027-06-03",
+                    "displayDate": "Jueves 3 de junio",
+                    "time": "9:00",
+                    "course": "3",
+                    "type": "TI",
+                    "rooms": "Charles Babbage"
+                },
+                {
+                    "id": 31,
+                    "subject": "Sistemas basados en Conocimiento",
+                    "date": "2027-06-03",
+                    "displayDate": "Jueves 3 de junio",
+                    "time": "9:00",
+                    "course": "3",
+                    "type": "CO",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 32,
+                    "subject": "Sistemas de Información Empresariales",
+                    "date": "2027-06-03",
+                    "displayDate": "Jueves 3 de junio",
+                    "time": "9:00",
+                    "course": "3",
+                    "type": "IS",
+                    "rooms": "Edsger W. Dijkstra"
+                },
+                {
+                    "id": 33,
+                    "subject": "Desarrollo de Sistemas Web",
+                    "date": "2027-06-03",
+                    "displayDate": "Jueves 3 de junio",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 34,
+                    "subject": "Análisis Forense Informático",
+                    "date": "2027-06-03",
+                    "displayDate": "Jueves 3 de junio",
+                    "time": "18:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                }
+            ]
+        },
+        {
+            "id": "extra-2c",
+            "nombre": "Extraordinaria - Segundo Cuatrimestre",
+            "convocatoria": "Extraordinaria",
+            "cuatrimestre": "Segundo cuatrimestre",
+            "fechaInicio": "2027-06-14",
+            "fechaFin": "2027-06-25",
+            "examenes": [
+                {
+                    "id": 1,
+                    "subject": "Programación Concurrente y Tiempo Real",
+                    "date": "2027-06-14",
+                    "displayDate": "Lunes 14 de junio",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 2,
+                    "subject": "Desarrollo de Bases de Datos",
+                    "date": "2027-06-14",
+                    "displayDate": "Lunes 14 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IS",
+                    "rooms": "Edsger W. Dijkstra"
+                },
+                {
+                    "id": 3,
+                    "subject": "Diseño de Infraestructuras de Red",
+                    "date": "2027-06-14",
+                    "displayDate": "Lunes 14 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IC",
+                    "rooms": "Hedy Lamarr"
+                },
+                {
+                    "id": 4,
+                    "subject": "Gestión de Sistemas de Información",
+                    "date": "2027-06-14",
+                    "displayDate": "Lunes 14 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "TI",
+                    "rooms": "Charles Babbage"
+                },
+                {
+                    "id": 5,
+                    "subject": "Programación Declarativa",
+                    "date": "2027-06-14",
+                    "displayDate": "Lunes 14 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "CO",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 6,
+                    "subject": "Bases de Datos",
+                    "date": "2027-06-15",
+                    "displayDate": "Martes 15 de junio",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 7,
+                    "subject": "Redes y Servicios Móviles",
+                    "date": "2027-06-15",
+                    "displayDate": "Martes 15 de junio",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 8,
+                    "subject": "Álgebra y Matemática Discreta",
+                    "date": "2027-06-16",
+                    "displayDate": "Miércoles 16 de junio",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 9,
+                    "subject": "Aspectos Profesionales de la Informática",
+                    "date": "2027-06-16",
+                    "displayDate": "Miércoles 16 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 10,
+                    "subject": "Diseño de Algoritmos",
+                    "date": "2027-06-17",
+                    "displayDate": "Jueves 17 de junio",
+                    "time": "9:00",
+                    "course": "3",
+                    "type": "CO",
+                    "rooms": "Dennis Ritchie"
+                },
+                {
+                    "id": 11,
+                    "subject": "Ingeniería de Requisitos",
+                    "date": "2027-06-17",
+                    "displayDate": "Jueves 17 de junio",
+                    "time": "9:00",
+                    "course": "3",
+                    "type": "IS",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 12,
+                    "subject": "Integración de Sistemas Informáticos",
+                    "date": "2027-06-17",
+                    "displayDate": "Jueves 17 de junio",
+                    "time": "9:00",
+                    "course": "3",
+                    "type": "TI",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 13,
+                    "subject": "Sistemas Operativos II",
+                    "date": "2027-06-17",
+                    "displayDate": "Jueves 17 de junio",
+                    "time": "9:00",
+                    "course": "3",
+                    "type": "IC",
+                    "rooms": "John Carmack"
+                },
+                {
+                    "id": 14,
+                    "subject": "Metodología de la Programación",
+                    "date": "2027-06-17",
+                    "displayDate": "Jueves 17 de junio",
+                    "time": "16:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Grace Murray Hopper, Tim Berners-Lee, Dennis Ritchie, John Carmack"
+                },
+                {
+                    "id": 15,
+                    "subject": "Fundamentos de la Programación II",
+                    "date": "2027-06-18",
+                    "displayDate": "Viernes 18 de junio",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 16,
+                    "subject": "Auditoría de Sistemas de Información",
+                    "date": "2027-06-18",
+                    "displayDate": "Viernes 18 de junio",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 17,
+                    "subject": "Gráficos por Computador",
+                    "date": "2027-06-18",
+                    "displayDate": "Viernes 18 de junio",
+                    "time": "18:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 18,
+                    "subject": "Redes I",
+                    "date": "2027-06-21",
+                    "displayDate": "Lunes 21 de junio",
+                    "time": "9:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 19,
+                    "subject": "Diseño de Software",
+                    "date": "2027-06-21",
+                    "displayDate": "Lunes 21 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IS",
+                    "rooms": "Edsger W. Dijkstra"
+                },
+                {
+                    "id": 20,
+                    "subject": "Diseño y Gestión de Redes",
+                    "date": "2027-06-21",
+                    "displayDate": "Lunes 21 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "TI",
+                    "rooms": "Charles Babbage"
+                },
+                {
+                    "id": 21,
+                    "subject": "Gestión y Administración de Redes",
+                    "date": "2027-06-21",
+                    "displayDate": "Lunes 21 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IC",
+                    "rooms": "Hedy Lamarr"
+                },
+                {
+                    "id": 22,
+                    "subject": "Teoría de Autómatas y Computación",
+                    "date": "2027-06-21",
+                    "displayDate": "Lunes 21 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "CO",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 23,
+                    "subject": "Estadística",
+                    "date": "2027-06-22",
+                    "displayDate": "Martes 22 de junio",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 24,
+                    "subject": "Bases de Datos Avanzadas",
+                    "date": "2027-06-22",
+                    "displayDate": "Martes 22 de junio",
+                    "time": "16:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 25,
+                    "subject": "Diseño VLSI",
+                    "date": "2027-06-22",
+                    "displayDate": "Martes 22 de junio",
+                    "time": "18:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Grace Murray Hopper"
+                },
+                {
+                    "id": 26,
+                    "subject": "Análisis Forense Informático",
+                    "date": "2027-06-23",
+                    "displayDate": "Miércoles 23 de junio",
+                    "time": "9:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 27,
+                    "subject": "Estructura de Computadores",
+                    "date": "2027-06-23",
+                    "displayDate": "Miércoles 23 de junio",
+                    "time": "16:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 28,
+                    "subject": "Redes II",
+                    "date": "2027-06-24",
+                    "displayDate": "Jueves 24 de junio",
+                    "time": "9:00",
+                    "course": "2",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                },
+                {
+                    "id": 29,
+                    "subject": "Diseño de Sistemas Basados en Microprocesador",
+                    "date": "2027-06-24",
+                    "displayDate": "Jueves 24 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IC",
+                    "rooms": "Hedy Lamarr"
+                },
+                {
+                    "id": 30,
+                    "subject": "Interacción Persona-Ordenador II",
+                    "date": "2027-06-24",
+                    "displayDate": "Jueves 24 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "TI",
+                    "rooms": "Charles Babbage"
+                },
+                {
+                    "id": 31,
+                    "subject": "Sistemas basados en Conocimiento",
+                    "date": "2027-06-24",
+                    "displayDate": "Jueves 24 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "CO",
+                    "rooms": "Claude Shannon"
+                },
+                {
+                    "id": 32,
+                    "subject": "Sistemas de Información Empresariales",
+                    "date": "2027-06-24",
+                    "displayDate": "Jueves 24 de junio",
+                    "time": "16:00",
+                    "course": "3",
+                    "type": "IS",
+                    "rooms": "Edsger W. Dijkstra"
+                },
+                {
+                    "id": 33,
+                    "subject": "Desarrollo de Sistemas Web",
+                    "date": "2027-06-25",
+                    "displayDate": "Viernes 25 de junio",
+                    "time": "9:00",
+                    "course": "4",
+                    "type": "OP",
+                    "rooms": "Tim Berners-Lee"
+                },
+                {
+                    "id": 34,
+                    "subject": "Sistemas de Información",
+                    "date": "2027-06-25",
+                    "displayDate": "Viernes 25 de junio",
+                    "time": "16:00",
+                    "course": "1",
+                    "type": "Obligatoria",
+                    "rooms": "Charles Babbage, Hedy Lamarr, Edsger W. Dijkstra, Claude Shannon"
+                }
+            ]
+        }
+    ]
+}

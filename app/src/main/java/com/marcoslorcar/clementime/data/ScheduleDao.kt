@@ -12,7 +12,7 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface ScheduleDao {
+interface ScheduleDao : ExamDao {
 
     // Main schedule view: Only loads active slots (Theory + Selected Lab)
     @Transaction

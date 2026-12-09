@@ -22,6 +22,7 @@ import androidx.work.WorkerParameters
 import com.marcoslorcar.clementime.MainActivity
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.SettingsRepository
+import com.marcoslorcar.clementime.data.SyncMode
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.api.GitHubScheduleApiService
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
@@ -62,40 +63,35 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                 return Result.success()
             }
 
-            val syncResult = performSync(
+            runBackgroundSync(
                 context = context,
                 settingsRepository = settingsRepository,
                 importRepository = importRepository,
-                apiService = apiService
+                apiService = apiService,
+                onExamChanges = { subjects ->
+                    val message = context.getString(R.string.exam_updates_found, subjects.joinToString(", "))
+                    postNotification(context, message, showScheduleDiff = false)
+                },
+                onTimetableChanges = ::notifyTimetableChanges
             )
-
-            if (syncResult.diffs.isNotEmpty()) {
-                // Only notify once per remote version. The accepted-version hash is not
-                // advanced here (the diff sheet re-syncs to populate itself), so without
-                // this the same notification would re-fire every interval forever.
-                val semester = syncResult.semester ?: settingsRepository.currentSemesterFlow.first()
-                val alreadyNotified = settingsRepository
-                    .getLastNotifiedScheduleHashFlow(semester).first()
-
-                if (syncResult.remoteHash.isBlank() || syncResult.remoteHash != alreadyNotified) {
-                    val changedSubjects = syncResult.diffs.map { it.subjectCode.ifBlank { it.subjectName } }.distinct()
-                    val subjectListStr = changedSubjects.joinToString(", ")
-                    val messageText = context.getString(R.string.schedule_updates_found, subjectListStr)
-                    postNotification(context, messageText)
-
-                    if (syncResult.remoteHash.isNotBlank()) {
-                        settingsRepository.setLastNotifiedScheduleHash(semester, syncResult.remoteHash)
-                    }
-                }
-            } else if (syncResult.hasTransientMismatch) {
-                return Result.retry()
-            }
-
-            Result.success()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
             Result.failure()
+        }
+    }
+
+    private suspend fun notifyTimetableChanges(syncResult: SyncResult) {
+        // The accepted version stays available for the diff sheet. De-duplicate alerts separately.
+        val semester = syncResult.semester ?: settingsRepository.currentSemesterFlow.first()
+        val alreadyNotified = settingsRepository.getLastNotifiedScheduleHashFlow(semester).first()
+        if (syncResult.remoteHash.isBlank() || syncResult.remoteHash != alreadyNotified) {
+            val changedSubjects = syncResult.diffs.map { it.subjectCode.ifBlank { it.subjectName } }.distinct()
+            val message = context.getString(R.string.schedule_updates_found, changedSubjects.joinToString(", "))
+            postNotification(context, message)
+            if (syncResult.remoteHash.isNotBlank()) {
+                settingsRepository.setLastNotifiedScheduleHash(semester, syncResult.remoteHash)
+            }
         }
     }
 
@@ -160,33 +156,77 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
         }
 
+        internal suspend fun runBackgroundSync(
+            context: Context?,
+            settingsRepository: SettingsRepository,
+            importRepository: ImportRepository,
+            apiService: GitHubScheduleApiService?,
+            onExamChanges: (List<String>) -> Unit,
+            onTimetableChanges: suspend (SyncResult) -> Unit
+        ): Result {
+            val result = performLinkedSync(context, settingsRepository, importRepository, apiService, onExamChanges)
+            if (result.diffs.isNotEmpty()) onTimetableChanges(result)
+            return if (result.hasTransientMismatch) Result.retry() else Result.success()
+        }
+
         suspend fun performSync(
             context: Context?,
             settingsRepository: SettingsRepository,
             importRepository: ImportRepository,
             apiService: GitHubScheduleApiService?
+        ): SyncResult = performLinkedSync(context, settingsRepository, importRepository, apiService)
+
+        private suspend fun performLinkedSync(
+            context: Context?,
+            settingsRepository: SettingsRepository,
+            importRepository: ImportRepository,
+            apiService: GitHubScheduleApiService?,
+            onExamChanges: ((List<String>) -> Unit)? = null
         ): SyncResult {
             val syncMode = settingsRepository.syncModeFlow.first()
-            if (syncMode == com.marcoslorcar.clementime.data.SyncMode.OFFLINE) return SyncResult()
+            if (syncMode == SyncMode.OFFLINE) return SyncResult()
 
-            val currentSemester = settingsRepository.currentSemesterFlow.first()
-            val universityId = settingsRepository.selectedUniversityIdFlow.first()
-            val facultyId = settingsRepository.selectedFacultyIdFlow.first()
-            if (facultyId.isBlank()) return SyncResult()
+            val faculty = settingsRepository.getLinkedExamFaculty()
+            if (faculty.facultyId.isBlank()) return SyncResult()
 
+            val previousExamHash = settingsRepository.getLastKnownExamsHash()
             val baseUrl = settingsRepository.githubRepoBaseUrlFlow.first()
-
-            val remoteSummariesResult = importRepository.fetchRemoteSchedules(
+            val fetched = importRepository.fetchFacultySchedules(
                 rawBaseUrl = baseUrl,
-                facultyId = facultyId,
+                facultyId = faculty.facultyId,
                 cacheBust = true,
-                universityId = universityId
-            )
-            if (remoteSummariesResult.isFailure) {
-                return SyncResult()
-            }
+                universityId = faculty.universityId
+            ).getOrNull() ?: return SyncResult()
 
-            val (effectiveBaseUrl, summaries) = remoteSummariesResult.getOrNull() ?: return SyncResult()
+            val examMismatch = if (fetched.exams != null) {
+                val examResult = importRepository.syncRemoteExams(
+                    settingsRepository, faculty, fetched.baseUrl, fetched.exams, previousExamHash, apiService
+                )
+                if (onExamChanges != null) {
+                    examResult.getOrNull()?.takeIf { it.isNotEmpty() }?.let(onExamChanges)
+                }
+                examResult.exceptionOrNull() is ScheduleHashMismatchException
+            } else {
+                false
+            }
+            val timetableResult = performTimetableSync(
+                context, settingsRepository, importRepository, apiService,
+                fetched.baseUrl, fetched.terms, faculty.universityId, faculty.facultyId
+            )
+            return timetableResult.copy(hasTransientMismatch = timetableResult.hasTransientMismatch || examMismatch)
+        }
+
+        private suspend fun performTimetableSync(
+            context: Context?,
+            settingsRepository: SettingsRepository,
+            importRepository: ImportRepository,
+            apiService: GitHubScheduleApiService?,
+            effectiveBaseUrl: String,
+            summaries: List<RemoteScheduleSummary>,
+            universityId: String,
+            facultyId: String
+        ): SyncResult {
+            val currentSemester = settingsRepository.currentSemesterFlow.first()
             val periodConfig = settingsRepository.periodConfigFlow.first()
             val semestersToCheck = (
                 listOf(currentSemester) +
@@ -341,7 +381,7 @@ class ScheduleUpdateWorker @AssistedInject constructor(
         }
 
         @SuppressLint("MissingPermission")
-        private fun postNotification(context: Context, contentText: String) {
+        private fun postNotification(context: Context, contentText: String, showScheduleDiff: Boolean = true) {
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -367,11 +407,12 @@ class ScheduleUpdateWorker @AssistedInject constructor(
 
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(EXTRA_SHOW_SCHEDULE_DIFF, true)
+                if (showScheduleDiff) putExtra(EXTRA_SHOW_SCHEDULE_DIFF, true)
             }
+            val notificationId = if (showScheduleDiff) 1001 else 1002
             val pendingIntent = PendingIntent.getActivity(
                 context,
-                0,
+                notificationId,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
@@ -387,7 +428,7 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                 .build()
 
             try {
-                notificationManager.notify(1001, notification)
+                notificationManager.notify(notificationId, notification)
             } catch (_: SecurityException) {
                 // Ignore missing POST_NOTIFICATIONS permission gracefully
             }

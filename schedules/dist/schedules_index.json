@@ -4,15 +4,15 @@
     "title": "Primer Cuatrimestre",
     "description": "Horario oficial ESI UCLM - 1º Cuatrimestre (2026-2027)",
     "path": "1C.json",
-    "hash": "0ad11f82e1ff56271a1dc2ca850e255c0626c6951b8579066d6c08073047863a",
-    "updatedTime": "2026-10-19"
+    "hash": "ea9e6247b520ebfd6264cb71b728461c53ba1d4aa7f9eb70491783db2c1e882a",
+    "updatedTime": "2026-12-07"
   },
   {
     "id": "2C",
     "title": "Segundo Cuatrimestre",
     "description": "Horario oficial ESI UCLM - 2º Cuatrimestre (2026-2027)",
     "path": "2C.json",
-    "hash": "b3c032e29e195c9f13a2c787d884b6918a28cf0b8544cb87dd2eaffa2a9f13a0",
-    "updatedTime": "2026-11-29"
+    "hash": "615013aa47ada278fa460f0aa9be3f36ee986b205f344a6aa66ca1e718825700",
+    "updatedTime": "2026-12-07"
   }
 ]

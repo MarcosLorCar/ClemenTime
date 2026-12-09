@@ -32,7 +32,15 @@ data class FacultyCatalogEntry(
     val periodType: String? = null,
     @SerialName("period_count")
     val periodCount: Int? = null,
-    val terms: List<TermCatalogEntry> = emptyList()
+    val terms: List<TermCatalogEntry> = emptyList(),
+    val exams: ExamsCatalogEntry? = null
+)
+
+@Serializable
+data class ExamsCatalogEntry(
+    val path: String,
+    val hash: String,
+    val updatedTime: String? = null
 )
 
 @Serializable

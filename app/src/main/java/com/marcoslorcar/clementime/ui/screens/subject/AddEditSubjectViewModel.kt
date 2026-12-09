@@ -10,6 +10,7 @@ import android.widget.Toast
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.EntryType
+import com.marcoslorcar.clementime.data.Exam
 import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
@@ -71,7 +72,8 @@ data class AddEditSubjectUiState(
     val errorMessage: String? = null,
     val dayStartTime: LocalTime = LocalTime.of(8, 30),
     val dayEndTime: LocalTime = LocalTime.of(21, 30),
-    val deleteOriginalPrompt: DeleteOriginalPrompt? = null
+    val deleteOriginalPrompt: DeleteOriginalPrompt? = null,
+    val exams: List<Exam> = emptyList()
 )
 
 @HiltViewModel
@@ -93,6 +95,7 @@ class AddEditSubjectViewModel @Inject constructor(
         if (routeSubjectId != null && routeSubjectId > 0) {
             _uiState.update { it.copy(isEditMode = false, isNewSubject = false) }
             loadSubject(routeSubjectId, highlightSlotId)
+            observeExams(routeSubjectId)
         } else {
             _uiState.update { it.copy(isEditMode = true, isNewSubject = true) }
         }
@@ -173,6 +176,33 @@ class AddEditSubjectViewModel @Inject constructor(
             } else {
                 _uiState.update { it.copy(isLoading = false) }
             }
+        }
+    }
+
+    private fun observeExams(subjectId: Long) {
+        viewModelScope.launch {
+            scheduleDao.observeExamsForSubject(subjectId).collect { exams ->
+                _uiState.update { it.copy(exams = exams) }
+            }
+        }
+    }
+
+    fun saveManualExam(draft: ExamDraft) {
+        val subjectId = _uiState.value.subjectId?.takeIf { it > 0L } ?: return
+        viewModelScope.launch {
+            scheduleDao.saveManualExam(draft.copy(subjectId = subjectId))
+        }
+    }
+
+    fun deleteManualExam(examId: Long) {
+        viewModelScope.launch {
+            scheduleDao.deleteManualExamById(examId)
+        }
+    }
+
+    fun setRemoteExamHidden(examId: Long, isHidden: Boolean) {
+        viewModelScope.launch {
+            scheduleDao.setRemoteExamHidden(examId, isHidden)
         }
     }
 

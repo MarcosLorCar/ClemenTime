@@ -87,7 +87,16 @@ object FcmTopicManager {
             },
             callbackScope = scope
         )
+        if (shouldEnqueueExamBackfill(settingsRepository)) {
+            ScheduleUpdateWorker.enqueueOneTimeWork(appContext)
+        }
     }
+
+    internal suspend fun shouldEnqueueExamBackfill(settingsRepository: SettingsRepository): Boolean =
+        settingsRepository.syncModeFlow.first() == SyncMode.ONLINE &&
+            settingsRepository.selectedFacultyIdFlow.first().isNotBlank() &&
+            (settingsRepository.examsImportNeedsSyncFlow.first() ||
+                settingsRepository.getLastKnownExamsHash().isBlank())
 
     internal suspend fun syncRegistrationInternal(
         settingsRepository: SettingsRepository,
