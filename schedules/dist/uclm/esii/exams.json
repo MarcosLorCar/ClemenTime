@@ -1,0 +1,2244 @@
+[
+  {
+    "id": "ord-1c:ED",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "ED",
+    "codigos": [
+      "ED"
+    ],
+    "asignatura": "Estructura de Datos",
+    "fecha": "2027-01-11",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:CA",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "CA",
+    "codigos": [
+      "CA"
+    ],
+    "asignatura": "Computadores Avanzados",
+    "fecha": "2027-01-11",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "ord-1c:MD",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "MD",
+    "codigos": [
+      "MD"
+    ],
+    "asignatura": "Minería de Datos",
+    "fecha": "2027-01-11",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "ord-1c:PIS",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "PIS",
+    "codigos": [
+      "PIS"
+    ],
+    "asignatura": "Procesos de Ingeniería del Software",
+    "fecha": "2027-01-11",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:SSI",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SSI",
+    "codigos": [
+      "SSI"
+    ],
+    "asignatura": "Seguridad en Sistemas Informáticos",
+    "fecha": "2027-01-11",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-1c:FFI",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "FFI",
+    "codigos": [
+      "FFI"
+    ],
+    "asignatura": "Fundamentos Físicos de la Informática",
+    "fecha": "2027-01-12",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5",
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-1c:AC",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "AC",
+    "codigos": [
+      "AC"
+    ],
+    "asignatura": "Arquitectura de Computadores",
+    "fecha": "2027-01-12",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:IS1",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IS1",
+    "codigos": [
+      "IS1"
+    ],
+    "asignatura": "Ingeniería del Software I",
+    "fecha": "2027-01-13",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:CE",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "CE",
+    "codigos": [
+      "CE"
+    ],
+    "asignatura": "Comercio Electrónico",
+    "fecha": "2027-01-13",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "ord-1c:PL",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "PL",
+    "codigos": [
+      "PL"
+    ],
+    "asignatura": "Procesadores de Lenguajes",
+    "fecha": "2027-01-13",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "ord-1c:SSS",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SSS",
+    "codigos": [
+      "SSS"
+    ],
+    "asignatura": "Seguridad de Sistemas Software",
+    "fecha": "2027-01-13",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-1c:FP1",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "FP1",
+    "codigos": [
+      "FP1"
+    ],
+    "asignatura": "Fundamentos de Programación I",
+    "fecha": "2027-01-14",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5",
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-1c:SI",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SI",
+    "codigos": [
+      "SI"
+    ],
+    "asignatura": "Sistemas Inteligentes",
+    "fecha": "2027-01-14",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:OC",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "OC",
+    "codigos": [
+      "OC"
+    ],
+    "asignatura": "Organización de Computadores",
+    "fecha": "2027-01-15",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:ASI",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "ASI",
+    "codigos": [
+      "ASI"
+    ],
+    "asignatura": "Auditoría en Sistemas de Información",
+    "fecha": "2027-01-15",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "ord-1c:IWS",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IWS",
+    "codigos": [
+      "IWS"
+    ],
+    "asignatura": "Ingeniería Web y de Servicios",
+    "fecha": "2027-01-18",
+    "hora": "09:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "ord-1c:TC",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "TC",
+    "codigos": [
+      "TC"
+    ],
+    "asignatura": "Tecnología de Computadores",
+    "fecha": "2027-01-18",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5",
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-1c:SD",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SD",
+    "codigos": [
+      "SD"
+    ],
+    "asignatura": "Sistemas Distribuidos",
+    "fecha": "2027-01-18",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:SO1",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SO1",
+    "codigos": [
+      "SO1"
+    ],
+    "asignatura": "Sistemas Operativos I",
+    "fecha": "2027-01-19",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:CSS",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "CSS",
+    "codigos": [
+      "CSS"
+    ],
+    "asignatura": "Calidad de Sistemas Software",
+    "fecha": "2027-01-19",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "ord-1c:MM",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "MM",
+    "codigos": [
+      "MM"
+    ],
+    "asignatura": "Multimedia",
+    "fecha": "2027-01-19",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "ord-1c:SE",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SE",
+    "codigos": [
+      "SE"
+    ],
+    "asignatura": "Sistemas Empotrados",
+    "fecha": "2027-01-19",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:SMA",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SMA",
+    "codigos": [
+      "SMA"
+    ],
+    "asignatura": "Sistemas Multiagentes",
+    "fecha": "2027-01-19",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-1c:CMN",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "CMN",
+    "codigos": [
+      "CMN"
+    ],
+    "asignatura": "Cálculo y Métodos Numéricos",
+    "fecha": "2027-01-20",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5",
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-1c:IS2",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IS2",
+    "codigos": [
+      "IS2"
+    ],
+    "asignatura": "Ingeniería del Software II",
+    "fecha": "2027-01-20",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:LOG",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "LOG",
+    "codigos": [
+      "LOG"
+    ],
+    "asignatura": "Lógica",
+    "fecha": "2027-01-21",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:DSI",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DSI",
+    "codigos": [
+      "DSI"
+    ],
+    "asignatura": "Diseño de Sistemas Interactivos",
+    "fecha": "2027-01-21",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "ord-1c:GPS",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "GPS",
+    "codigos": [
+      "GPS"
+    ],
+    "asignatura": "Gestión de Proyectos Software",
+    "fecha": "2027-01-21",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "ord-1c:SR",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SR",
+    "codigos": [
+      "SR"
+    ],
+    "asignatura": "Seguridad en Redes",
+    "fecha": "2027-01-21",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-1c:TSW",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "TSW",
+    "codigos": [
+      "TSW"
+    ],
+    "asignatura": "Tecnologías y Sistemas Web",
+    "fecha": "2027-01-21",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-1c:FGE",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "FGE",
+    "codigos": [
+      "FGE"
+    ],
+    "asignatura": "Fundamentos de Gestión Empresarial",
+    "fecha": "2027-01-22",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5",
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-1c:VARP",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "VARP",
+    "codigos": [
+      "VARP"
+    ],
+    "asignatura": "Visión Artificial y Reconocimiento de Patrones",
+    "fecha": "2027-01-22",
+    "hora": "09:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "ord-1c:IPO1",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IPO1",
+    "codigos": [
+      "IPO1"
+    ],
+    "asignatura": "Interacción Persona-Ordenador I",
+    "fecha": "2027-01-22",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:AMD",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "AMD",
+    "codigos": [
+      "AMD"
+    ],
+    "asignatura": "Álgebra y Matemática Discreta",
+    "fecha": "2027-05-19",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5",
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-2c:DIR",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DIR",
+    "codigos": [
+      "DIR"
+    ],
+    "asignatura": "Diseño de Infraestructura de Red",
+    "fecha": "2027-05-19",
+    "hora": "16:30",
+    "aulas": [
+      "HW1"
+    ]
+  },
+  {
+    "id": "ord-2c:GSI",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "GSI",
+    "codigos": [
+      "GSI"
+    ],
+    "asignatura": "Gestión de Sistemas de Información",
+    "fecha": "2027-05-19",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "ord-2c:PD",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "PD",
+    "codigos": [
+      "PD"
+    ],
+    "asignatura": "Programación Declarativa",
+    "fecha": "2027-05-19",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:SIE",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SIE",
+    "codigos": [
+      "SIE"
+    ],
+    "asignatura": "Sistemas de Información Empresariales",
+    "fecha": "2027-05-19",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-2c:PCTR",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "PCTR",
+    "codigos": [
+      "PCTR"
+    ],
+    "asignatura": "Programación Concurrente y Tiempo Real",
+    "fecha": "2027-05-20",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:RA",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "RA",
+    "codigos": [
+      "RA"
+    ],
+    "asignatura": "Robótica Autónoma",
+    "fecha": "2027-05-20",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "ord-2c:EC",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "EC",
+    "codigos": [
+      "EC"
+    ],
+    "asignatura": "Estructura de Computadores",
+    "fecha": "2027-05-21",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5",
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-2c:API",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "API",
+    "codigos": [
+      "API"
+    ],
+    "asignatura": "Aspectos Profesionales de la Informática",
+    "fecha": "2027-05-21",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:EST",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "EST",
+    "codigos": [
+      "EST"
+    ],
+    "asignatura": "Estadística",
+    "fecha": "2027-05-24",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:CRIP",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "CRIP",
+    "codigos": [
+      "CRIP"
+    ],
+    "asignatura": "Criptografia",
+    "fecha": "2027-05-24",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "ord-2c:RC1",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "RC1",
+    "codigos": [
+      "RC1"
+    ],
+    "asignatura": "Redes de Computadores I",
+    "fecha": "2027-05-25",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5",
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-2c:DBD",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DBD",
+    "codigos": [
+      "DBD"
+    ],
+    "asignatura": "Desarrollo de Bases de Datos",
+    "fecha": "2027-05-25",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "ord-2c:ISI",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "ISI",
+    "codigos": [
+      "ISI"
+    ],
+    "asignatura": "Integración de Sistemas Informáticos",
+    "fecha": "2027-05-25",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "ord-2c:SO2",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SO2",
+    "codigos": [
+      "SO2"
+    ],
+    "asignatura": "Sistemas Operativos II",
+    "fecha": "2027-05-25",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:TAC",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "TAC",
+    "codigos": [
+      "TAC"
+    ],
+    "asignatura": "Teoría de Autómatas y Computación",
+    "fecha": "2027-05-25",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-2c:MP",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "MP",
+    "codigos": [
+      "MP"
+    ],
+    "asignatura": "Metodología de la Programación",
+    "fecha": "2027-05-26",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:DRI",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DRI",
+    "codigos": [
+      "DRI"
+    ],
+    "asignatura": "Dispositivos y Redes Inalámbricos",
+    "fecha": "2027-05-26",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "ord-2c:AG",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "AG",
+    "codigos": [
+      "AG"
+    ],
+    "asignatura": "Aceleradores Gráficos",
+    "fecha": "2027-05-28",
+    "hora": "09:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "ord-2c:FP2",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "FP2",
+    "codigos": [
+      "FP2"
+    ],
+    "asignatura": "Fundamentos de Programación II",
+    "fecha": "2027-05-28",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5",
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-2c:DA",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DA",
+    "codigos": [
+      "DA"
+    ],
+    "asignatura": "Diseño de Algoritmos",
+    "fecha": "2027-05-28",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "ord-2c:DS",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DS",
+    "codigos": [
+      "DS"
+    ],
+    "asignatura": "Diseño de Software",
+    "fecha": "2027-05-28",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:DSBM",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DSBM",
+    "codigos": [
+      "DSBM"
+    ],
+    "asignatura": "Diseño de sistemas basados en Microprocesador",
+    "fecha": "2027-05-28",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "ord-2c:IPO2",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IPO2",
+    "codigos": [
+      "IPO2"
+    ],
+    "asignatura": "Interacción Persona-Ordenador II",
+    "fecha": "2027-05-28",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-2c:BD",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "BD",
+    "codigos": [
+      "BD"
+    ],
+    "asignatura": "Bases de Datos",
+    "fecha": "2027-06-01",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:VRV",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "VRV",
+    "codigos": [
+      "VRV"
+    ],
+    "asignatura": "Videojuegos y Realidad Virtual",
+    "fecha": "2027-06-01",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "ord-2c:IAV",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IAV",
+    "codigos": [
+      "IAV"
+    ],
+    "asignatura": "Inteligencia Artificial en Videojuegos",
+    "fecha": "2027-06-02",
+    "hora": "09:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "ord-2c:SInf",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SInf",
+    "codigos": [
+      "SInf"
+    ],
+    "asignatura": "Sistemas de Información",
+    "fecha": "2027-06-02",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5",
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-2c:DGR",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DGR",
+    "codigos": [
+      "DGR"
+    ],
+    "asignatura": "Diseño y Gestión de Redes",
+    "fecha": "2027-06-02",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "ord-2c:GAR",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "GAR",
+    "codigos": [
+      "GAR"
+    ],
+    "asignatura": "Gestión y Administración de Redes",
+    "fecha": "2027-06-02",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "ord-2c:IR",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "IR",
+    "codigos": [
+      "IR"
+    ],
+    "asignatura": "Ingeniería de Requisitos",
+    "fecha": "2027-06-02",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:SBC",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "SBC",
+    "codigos": [
+      "SBC"
+    ],
+    "asignatura": "Sistemas basados en el Conocimiento",
+    "fecha": "2027-06-02",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "ord-2c:RC2",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "RC2",
+    "codigos": [
+      "RC2"
+    ],
+    "asignatura": "Redes de Computadores II",
+    "fecha": "2027-06-03",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "ord-2c:DGA",
+    "periodo": "2C",
+    "convocatoria_id": "ord-2c",
+    "convocatoria": "Ordinaria",
+    "codigo": "DGA",
+    "codigos": [
+      "DGA"
+    ],
+    "asignatura": "Diseño Gráfico y Animación",
+    "fecha": "2027-06-03",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-1c:LOG",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "LOG",
+    "codigos": [
+      "LOG"
+    ],
+    "asignatura": "Lógica",
+    "fecha": "2027-06-07",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:CSS",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "CSS",
+    "codigos": [
+      "CSS"
+    ],
+    "asignatura": "Calidad de Sistemas Software",
+    "fecha": "2027-06-07",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "extra-1c:MM",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "MM",
+    "codigos": [
+      "MM"
+    ],
+    "asignatura": "Multimedia",
+    "fecha": "2027-06-07",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:SE",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SE",
+    "codigos": [
+      "SE"
+    ],
+    "asignatura": "Sistemas Empotrados",
+    "fecha": "2027-06-07",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-1c:SMA",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SMA",
+    "codigos": [
+      "SMA"
+    ],
+    "asignatura": "Sistemas Multiagentes",
+    "fecha": "2027-06-07",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "extra-1c:FGE",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "FGE",
+    "codigos": [
+      "FGE"
+    ],
+    "asignatura": "Fundamentos de Gestión Empresarial",
+    "fecha": "2027-06-08",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-1c:SI",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SI",
+    "codigos": [
+      "SI"
+    ],
+    "asignatura": "Sistemas Inteligentes",
+    "fecha": "2027-06-08",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:SO1",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SO1",
+    "codigos": [
+      "SO1"
+    ],
+    "asignatura": "Sistemas Operativos I",
+    "fecha": "2027-06-09",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:PL",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "PL",
+    "codigos": [
+      "PL"
+    ],
+    "asignatura": "Procesadores de Lenguajes",
+    "fecha": "2027-06-09",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:SSI",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SSI",
+    "codigos": [
+      "SSI"
+    ],
+    "asignatura": "Seguridad en Sistemas Informáticos",
+    "fecha": "2027-06-09",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "extra-1c:SSS",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SSS",
+    "codigos": [
+      "SSS"
+    ],
+    "asignatura": "Seguridad de Sistemas Software",
+    "fecha": "2027-06-09",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-1c:FFI",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "FFI",
+    "codigos": [
+      "FFI"
+    ],
+    "asignatura": "Fundamentos Físicos de la Informática",
+    "fecha": "2027-06-10",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-1c:SD",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SD",
+    "codigos": [
+      "SD"
+    ],
+    "asignatura": "Sistemas Distribuidos",
+    "fecha": "2027-06-10",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:ED",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "ED",
+    "codigos": [
+      "ED"
+    ],
+    "asignatura": "Estructura de Datos",
+    "fecha": "2027-06-11",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:IWS",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IWS",
+    "codigos": [
+      "IWS"
+    ],
+    "asignatura": "Ingeniería Web y de Servicios",
+    "fecha": "2027-06-11",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-1c:ASI",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "ASI",
+    "codigos": [
+      "ASI"
+    ],
+    "asignatura": "Auditoría en Sistemas de Información",
+    "fecha": "2027-06-14",
+    "hora": "09:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-1c:FP1",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "FP1",
+    "codigos": [
+      "FP1"
+    ],
+    "asignatura": "Fundamentos de Programación I",
+    "fecha": "2027-06-14",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-1c:IS2",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IS2",
+    "codigos": [
+      "IS2"
+    ],
+    "asignatura": "Ingeniería del Software II",
+    "fecha": "2027-06-14",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:OC",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "OC",
+    "codigos": [
+      "OC"
+    ],
+    "asignatura": "Organización de Computadores",
+    "fecha": "2027-06-15",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:CA",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "CA",
+    "codigos": [
+      "CA"
+    ],
+    "asignatura": "Computadores Avanzados",
+    "fecha": "2027-06-15",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:CE",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "CE",
+    "codigos": [
+      "CE"
+    ],
+    "asignatura": "Comercio Electrónico",
+    "fecha": "2027-06-15",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "extra-1c:MD",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "MD",
+    "codigos": [
+      "MD"
+    ],
+    "asignatura": "Minería de Datos",
+    "fecha": "2027-06-15",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-1c:PIS",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "PIS",
+    "codigos": [
+      "PIS"
+    ],
+    "asignatura": "Procesos de Ingeniería del Software",
+    "fecha": "2027-06-15",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "extra-1c:CMN",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "CMN",
+    "codigos": [
+      "CMN"
+    ],
+    "asignatura": "Cálculo y Métodos Numéricos",
+    "fecha": "2027-06-16",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-1c:IPO1",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IPO1",
+    "codigos": [
+      "IPO1"
+    ],
+    "asignatura": "Interacción Persona-Ordenador I",
+    "fecha": "2027-06-16",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:IS1",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IS1",
+    "codigos": [
+      "IS1"
+    ],
+    "asignatura": "Ingeniería del Software I",
+    "fecha": "2027-06-17",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:DSI",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DSI",
+    "codigos": [
+      "DSI"
+    ],
+    "asignatura": "Diseño de Sistemas Interactivos",
+    "fecha": "2027-06-17",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "extra-1c:GPS",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "GPS",
+    "codigos": [
+      "GPS"
+    ],
+    "asignatura": "Gestión de Proyectos Software",
+    "fecha": "2027-06-17",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:SR",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SR",
+    "codigos": [
+      "SR"
+    ],
+    "asignatura": "Seguridad en Redes",
+    "fecha": "2027-06-17",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-1c:TSW",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "TSW",
+    "codigos": [
+      "TSW"
+    ],
+    "asignatura": "Tecnologías y Sistemas Web",
+    "fecha": "2027-06-17",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "extra-1c:TC",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "TC",
+    "codigos": [
+      "TC"
+    ],
+    "asignatura": "Tecnología de Computadores",
+    "fecha": "2027-06-18",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-1c:VARP",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "VARP",
+    "codigos": [
+      "VARP"
+    ],
+    "asignatura": "Visión Artificial y Reconocimiento de Patrones",
+    "fecha": "2027-06-18",
+    "hora": "09:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-1c:AC",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "AC",
+    "codigos": [
+      "AC"
+    ],
+    "asignatura": "Arquitectura de Computadores",
+    "fecha": "2027-06-18",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-2c:AMD",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "AMD",
+    "codigos": [
+      "AMD"
+    ],
+    "asignatura": "Álgebra y Matemática Discreta",
+    "fecha": "2027-06-21",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-2c:DRI",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DRI",
+    "codigos": [
+      "DRI"
+    ],
+    "asignatura": "Dispositivos y Redes Inalámbricos",
+    "fecha": "2027-06-21",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-2c:EST",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "EST",
+    "codigos": [
+      "EST"
+    ],
+    "asignatura": "Estadística",
+    "fecha": "2027-06-21",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-2c:FP2",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "FP2",
+    "codigos": [
+      "FP2"
+    ],
+    "asignatura": "Fundamentos de Programación II",
+    "fecha": "2027-06-22",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-2c:DIR",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DIR",
+    "codigos": [
+      "DIR"
+    ],
+    "asignatura": "Diseño de Infraestructura de Red",
+    "fecha": "2027-06-22",
+    "hora": "16:30",
+    "aulas": [
+      "HW1"
+    ]
+  },
+  {
+    "id": "extra-2c:GSI",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "GSI",
+    "codigos": [
+      "GSI"
+    ],
+    "asignatura": "Gestión de Sistemas de Información",
+    "fecha": "2027-06-22",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-2c:PD",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "PD",
+    "codigos": [
+      "PD"
+    ],
+    "asignatura": "Programación Declarativa",
+    "fecha": "2027-06-22",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-2c:SIE",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SIE",
+    "codigos": [
+      "SIE"
+    ],
+    "asignatura": "Sistemas de Información Empresariales",
+    "fecha": "2027-06-22",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "extra-2c:MP",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "MP",
+    "codigos": [
+      "MP"
+    ],
+    "asignatura": "Metodología de la Programación",
+    "fecha": "2027-06-23",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-2c:IAV",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IAV",
+    "codigos": [
+      "IAV"
+    ],
+    "asignatura": "Inteligencia Artificial en Videojuegos",
+    "fecha": "2027-06-23",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-2c:AG",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "AG",
+    "codigos": [
+      "AG"
+    ],
+    "asignatura": "Aceleradores Gráficos",
+    "fecha": "2027-06-25",
+    "hora": "09:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-2c:RC1",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "RC1",
+    "codigos": [
+      "RC1"
+    ],
+    "asignatura": "Redes de Computadores I",
+    "fecha": "2027-06-25",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-2c:DA",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DA",
+    "codigos": [
+      "DA"
+    ],
+    "asignatura": "Diseño de Algoritmos",
+    "fecha": "2027-06-25",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "extra-2c:DS",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DS",
+    "codigos": [
+      "DS"
+    ],
+    "asignatura": "Diseño de Software",
+    "fecha": "2027-06-25",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-2c:DSBM",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DSBM",
+    "codigos": [
+      "DSBM"
+    ],
+    "asignatura": "Diseño de sistemas basados en Microprocesador",
+    "fecha": "2027-06-25",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-2c:IPO2",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IPO2",
+    "codigos": [
+      "IPO2"
+    ],
+    "asignatura": "Interacción Persona-Ordenador II",
+    "fecha": "2027-06-25",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "extra-2c:RC2",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "RC2",
+    "codigos": [
+      "RC2"
+    ],
+    "asignatura": "Redes de Computadores II",
+    "fecha": "2027-06-28",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-2c:VRV",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "VRV",
+    "codigos": [
+      "VRV"
+    ],
+    "asignatura": "Videojuegos y Realidad Virtual",
+    "fecha": "2027-06-28",
+    "hora": "09:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-2c:DBD",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DBD",
+    "codigos": [
+      "DBD"
+    ],
+    "asignatura": "Desarrollo de Bases de Datos",
+    "fecha": "2027-06-28",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "extra-2c:ISI",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "ISI",
+    "codigos": [
+      "ISI"
+    ],
+    "asignatura": "Integración de Sistemas Informáticos",
+    "fecha": "2027-06-28",
+    "hora": "16:30",
+    "aulas": [
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-2c:SO2",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SO2",
+    "codigos": [
+      "SO2"
+    ],
+    "asignatura": "Sistemas Operativos II",
+    "fecha": "2027-06-28",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-2c:TAC",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "TAC",
+    "codigos": [
+      "TAC"
+    ],
+    "asignatura": "Teoría de Autómatas y Computación",
+    "fecha": "2027-06-28",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "extra-2c:EC",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "EC",
+    "codigos": [
+      "EC"
+    ],
+    "asignatura": "Estructura de Computadores",
+    "fecha": "2027-06-29",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-2c:RA",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "RA",
+    "codigos": [
+      "RA"
+    ],
+    "asignatura": "Robótica Autónoma",
+    "fecha": "2027-06-29",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-2c:BD",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "BD",
+    "codigos": [
+      "BD"
+    ],
+    "asignatura": "Bases de Datos",
+    "fecha": "2027-06-30",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-2c:DGR",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DGR",
+    "codigos": [
+      "DGR"
+    ],
+    "asignatura": "Diseño y Gestión de Redes",
+    "fecha": "2027-06-30",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "extra-2c:GAR",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "GAR",
+    "codigos": [
+      "GAR"
+    ],
+    "asignatura": "Gestión y Administración de Redes",
+    "fecha": "2027-06-30",
+    "hora": "16:30",
+    "aulas": [
+      "1.1"
+    ]
+  },
+  {
+    "id": "extra-2c:IR",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "IR",
+    "codigos": [
+      "IR"
+    ],
+    "asignatura": "Ingeniería de Requisitos",
+    "fecha": "2027-06-30",
+    "hora": "16:30",
+    "aulas": [
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-2c:SBC",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SBC",
+    "codigos": [
+      "SBC"
+    ],
+    "asignatura": "Sistemas basados en el Conocimiento",
+    "fecha": "2027-06-30",
+    "hora": "16:30",
+    "aulas": [
+      "1.8"
+    ]
+  },
+  {
+    "id": "extra-2c:SInf",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "SInf",
+    "codigos": [
+      "SInf"
+    ],
+    "asignatura": "Sistemas de Información",
+    "fecha": "2027-07-01",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3",
+      "1.5"
+    ]
+  },
+  {
+    "id": "extra-2c:DGA",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "DGA",
+    "codigos": [
+      "DGA"
+    ],
+    "asignatura": "Diseño Gráfico y Animación",
+    "fecha": "2027-07-01",
+    "hora": "16:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-2c:CRIP",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "CRIP",
+    "codigos": [
+      "CRIP"
+    ],
+    "asignatura": "Criptografia",
+    "fecha": "2027-07-02",
+    "hora": "09:30",
+    "aulas": [
+      "1.11"
+    ]
+  },
+  {
+    "id": "extra-2c:PCTR",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "PCTR",
+    "codigos": [
+      "PCTR"
+    ],
+    "asignatura": "Programación Concurrente y Tiempo Real",
+    "fecha": "2027-07-02",
+    "hora": "09:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  },
+  {
+    "id": "extra-2c:API",
+    "periodo": "2C",
+    "convocatoria_id": "extra-2c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "API",
+    "codigos": [
+      "API"
+    ],
+    "asignatura": "Aspectos Profesionales de la Informática",
+    "fecha": "2027-07-02",
+    "hora": "16:30",
+    "aulas": [
+      "1.1",
+      "1.3"
+    ]
+  }
+]

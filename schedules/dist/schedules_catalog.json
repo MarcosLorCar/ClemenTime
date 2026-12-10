@@ -33,6 +33,34 @@
               "updatedTime": "2026-12-07"
             }
           ]
+        },
+        {
+          "id": "esii",
+          "name": "Escuela Superior de Ingeniería Informática (Albacete)",
+          "fcm_topic_prefix": "uclm_esii",
+          "exams": {
+            "path": "uclm/esii/exams.json",
+            "hash": "36d7bffb55281c315b93aa14084cbc020e4932df33e757fd9b06b30d4547e144",
+            "updatedTime": "2026-12-10"
+          },
+          "terms": [
+            {
+              "id": "1C",
+              "name": "Primer Cuatrimestre",
+              "description": "Horario oficial ESII Albacete UCLM - 1º Cuatrimestre (2026-2027)",
+              "path": "uclm/esii/1C.json",
+              "hash": "a49681c18b7505627b861d8795444483a082750d659702b565c4b1126bdcc018",
+              "updatedTime": "2026-12-10"
+            },
+            {
+              "id": "2C",
+              "name": "Segundo Cuatrimestre",
+              "description": "Horario oficial ESII Albacete UCLM - 2º Cuatrimestre (2026-2027)",
+              "path": "uclm/esii/2C.json",
+              "hash": "4b3061b9b0b93e57e713490a3e79ef8a05fe05b29d41e94aab0a7a46d8b1d3b1",
+              "updatedTime": "2026-12-10"
+            }
+          ]
         }
       ]
     }

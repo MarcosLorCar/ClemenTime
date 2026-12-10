@@ -1,0 +1,25 @@
+{
+  "university_id": "uclm",
+  "university_name": "Universidad de Castilla-La Mancha",
+  "faculty_id": "esii",
+  "faculty_name": "Escuela Superior de Ingeniería Informática (Albacete)",
+  "fcm_topic_prefix": "uclm_esii",
+  "legacy_index": false,
+  "source_url": "https://esiiab.uclm.es/horarios/",
+  "exams_source_url": "https://esiiab.uclm.es/examenes/",
+  "exams_path": "uclm/esii/exams.json",
+  "periods": [
+    {
+      "id": "1C",
+      "index": 1,
+      "name": "Primer Cuatrimestre",
+      "description_template": "Horario oficial ESII Albacete UCLM - 1º Cuatrimestre ({academic_year})"
+    },
+    {
+      "id": "2C",
+      "index": 2,
+      "name": "Segundo Cuatrimestre",
+      "description_template": "Horario oficial ESII Albacete UCLM - 2º Cuatrimestre ({academic_year})"
+    }
+  ]
+}
