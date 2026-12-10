@@ -103,7 +103,7 @@ fun ScheduleTimeline(
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
 
-    val totalMinutes = Duration.between(startTime, endTime).toMinutes().toInt()
+    val totalMinutes = Duration.between(startTime, endTime).toMinutes().toInt().coerceAtLeast(1)
     val totalHeight = MINUTE_HEIGHT * totalMinutes
 
     var currentTime by remember { mutableStateOf(LocalTime.now()) }
@@ -568,7 +568,9 @@ private fun HourGridBackground(
                         .offset(y = (-6).dp)
                 )
             }
-            currentTime = currentTime.plusMinutes(30)
+            val nextTime = currentTime.plusMinutes(30)
+            if (!nextTime.isAfter(currentTime)) break
+            currentTime = nextTime
         }
     }
 }

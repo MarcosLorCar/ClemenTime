@@ -217,7 +217,10 @@ class FakeScheduleDao(
 
     override suspend fun updateSlot(slot: ClassSlot) {
         val index = slots.indexOfFirst { it.id == slot.id }
-        if (index >= 0) slots[index] = slot
+        if (index >= 0) {
+            slots[index] = slot
+            syncSlotsInFlow()
+        }
     }
 
     override suspend fun updateSlotIgnoredStatus(slotId: Long, isIgnored: Boolean) {
@@ -225,19 +228,32 @@ class FakeScheduleDao(
         val index = slots.indexOfFirst { it.id == slotId }
         if (index >= 0) {
             slots[index] = slots[index].copy(isIgnored = isIgnored)
+            syncSlotsInFlow()
         }
     }
 
     override suspend fun deleteSlot(slot: ClassSlot) {
-        slots.removeIf { it.id == slot.id }
+        if (slots.removeIf { it.id == slot.id }) {
+            syncSlotsInFlow()
+        }
     }
 
     override suspend fun deleteSlotById(slotId: Long) {
-        slots.removeIf { it.id == slotId }
+        if (slots.removeIf { it.id == slotId }) {
+            syncSlotsInFlow()
+        }
     }
 
     override suspend fun deleteSlotsForSubject(subjectId: Long) {
-        slots.removeAll { it.subjectId == subjectId }
+        if (slots.removeAll { it.subjectId == subjectId }) {
+            syncSlotsInFlow()
+        }
+    }
+
+    private fun syncSlotsInFlow() {
+        subjectsFlow.value = subjectsFlow.value.map { sws ->
+            sws.copy(slots = slots.filter { it.subjectId == sws.subject.id })
+        }
     }
 
     override suspend fun deleteAllSubjects() {
