@@ -305,32 +305,45 @@ class ImportViewModelTest {
     }
 
     @Test
-    fun confirmImport_switchingFacultyResetsHashesBeforeSavingNewFaculty() = runTest {
+    fun confirmImport_switchingFacultyClearsOldSubjectsAndResetsHashesBeforeSavingNewFaculty() = runTest {
+        val oldEsiSubject = com.marcoslorcar.clementime.data.Subject(
+            id = 50L,
+            code = "IPO1",
+            name = "Interacción Persona-Ordenador I",
+            color = 0,
+            isActive = true,
+            semester = 1
+        )
+        val dao = FakeScheduleDao(
+            initialSubjects = listOf(
+                com.marcoslorcar.clementime.data.SubjectWithSlots(oldEsiSubject, emptyList())
+            )
+        )
         val recordingSettings = RecordingSettingsRepositoryForImport(
             initialUniversityId = "uclm",
             initialFacultyId = "esi"
         )
-        val viewModel = ImportViewModel(mockRepository, JsonScheduleParser(), null, recordingSettings)
+        val viewModel = ImportViewModel(ImportRepository(dao = dao), JsonScheduleParser(), null, recordingSettings)
 
         val stateField = ImportViewModel::class.java.getDeclaredField("_uiState")
         stateField.isAccessible = true
         @Suppress("UNCHECKED_CAST")
         val stateFlow = stateField.get(viewModel) as MutableStateFlow<ImportUiState>
         stateFlow.value = ImportUiState.Selection(
-            schema = sampleSchema.copy(semester = 1),
+            schema = sampleSchema.copy(semester = 2),
             selectedSubjects = setOf(selected1),
             selectedFile = ImportFile(
-                id = "uclm_eii_1C",
-                title = "1er Cuatrimestre",
+                id = "uclm_esii_2C",
+                title = "Segundo Cuatrimestre",
                 sourceType = ImportSourceType.REMOTE,
-                remotePath = "https://example.com/eii/1C.json",
-                remoteHash = "hash_eii_1c",
+                remotePath = "https://example.com/esii/2C.json",
+                remoteHash = "hash_esii_2c",
                 universityId = "uclm",
                 universityName = "UCLM",
-                facultyId = "eii",
-                facultyName = "EII Toledo",
-                fcmTopicPrefix = "uclm_eii",
-                termId = "1C"
+                facultyId = "esii",
+                facultyName = "ESII Albacete",
+                fcmTopicPrefix = "uclm_esii",
+                termId = "2C"
             )
         )
 
@@ -338,13 +351,67 @@ class ImportViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value is ImportUiState.Success)
+        assertTrue(dao.deleteAllSubjectsCalled)
+        assertEquals(listOf("SO"), dao.subjects.map { it.code })
         assertEquals(1, recordingSettings.resetHashesCount)
         val resetIdx = recordingSettings.events.indexOf("resetHashes")
-        val setFacultyIdx = recordingSettings.events.indexOf("setFaculty:uclm:eii")
-        val setHashIdx = recordingSettings.events.indexOf("setHash:1:hash_eii_1c")
+        val setFacultyIdx = recordingSettings.events.indexOf("setFaculty:uclm:esii")
+        val setHashIdx = recordingSettings.events.indexOf("setHash:2:hash_esii_2c")
         assertTrue(resetIdx >= 0)
         assertTrue(resetIdx < setFacultyIdx)
         assertTrue(resetIdx < setHashIdx)
+    }
+
+    @Test
+    fun confirmImport_sameFacultyDoesNotClearExistingSubjects() = runTest {
+        val existingEsi = com.marcoslorcar.clementime.data.Subject(
+            id = 50L,
+            code = "FP1",
+            name = "Fundamentos de Programación I",
+            color = 0,
+            isActive = true,
+            semester = 1
+        )
+        val dao = FakeScheduleDao(
+            initialSubjects = listOf(
+                com.marcoslorcar.clementime.data.SubjectWithSlots(existingEsi, emptyList())
+            )
+        )
+        val recordingSettings = RecordingSettingsRepositoryForImport(
+            initialUniversityId = "uclm",
+            initialFacultyId = "esi"
+        )
+        val viewModel = ImportViewModel(ImportRepository(dao = dao), JsonScheduleParser(), null, recordingSettings)
+
+        val stateField = ImportViewModel::class.java.getDeclaredField("_uiState")
+        stateField.isAccessible = true
+        @Suppress("UNCHECKED_CAST")
+        val stateFlow = stateField.get(viewModel) as MutableStateFlow<ImportUiState>
+        stateFlow.value = ImportUiState.Selection(
+            schema = sampleSchema.copy(semester = 2),
+            selectedSubjects = setOf(selected1),
+            selectedFile = ImportFile(
+                id = "uclm_esi_2C",
+                title = "Segundo Cuatrimestre",
+                sourceType = ImportSourceType.REMOTE,
+                remotePath = "https://example.com/2C.json",
+                remoteHash = "hash_esi_2c",
+                universityId = "uclm",
+                universityName = "UCLM",
+                facultyId = "esi",
+                facultyName = "ESI Ciudad Real",
+                fcmTopicPrefix = "uclm_esi",
+                termId = "2C"
+            )
+        )
+
+        viewModel.confirmImport()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value is ImportUiState.Success)
+        assertFalse(dao.deleteAllSubjectsCalled)
+        assertEquals(0, recordingSettings.resetHashesCount)
+        assertEquals(setOf("FP1", "SO"), dao.subjects.map { it.code }.toSet())
     }
 
     @Test

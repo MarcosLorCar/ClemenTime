@@ -435,6 +435,14 @@ class ImportRepository @Inject constructor(
         dao.getAllSubjectsWithSlotsBySemester(semester).first().filter { it.subject.isActive }
     }
 
+    suspend fun hasAnyStoredSubjects(): Boolean = withContext(Dispatchers.IO) {
+        dao.getAllSubjectsWithSlots().first().isNotEmpty()
+    }
+
+    suspend fun clearAllSubjects() = withContext(Dispatchers.IO) {
+        dao.deleteAllSubjects()
+    }
+
     fun normalizeGitHubUrl(url: String): String = remoteFetcher.normalizeGitHubUrl(url)
 
     fun resolveScheduleUrl(baseUrl: String, relativePath: String): String =
