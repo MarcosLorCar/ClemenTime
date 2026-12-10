@@ -54,6 +54,7 @@ sealed interface ImportUiState {
         val selectedFile: ImportFile,
         val conflictStatus: ConflictStatus = ConflictStatus.None,
         val existingSubjects: List<SubjectWithSlots> = emptyList(),
+        val linkedFacultyToReplace: String? = null,
         val onboardingEnabled: Boolean = true,
         val hasSeenConflictTooltip: Boolean = false,
         val hasSeenPreviewTooltip: Boolean = false
@@ -261,7 +262,21 @@ class ImportViewModel @Inject constructor(
                     }
                     else -> listOf(1)
                 }
-                val existing = candidateSemesters.flatMap { repository.getExistingActiveSubjects(it) }
+                val prevUniId = runCatching { settingsRepository.selectedUniversityIdFlow.first() }.getOrDefault("")
+                val prevFacId = runCatching { settingsRepository.selectedFacultyIdFlow.first() }.getOrDefault("")
+                val isSwitchingFaculty = isSwitchingFaculty(prevUniId, prevFacId, file)
+                val linkedFacultyToReplace = if (isSwitchingFaculty && repository.hasAnyStoredSubjects()) {
+                    runCatching { settingsRepository.selectedFacultyNameFlow.first() }
+                        .getOrDefault("")
+                        .ifBlank { prevFacId.uppercase() }
+                } else {
+                    null
+                }
+                val existing = if (isSwitchingFaculty) {
+                    emptyList()
+                } else {
+                    candidateSemesters.flatMap { repository.getExistingActiveSubjects(it) }
+                }
                 val onboardingEnabled = settingsRepository.onboardingTooltipsEnabledFlow.first()
                 val hasSeenConflictTooltip = settingsRepository.hasSeenImportConflictTooltipFlow.first()
                 val hasSeenPreviewTooltip = settingsRepository.hasSeenImportPreviewTooltipFlow.first()
@@ -274,6 +289,7 @@ class ImportViewModel @Inject constructor(
                             selectedFile = file,
                             conflictStatus = ConflictStatus.None,
                             existingSubjects = existing,
+                            linkedFacultyToReplace = linkedFacultyToReplace,
                             onboardingEnabled = onboardingEnabled,
                             hasSeenConflictTooltip = hasSeenConflictTooltip,
                             hasSeenPreviewTooltip = hasSeenPreviewTooltip
@@ -484,6 +500,14 @@ class ImportViewModel @Inject constructor(
         }
     }
 
+    private fun isSwitchingFaculty(prevUniId: String, prevFacId: String, file: ImportFile): Boolean {
+        if (file.sourceType != ImportSourceType.REMOTE || file.facultyId.isNullOrBlank()) return false
+        if (prevFacId.isBlank()) return false
+        val newUniId = file.universityId.orEmpty()
+        return !prevFacId.equals(file.facultyId, ignoreCase = true) ||
+            (prevUniId.isNotBlank() && newUniId.isNotBlank() && !prevUniId.equals(newUniId, ignoreCase = true))
+    }
+
     fun confirmImport() {
         val currentState = _uiState.value
         if (currentState is ImportUiState.Selection) {
@@ -491,16 +515,40 @@ class ImportViewModel @Inject constructor(
                 _uiState.value = ImportUiState.Importing
                 try {
                     val importedSubjects = currentState.selectedSubjects.toList()
+                    val selectedFile = currentState.selectedFile
+                    val targetFacultyId = selectedFile.facultyId?.takeIf {
+                        selectedFile.sourceType == ImportSourceType.REMOTE && it.isNotBlank()
+                    }
+                    val prevUniId = if (targetFacultyId != null) settingsRepository.selectedUniversityIdFlow.first() else ""
+                    val prevFacId = if (targetFacultyId != null) settingsRepository.selectedFacultyIdFlow.first() else ""
+                    val switchingFaculty = isSwitchingFaculty(prevUniId, prevFacId, selectedFile)
+
+                    if (switchingFaculty) {
+                        // Wipe previous faculty subjects/exams and hashes before linking and importing the new faculty
+                        // so no hybrid subjects remain and the new faculty's exams hash isn't cleared afterwards.
+                        repository.clearAllSubjects()
+                        settingsRepository.resetScheduleHashes()
+                    }
+                    if (targetFacultyId != null) {
+                        settingsRepository.setSelectedFaculty(
+                            universityId = selectedFile.universityId ?: "",
+                            facultyId = targetFacultyId,
+                            universityName = selectedFile.universityName,
+                            facultyName = selectedFile.facultyName,
+                            fcmTopicPrefix = selectedFile.fcmTopicPrefix
+                        )
+                    }
+
                     repository.importSubjects(importedSubjects)
 
                     val maxImportedSemester = (listOfNotNull(currentState.schema.semester) +
                         importedSubjects.mapNotNull { it.subject.semester }).maxOrNull() ?: 1
                     val currentPeriodConfig = settingsRepository.periodConfigFlow.first()
                     var effectivePeriodConfig = currentPeriodConfig
-                    if (currentState.selectedFile.sourceType == ImportSourceType.REMOTE &&
-                        currentState.selectedFile.facultyPeriodConfig != null
+                    if (selectedFile.sourceType == ImportSourceType.REMOTE &&
+                        selectedFile.facultyPeriodConfig != null
                     ) {
-                        val targetConfig = currentState.selectedFile.facultyPeriodConfig
+                        val targetConfig = selectedFile.facultyPeriodConfig
                             .expandToInclude(maxImportedSemester)
                         effectivePeriodConfig = targetConfig
                         if (targetConfig != currentPeriodConfig) {
@@ -539,8 +587,7 @@ class ImportViewModel @Inject constructor(
                         }
                     }
 
-                    if (currentState.selectedFile.sourceType == ImportSourceType.REMOTE) {
-                        val selectedFile = currentState.selectedFile
+                    if (selectedFile.sourceType == ImportSourceType.REMOTE) {
                         val semesterKey = selectedFile.termId ?: selectedFile.id
                         val inferredTermSemester = TermCodeParser.parseTermIndex(semesterKey)
 
@@ -549,29 +596,8 @@ class ImportViewModel @Inject constructor(
                             .distinct()
                             .ifEmpty { listOf(settingsRepository.currentSemesterFlow.first()) }
 
-                        val prevUniId = settingsRepository.selectedUniversityIdFlow.first()
-                        val prevFacId = settingsRepository.selectedFacultyIdFlow.first()
-
-                        if (!selectedFile.facultyId.isNullOrBlank()) {
-                            val newUniId = selectedFile.universityId ?: ""
-                            val newFacId = selectedFile.facultyId
-                            val isSwitchingFaculty = prevFacId.isNotBlank() && (
-                                !prevFacId.equals(newFacId, ignoreCase = true) ||
-                                    (prevUniId.isNotBlank() && newUniId.isNotBlank() && !prevUniId.equals(newUniId, ignoreCase = true))
-                            )
-                            if (isSwitchingFaculty) {
-                                settingsRepository.resetScheduleHashes()
-                            }
-                            settingsRepository.setSelectedFaculty(
-                                universityId = newUniId,
-                                facultyId = newFacId,
-                                universityName = selectedFile.universityName,
-                                facultyName = selectedFile.facultyName,
-                                fcmTopicPrefix = selectedFile.fcmTopicPrefix
-                            )
-                            if (context != null) {
-                                FcmTopicManager.syncRegistration(context, settingsRepository)
-                            }
+                        if (targetFacultyId != null && context != null) {
+                            FcmTopicManager.syncRegistration(context, settingsRepository)
                         }
 
                         val remoteHash = selectedFile.remoteHash

@@ -90,6 +90,45 @@ class ScheduleViewModelTest {
         assertFalse(updated.showAutoChangeTooltip)
         assertFalse(updated.hasOverlaps)
     }
+
+    @Test
+    fun scheduleStateExpandsDayBoundsToAccommodateEarlierAndLaterActiveSlots() = runTest {
+        val subject = Subject(
+            id = 1, code = "TC", name = "Tecnología de Computadores", color = 0,
+            isActive = true, semester = 1
+        )
+        val earlySlot = ClassSlot(
+            id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY,
+            startTime = LocalTime.of(8, 15), endTime = LocalTime.of(9, 45)
+        )
+        val lateSlot = ClassSlot(
+            id = 2, subjectId = 1, dayOfWeek = DayOfWeek.TUESDAY,
+            startTime = LocalTime.of(20, 30), endTime = LocalTime.of(22, 0)
+        )
+        val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, listOf(earlySlot, lateSlot))))
+        val settings = ScheduleSettingsFake().apply {
+            currentSemesterFlow.value = 1
+            dayStartHourFlow.value = 8
+            dayStartMinuteFlow.value = 30
+            dayEndHourFlow.value = 21
+            dayEndMinuteFlow.value = 30
+        }
+        val viewModel = ScheduleViewModel(dao, settings)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        advanceUntilIdle()
+        val state = viewModel.uiState.value
+        assertEquals(LocalTime.of(8, 15), state.dayStartTime)
+        assertEquals(LocalTime.of(22, 0), state.dayEndTime)
+
+        // Deleting the late slot fits persisted bounds tightly back to 08:15..09:45.
+        viewModel.deleteSlot(lateSlot.id)
+        advanceUntilIdle()
+        assertEquals(8, settings.dayStartHourFlow.value)
+        assertEquals(15, settings.dayStartMinuteFlow.value)
+        assertEquals(9, settings.dayEndHourFlow.value)
+        assertEquals(45, settings.dayEndMinuteFlow.value)
+    }
 }
 
 private class ScheduleSettingsFake : SettingsRepository(context = null) {
@@ -118,5 +157,15 @@ private class ScheduleSettingsFake : SettingsRepository(context = null) {
 
     override suspend fun setWasSemesterAutoChanged(autoChanged: Boolean) {
         wasSemesterAutoChangedFlow.value = autoChanged
+    }
+
+    override suspend fun setDayStartTime(hour: Int, minute: Int) {
+        dayStartHourFlow.value = hour
+        dayStartMinuteFlow.value = minute
+    }
+
+    override suspend fun setDayEndTime(hour: Int, minute: Int) {
+        dayEndHourFlow.value = hour
+        dayEndMinuteFlow.value = minute
     }
 }

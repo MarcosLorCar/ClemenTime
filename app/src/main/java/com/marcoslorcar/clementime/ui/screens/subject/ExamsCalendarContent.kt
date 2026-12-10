@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -57,8 +57,11 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private const val PAST_DOT_ALPHA = 0.5f
-private const val MAX_CALENDAR_DOTS = 3
+private const val PAST_EXAM_INDICATOR_ALPHA = 0.5f
+private const val UPCOMING_EXAM_CELL_FILL_ALPHA = 0.22f
+private const val PAST_EXAM_CELL_FILL_ALPHA = 0.10f
+private const val UPCOMING_EXAM_CELL_BORDER_ALPHA = 0.55f
+private const val MAX_CALENDAR_INDICATORS = 3
 private const val MONTH_DIVIDER_ALPHA = 0.65f
 
 /**
@@ -310,8 +313,10 @@ private fun CalendarWeekWithInlineDrawer(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             week.forEach { day ->
                 if (day.inCurrentMonth) {
@@ -399,7 +404,7 @@ private fun WeekdayHeaderRow(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         DayOfWeek.entries.forEach { dayOfWeek ->
             val label = remember(dayOfWeek, locale) {
@@ -427,15 +432,21 @@ private fun ExamCalendarDayCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val hasExams = day.exams.isNotEmpty()
     val hasSameTimeConflict = !day.isPast && day.conflict == ExamConflict.SAME_TIME
-    val containerColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        Color.Transparent
+    val accentColor = day.exams.firstOrNull()?.let { Color(it.subjectColor) }
+    val containerColor = when {
+        isSelected -> MaterialTheme.colorScheme.primaryContainer
+        accentColor != null -> accentColor.copy(
+            alpha = if (day.isPast) PAST_EXAM_CELL_FILL_ALPHA else UPCOMING_EXAM_CELL_FILL_ALPHA
+        )
+        else -> Color.Transparent
     }
     val border = when {
         hasSameTimeConflict -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.error)
-        day.isToday && !isSelected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        isSelected -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        day.isToday -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        accentColor != null && !day.isPast -> BorderStroke(1.dp, accentColor.copy(alpha = UPCOMING_EXAM_CELL_BORDER_ALPHA))
         else -> null
     }
     val textColor = when {
@@ -445,8 +456,8 @@ private fun ExamCalendarDayCell(
         else -> MaterialTheme.colorScheme.onSurface
     }
     val fontWeight = when {
-        isSelected || day.isToday -> FontWeight.Bold
-        day.exams.isNotEmpty() && !day.isPast -> FontWeight.SemiBold
+        isSelected || day.isToday || (hasExams && !day.isPast) -> FontWeight.Bold
+        hasExams -> FontWeight.Medium
         else -> FontWeight.Normal
     }
 
@@ -473,20 +484,27 @@ private fun ExamCalendarDayCell(
                 color = textColor,
                 maxLines = 1
             )
-            Spacer(modifier = Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(4.dp))
+            val shownExams = day.exams.take(MAX_CALENDAR_INDICATORS)
+            val pillWidth = when (shownExams.size) {
+                1 -> 18.dp
+                2 -> 10.dp
+                else -> 7.dp
+            }
             Row(
-                modifier = Modifier.height(6.dp),
+                modifier = Modifier.height(5.dp),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                day.exams.take(MAX_CALENDAR_DOTS).forEach { exam ->
+                shownExams.forEach { exam ->
                     Box(
                         modifier = Modifier
-                            .size(6.dp)
+                            .width(pillWidth)
+                            .height(4.dp)
                             .clip(CircleShape)
                             .background(
                                 Color(exam.subjectColor).copy(
-                                    alpha = if (day.isPast) PAST_DOT_ALPHA else 1f
+                                    alpha = if (day.isPast) PAST_EXAM_INDICATOR_ALPHA else 1f
                                 )
                             )
                     )

@@ -23,6 +23,7 @@ import com.marcoslorcar.clementime.data.importing.parser.isLab
 import com.marcoslorcar.clementime.data.importing.parser.normalizeGroup
 import com.marcoslorcar.clementime.data.importing.parser.parseDayOfWeek
 import com.marcoslorcar.clementime.data.importing.parser.parseRemoteTime
+import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToSubjects
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import com.marcoslorcar.clementime.utils.SlotDiff
 import kotlinx.coroutines.CancellationException
@@ -255,6 +256,7 @@ class ImportRepository @Inject constructor(
 
             dao.upsertSubjectWithSlots(subject, theorySlots + labSlots)
         }
+        settingsRepository?.fitScheduleHoursToSubjects(dao.getAllSubjectsWithSlots().first())
     }
 
     /** Returns how many subjects were actually updated. */
@@ -400,6 +402,9 @@ class ImportRepository @Inject constructor(
             dao.upsertSubjectWithSlots(subject, newClassSlots)
             appliedCount++
         }
+        if (appliedCount > 0) {
+            settingsRepository?.fitScheduleHoursToSubjects(dao.getAllSubjectsWithSlots().first())
+        }
 
         if (appliedCount > 0 && context != null && downloadedSchedule != null) {
             val summary = downloadedSchedule.summary
@@ -428,6 +433,14 @@ class ImportRepository @Inject constructor(
 
     suspend fun getExistingActiveSubjects(semester: Int): List<com.marcoslorcar.clementime.data.SubjectWithSlots> = withContext(Dispatchers.IO) {
         dao.getAllSubjectsWithSlotsBySemester(semester).first().filter { it.subject.isActive }
+    }
+
+    suspend fun hasAnyStoredSubjects(): Boolean = withContext(Dispatchers.IO) {
+        dao.getAllSubjectsWithSlots().first().isNotEmpty()
+    }
+
+    suspend fun clearAllSubjects() = withContext(Dispatchers.IO) {
+        dao.deleteAllSubjects()
     }
 
     fun normalizeGitHubUrl(url: String): String = remoteFetcher.normalizeGitHubUrl(url)

@@ -757,4 +757,121 @@ class ImportRepositoryTest {
         assertEquals(0, repository.applySlotDiffs(flaggedMissingDiff, wrongSemesterRemote, semester = 1))
         assertTrue(fakeDao.updatedActiveStatus.isEmpty())
     }
+
+    @Test
+    fun importSubjects_fitsScheduleHoursToMinAndMaxOfActiveSlots() = runTest {
+        val fakeDao = FakeScheduleDao()
+        val settings = HoursTrackingSettingsFake(startHour = 8, startMinute = 30, endHour = 21, endMinute = 30)
+        val repository = ImportRepository(dao = fakeDao, settingsRepository = settings)
+
+        val albaceteSubject = JsonSubject(
+            code = "TC",
+            name = "Tecnología de Computadores",
+            semester = 1,
+            theorySlots = listOf(
+                com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                    dayOfWeek = "MONDAY",
+                    startTime = "08:15",
+                    endTime = "09:45"
+                ),
+                com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                    dayOfWeek = "TUESDAY",
+                    startTime = "17:30",
+                    endTime = "19:00"
+                )
+            )
+        )
+
+        repository.importSubjects(listOf(SelectedSubject(albaceteSubject, "1º A")))
+
+        assertEquals(8, settings.dayStartHourFlow.value)
+        assertEquals(15, settings.dayStartMinuteFlow.value)
+        assertEquals(19, settings.dayEndHourFlow.value)
+        assertEquals(0, settings.dayEndMinuteFlow.value)
+
+        // Importing a later evening class expands endTime to 22:00 while keeping 08:15 startTime.
+        val eveningSubject = JsonSubject(
+            code = "EVE",
+            name = "Evening Seminar",
+            semester = 1,
+            theorySlots = listOf(
+                com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                    dayOfWeek = "WEDNESDAY",
+                    startTime = "20:00",
+                    endTime = "22:00"
+                )
+            )
+        )
+        repository.importSubjects(listOf(SelectedSubject(eveningSubject, "1º A")))
+
+        assertEquals(8, settings.dayStartHourFlow.value)
+        assertEquals(15, settings.dayStartMinuteFlow.value)
+        assertEquals(22, settings.dayEndHourFlow.value)
+        assertEquals(0, settings.dayEndMinuteFlow.value)
+    }
+
+    @Test
+    fun applySlotDiffs_fitsScheduleHoursWhenUpdatedSlotChangesBounds() = runTest {
+        val existingSubject = Subject(
+            id = 11L,
+            code = "TC",
+            name = "Tecnología de Computadores",
+            color = 0xFF4CAF50.toInt(),
+            courseGroup = "1º A",
+            isActive = true,
+            semester = 1
+        )
+        val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(existingSubject, emptyList())))
+        val settings = HoursTrackingSettingsFake(startHour = 8, startMinute = 30, endHour = 21, endMinute = 30)
+        val repository = ImportRepository(dao = fakeDao, settingsRepository = settings)
+
+        val diff = listOf(
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "TC",
+                subjectName = "Tecnología de Computadores",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                subjectKey = ScheduleDiffChecker.subjectKey("TC", "Tecnología de Computadores", "1º A")
+            )
+        )
+        val remoteSlots = listOf(
+            JsonFlatSlot(
+                grupo = "1º A",
+                cuatrimestre = "1C",
+                dia = "Lunes",
+                horaInicio = "08:00",
+                horaFin = "09:30",
+                codigo = "TC",
+                asignatura = "Tecnología de Computadores",
+                tipo = "Teoría"
+            )
+        )
+
+        assertEquals(1, repository.applySlotDiffs(diff, remoteSlots, semester = 1))
+        assertEquals(8, settings.dayStartHourFlow.value)
+        assertEquals(0, settings.dayStartMinuteFlow.value)
+        assertEquals(9, settings.dayEndHourFlow.value)
+        assertEquals(30, settings.dayEndMinuteFlow.value)
+    }
+}
+
+private class HoursTrackingSettingsFake(
+    startHour: Int,
+    startMinute: Int,
+    endHour: Int,
+    endMinute: Int
+) : SettingsRepository(context = null) {
+    override val dayStartHourFlow = kotlinx.coroutines.flow.MutableStateFlow(startHour)
+    override val dayStartMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(startMinute)
+    override val dayEndHourFlow = kotlinx.coroutines.flow.MutableStateFlow(endHour)
+    override val dayEndMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(endMinute)
+
+    override suspend fun setDayStartTime(hour: Int, minute: Int) {
+        dayStartHourFlow.value = hour
+        dayStartMinuteFlow.value = minute
+    }
+
+    override suspend fun setDayEndTime(hour: Int, minute: Int) {
+        dayEndHourFlow.value = hour
+        dayEndMinuteFlow.value = minute
+    }
 }

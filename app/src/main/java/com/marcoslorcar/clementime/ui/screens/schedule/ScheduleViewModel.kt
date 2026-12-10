@@ -9,6 +9,7 @@ import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
+import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToSubjects
 import com.marcoslorcar.clementime.ui.model.scheduleDisplaySettings
 import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.model.toEntity
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -120,6 +122,8 @@ class ScheduleViewModel @Inject constructor(
             period.wasAutoChanged || (hasSubjectsInOtherSemesters && !period.hasManuallyChanged)
         )
 
+        val effectiveHours = hours.accommodating(filteredSubjects.flatMap { it.slots })
+
         ScheduleUiState(
             isLoading = false,
             selectedTab = controls.selectedTab,
@@ -136,8 +140,8 @@ class ScheduleViewModel @Inject constructor(
             onboardingTooltipsEnabled = controls.onboardingTooltipsEnabled,
             hasSeenOptimizerTooltip = controls.hasSeenOptimizerTooltip,
             showAutoChangeTooltip = showAutoChangeTooltip,
-            dayStartTime = hours.start,
-            dayEndTime = hours.end
+            dayStartTime = effectiveHours.start,
+            dayEndTime = effectiveHours.end
         )
     }.stateIn(
         scope = viewModelScope,
@@ -162,6 +166,7 @@ class ScheduleViewModel @Inject constructor(
             val entity = slot.toEntity(slot.subjectId)
             if (entity != null) {
                 scheduleDao.updateSlot(entity)
+                settingsRepository.fitScheduleHoursToSubjects(scheduleDao.getAllSubjectsWithSlots().first())
                 ScheduleWidgetUtils.updateWidget(context)
             }
         }
@@ -184,6 +189,7 @@ class ScheduleViewModel @Inject constructor(
     fun deleteSlot(slotId: Long) {
         viewModelScope.launch {
             scheduleDao.deleteSlotById(slotId)
+            settingsRepository.fitScheduleHoursToSubjects(scheduleDao.getAllSubjectsWithSlots().first())
             ScheduleWidgetUtils.updateWidget(context)
         }
     }

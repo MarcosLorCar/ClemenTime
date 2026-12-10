@@ -23,8 +23,10 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Deselect
+import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
@@ -73,9 +77,59 @@ fun ImportContent(
 ) {
     var isSearchVisible by remember { mutableStateOf(false) }
     var showConflictDialog by remember { mutableStateOf(false) }
+    var showFacultySwitchConfirm by remember { mutableStateOf(false) }
     var showManualTooltip by remember { mutableStateOf(false) }
     var longPressedSubject by remember { mutableStateOf<SelectedSubject?>(null) }
     val subjectsListState = rememberLazyListState()
+
+    val targetFacultyLabel = uiState.selectedFile.facultyName?.takeIf { it.isNotBlank() }
+        ?: uiState.selectedFile.universityName?.takeIf { it.isNotBlank() }
+        ?: uiState.selectedFile.facultyId?.takeIf { it.isNotBlank() }?.uppercase()
+    val targetUniversityLabel = uiState.selectedFile.universityName?.takeIf {
+        it.isNotBlank() && !it.equals(targetFacultyLabel, ignoreCase = true)
+    }
+
+    if (showFacultySwitchConfirm && uiState.linkedFacultyToReplace != null) {
+        AlertDialog(
+            onDismissRequest = { showFacultySwitchConfirm = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Default.Warning,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text(stringResource(R.string.import_switch_faculty_confirm_title)) },
+            text = {
+                Text(
+                    stringResource(
+                        R.string.import_switch_faculty_confirm_message,
+                        uiState.linkedFacultyToReplace,
+                        targetFacultyLabel ?: uiState.selectedFile.title
+                    )
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showFacultySwitchConfirm = false
+                        onConfirmImport()
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.import_switch_faculty_confirm_action),
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFacultySwitchConfirm = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 
     if (showConflictDialog && uiState.conflictStatus is ConflictStatus.Conflict) {
         ConflictDetailsDialog(
@@ -214,6 +268,14 @@ fun ImportContent(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            if (targetFacultyLabel != null) {
+                ImportFacultyContextBanner(
+                    facultyName = targetFacultyLabel,
+                    universityName = targetUniversityLabel,
+                    linkedFacultyToReplace = uiState.linkedFacultyToReplace
+                )
+            }
+
             AnimatedVisibility(visible = isSearchVisible) {
                 OutlinedTextField(
                     value = uiState.searchQuery,
@@ -351,13 +413,92 @@ fun ImportContent(
             }
 
             Button(
-                onClick = onConfirmImport,
+                onClick = {
+                    if (uiState.linkedFacultyToReplace != null) {
+                        showFacultySwitchConfirm = true
+                    } else {
+                        onConfirmImport()
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 enabled = uiState.selectedSubjects.isNotEmpty()
             ) {
                 Text(stringResource(R.string.import_selected_button, uiState.selectedSubjects.size))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportFacultyContextBanner(
+    facultyName: String,
+    universityName: String?,
+    linkedFacultyToReplace: String?
+) {
+    val isSwitching = linkedFacultyToReplace != null
+    val containerColor = if (isSwitching) {
+        MaterialTheme.colorScheme.tertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val contentColor = if (isSwitching) {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+
+    Surface(
+        color = containerColor,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(
+                imageVector = if (isSwitching) Icons.Default.Warning else Icons.Default.School,
+                contentDescription = null,
+                tint = if (isSwitching) contentColor else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (universityName != null) {
+                    Text(
+                        text = universityName,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = contentColor.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(
+                    text = facultyName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = contentColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (linkedFacultyToReplace != null) {
+                    Text(
+                        text = stringResource(R.string.import_switch_faculty_banner_hint, linkedFacultyToReplace),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = contentColor.copy(alpha = 0.9f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

@@ -36,6 +36,7 @@ import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.uiColor
+import com.marcoslorcar.clementime.ui.model.ScheduleHours
 import com.marcoslorcar.clementime.utils.getNarrowLabel
 import com.marcoslorcar.clementime.utils.groupSlotsIntoClusters
 import java.time.DayOfWeek
@@ -55,8 +56,13 @@ fun ScheduleMiniPreview(
 ) {
     val days = listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
     val locale = LocalConfiguration.current.locales[0]
-    
-    val totalMinutes = Duration.between(startTime, endTime).toMinutes().toInt().coerceAtLeast(1)
+
+    val effectiveHours = remember(startTime, endTime, slots) {
+        ScheduleHours(startTime, endTime).accommodating(slots.map { it.second })
+    }
+    val effectiveStartTime = effectiveHours.start
+    val effectiveEndTime = effectiveHours.end
+    val totalMinutes = Duration.between(effectiveStartTime, effectiveEndTime).toMinutes().toInt().coerceAtLeast(1)
 
     val slotsByDay = remember(slots) { slots.groupBy { it.second.dayOfWeek } }
     val clustersByDay = remember(slotsByDay) {
@@ -135,7 +141,7 @@ fun ScheduleMiniPreview(
                             .padding(horizontal = 1.dp)
                         ) {
                             clusters.forEach { cluster ->
-                                val startMinutes = Duration.between(startTime, cluster.startTime).toMinutes().toInt()
+                                val startMinutes = Duration.between(effectiveStartTime, cluster.startTime).toMinutes().toInt()
                                 val durationMinutes = Duration.between(cluster.startTime, cluster.endTime).toMinutes().toInt().coerceAtLeast(1)
                                 
                                 val topOffset = maxHeightDp * (startMinutes.toFloat() / totalMinutes)

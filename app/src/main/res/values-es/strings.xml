@@ -420,6 +420,10 @@
     <string name="import_faculty_linked_badge">Vinculada</string>
     <string name="import_unlisted_footer_hint">¿No ves tu facultad?</string>
     <string name="import_unlisted_create_subject">Crear asignatura</string>
+    <string name="import_switch_faculty_banner_hint">Al importar se reemplazará tu horario de %1$s</string>
+    <string name="import_switch_faculty_confirm_title">¿Cambiar de facultad?</string>
+    <string name="import_switch_faculty_confirm_message">Actualmente estás vinculado a %1$s. Importar desde %2$s eliminará tus asignaturas y exámenes actuales para evitar mezclar horarios.</string>
+    <string name="import_switch_faculty_confirm_action">Reemplazar e importar</string>
     <string name="settings_linked_faculty_title">Facultad vinculada</string>
     <string name="settings_linked_faculty_none">Ninguna facultad vinculada — importa un horario online</string>
     <string name="settings_check_updates_no_faculty">Importa primero un horario online para vincular una facultad y buscar actualizaciones.</string>

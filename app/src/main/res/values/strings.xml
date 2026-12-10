@@ -417,6 +417,10 @@
     <string name="import_faculty_linked_badge">Linked</string>
     <string name="import_unlisted_footer_hint">Faculty not listed?</string>
     <string name="import_unlisted_create_subject">Create Subject</string>
+    <string name="import_switch_faculty_banner_hint">Importing will replace your schedule from %1$s</string>
+    <string name="import_switch_faculty_confirm_title">Switch faculty?</string>
+    <string name="import_switch_faculty_confirm_message">You are currently linked to %1$s. Importing from %2$s will delete your existing subjects and exams to avoid mixing schedules.</string>
+    <string name="import_switch_faculty_confirm_action">Replace &amp; import</string>
     <string name="settings_linked_faculty_title">Linked faculty</string>
     <string name="settings_linked_faculty_none">No faculty linked yet — import an online schedule</string>
     <string name="settings_check_updates_no_faculty">Import an online schedule first to link a faculty and check for updates.</string>
