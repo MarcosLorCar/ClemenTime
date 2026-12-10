@@ -10,8 +10,9 @@ Each faculty lives in its own isolated **adapter folder** (`schedules/script/ada
 flowchart LR
     subgraph Adapters["1. Faculty Adapters (schedules/script/adapters/)"]
         direction TB
-        ESI["uclm/esi · ESI Ciudad Real (Active)<br/>config.json (URL + periods)<br/>TV Hall JSON API · HEAD/ETag cache<br/>mappings.json · :50 rounding · events"]
-        NEXT["Future Faculty · e.g. uclm/esii (Planned #57)<br/>config.json (URL + periods)<br/>Any source: HTML, API, PDF, ICS<br/>Isolated cache & domain rules"]
+        ESI["uclm/esi · ESI Ciudad Real (Active)<br/>config.json (URL + periods + exams)<br/>TV Hall JSON API · HEAD/ETag cache<br/>mappings.json · :50 rounding · events"]
+        ESII["uclm/esii · ESII Albacete (Active)<br/>config.json (URL + periods + exams)<br/>WordPress HTML · chrome-stripped cache<br/>mappings.json · plain theory · clean groups"]
+        NEXT["Future Faculty<br/>config.json (URL + periods)<br/>Any source: HTML, API, PDF, ICS<br/>Isolated cache & domain rules"]
     end
 
     subgraph Contract["2. Common Contract (contract.py + config.py + registry.py)"]
@@ -42,6 +43,7 @@ flowchart LR
     end
 
     ESI --> IFACE
+    ESII --> IFACE
     NEXT -.-> IFACE
     SPEC --> CLI
     IFACE --> OUTCOME
@@ -49,13 +51,13 @@ flowchart LR
     CLI --> PIPE
     PIPE --> PUB
     PUB --> ESIDIST
-    PUB -.-> NEWDIST
+    PUB --> NEWDIST
     PUB --> CAT
     CAT --> FCM
     FCM --> APP
     CAT --> APP
     ESIDIST --> APP
-    NEWDIST -.-> APP
+    NEWDIST --> APP
 ```
 
 ## 2. Per-Faculty Lifecycle & How to Add a Faculty

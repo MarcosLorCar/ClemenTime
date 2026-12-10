@@ -21,11 +21,11 @@ The [modular pipeline contract](../../../docs/modular_schedule_pipeline.md) and
 [pipeline diagrams](../../../docs/pipeline_diagrams.md) describe the adapter
 boundary, declarative `config.json` loading (`schedules/script/config.py`),
 multi-faculty batch publication, CI workflows, and client verification rules.
-The production registry currently contains `uclm/esi` only (future faculties
-such as ESII Albacete are tracked separately in GitHub issues). Keep faculty
-identifiers, public source URLs (`adapters/<faculty>/config.json`), source
-format, data quirks, HTTP state, and mapping rules strictly inside each faculty
-adapter—do not add faculty URLs to global `.env` or GitHub Secrets.
+The production registry contains `uclm/esi` (ESI Ciudad Real) and `uclm/esii`
+(ESII Albacete, Grado en Ingeniería Informática). Keep faculty identifiers,
+public source URLs (`adapters/<faculty>/config.json`), source format, data
+quirks, HTTP state, and mapping rules strictly inside each faculty adapter—do
+not add faculty URLs to global `.env` or GitHub Secrets.
 
 ## Commands
 
@@ -98,13 +98,24 @@ python -m unittest discover -s schedules/script -p "test_*.py"
   Failed FCM delivery never reverts pushed data; retry via `retry_fcm=true` in
   workflow dispatch or `notify_fcm.py --faculty <uni/fac>`.
 
-## ESI Rules
+## ESI & ESII Rules
 
-`schedules/script/adapters/esi/config.json` stores ESI's faculty metadata,
-periods, and default TV hall URL, and `schedules/script/adapters/esi/mappings.json`
-stores subject and professor mappings (`matters` and `professors`; cleaned
-classroom names pass through). The adapter applies
-subject and professor mappings, collapses common `GENERAL` events, preserves
-sessions for each attending group, rounds end times at `:50`, and handles lab
-suffixes and TV layout fields. See the
-[ESI operating guide](../../../docs/esi_api_schedule_pipeline.md) for details.
+- **ESI (`uclm/esi`)**: `schedules/script/adapters/esi/config.json` stores ESI's
+  faculty metadata, periods, and default TV hall URL, and
+  `schedules/script/adapters/esi/mappings.json` stores subject and professor
+  mappings (`matters` and `professors`; cleaned classroom names pass through).
+  The adapter applies subject and professor mappings, collapses common `GENERAL`
+  events, preserves sessions for each attending group, rounds end times at `:50`,
+  and handles lab suffixes and TV layout fields. See the
+  [ESI operating guide](../../../docs/esi_api_schedule_pipeline.md) for details.
+- **ESII Albacete (`uclm/esii`)**: `schedules/script/adapters/esii/config.json`
+  declares `https://esiiab.uclm.es/horarios/` (schedules) and
+  `https://esiiab.uclm.es/examenes/` (exams), isolated cache
+  `schedules/input/esii/` (`horarios.html` + `examenes.html`, chrome-stripped
+  for deterministic SHA-256 change detection), and nested outputs
+  `uclm/esii/{1C,2C,exams}.json`. `schedules/script/adapters/esii/mappings.json`
+  maps `/asignatura/<slug>` to globally unique short codes. All schedule slots
+  are published as plain `Teoría` (`es_laboratorio: false`, lab-free), group
+  headers are normalized (`I (Bilingüe)`, expanded intensifications, and
+  `3º Aspectos Prof. Inf.` as year-level `3º` common), and unscheduled exam-only
+  subjects (such as `Sistemas Ciber-Físicos`) are skipped with a warning.

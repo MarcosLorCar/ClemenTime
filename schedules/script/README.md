@@ -5,7 +5,7 @@ adapters, stages results per faculty, and publishes flat Android schedule JSON,
 a combined v2 catalog (`schedules_catalog.json`), and ESI's legacy index
 (`schedules_index.json`). Each adapter defines its metadata, periods, and public
 source URL declaratively in `adapters/<faculty>/config.json`. The production
-registry currently contains ESI in Ciudad Real (`uclm/esi`).
+registry contains ESI in Ciudad Real (`uclm/esi`) and ESII in Albacete (`uclm/esii`).
 
 Run these commands from the repository root with Python 3.11 or newer. The
 pipeline uses only the Python standard library (no third-party dependencies or
@@ -42,11 +42,13 @@ its cache in `schedules/input/`. The legacy CLI still supports running
 file, and using `--check-esi` for remote sync.
 
 Adapters may declare an optional exam feed with `exams_source_url` + `exams_path`
-(both required together; ESI publishes `uclm/esi/exams.json` and a catalog `exams`
-block, plus `hash_exams` in the FCM payload). Exam input is cached as
-`schedules/input/esi_exams.json` / `esi_exams_meta.json` only after publication
-succeeds. A failing exam endpoint never blocks timetables: the previously published
-`exams.json`, catalog entry, and cache are retained and a warning is reported.
+(both required together; ESI publishes `uclm/esi/exams.json` and ESII publishes
+`uclm/esii/exams.json`, each adding a catalog `exams` block plus `hash_exams`
+in the FCM payload). Exam input is cached in each adapter's input directory
+(`schedules/input/esi_exams.json` for ESI, `schedules/input/esii/examenes.html`
+for ESII) only after publication succeeds. A failing exam endpoint never blocks
+timetables: the previously published `exams.json`, catalog entry, and cache are
+retained and a warning is reported.
 
 See the [modular pipeline contract](../../docs/modular_schedule_pipeline.md),
 [pipeline diagrams](../../docs/pipeline_diagrams.md), and the

@@ -323,4 +323,75 @@ class JsonScheduleParserTest {
         )
         assertTrue(exported.contains("\"cuatrimestre\": \"5P\""))
     }
+
+    @Test
+    fun parseJson_esiiLabFreeGroupsAndYearCommonSubject_parsesCleanly() {
+        val esiiJson = """
+            [
+              {
+                "grupo": "1º I (Bilingüe)",
+                "cuatrimestre": "1C",
+                "dia": "Lunes",
+                "hora_inicio": "09:45",
+                "hora_fin": "11:15",
+                "codigo": "FP1",
+                "asignatura": "Fundamentos de Programación I",
+                "tipo": "Teoría",
+                "aula": "AULA 1.5",
+                "profesor": "",
+                "es_laboratorio": false,
+                "grupo_practicas": ""
+              },
+              {
+                "grupo": "3º",
+                "cuatrimestre": "2C",
+                "dia": "Miércoles",
+                "hora_inicio": "11:35",
+                "hora_fin": "13:05",
+                "codigo": "API",
+                "asignatura": "Aspectos Profesionales de la Informática",
+                "tipo": "Teoría",
+                "aula": "SOFTW. 5",
+                "profesor": "",
+                "es_laboratorio": false,
+                "grupo_practicas": ""
+              },
+              {
+                "grupo": "4º Tec. Información",
+                "cuatrimestre": "1C",
+                "dia": "Martes",
+                "hora_inicio": "16:00",
+                "hora_fin": "17:30",
+                "codigo": "TSW",
+                "asignatura": "Tecnologías y Sistemas Web",
+                "tipo": "Teoría",
+                "aula": "SOFTW. 4",
+                "profesor": "",
+                "es_laboratorio": false,
+                "grupo_practicas": ""
+              }
+            ]
+        """.trimIndent()
+
+        val schema = parser.parseJson(esiiJson).getOrThrow()
+        assertEquals(3, schema.years.size)
+
+        val year1 = schema.years.first { it.name == "1º" }
+        assertEquals("I (Bilingüe)", year1.groups.single().name)
+        val fp1 = year1.groups.single().subjects.single()
+        assertEquals("FP1", fp1.code)
+        assertTrue(fp1.labVariants.isEmpty())
+        assertEquals(1, fp1.theorySlots.size)
+
+        val year3 = schema.years.first { it.name == "3º" }
+        assertTrue(year3.groups.isEmpty())
+        val api = year3.subjects.single()
+        assertEquals("API", api.code)
+        assertEquals(2, api.semester)
+        assertTrue(api.labVariants.isEmpty())
+
+        val year4 = schema.years.first { it.name == "4º" }
+        assertEquals("Tec. Información", year4.groups.single().name)
+        assertEquals("TSW", year4.groups.single().subjects.single().code)
+    }
 }
