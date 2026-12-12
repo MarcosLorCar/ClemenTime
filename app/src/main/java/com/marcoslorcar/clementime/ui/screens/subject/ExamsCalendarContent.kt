@@ -46,8 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -69,9 +67,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private const val EXAM_TINT = 0.32f
-private const val PAST_EXAM_TINT = 0.16f
-private const val PAST_SATURATION = 0.20f
 private const val PAST_DATE_ALPHA = 0.64f
 private const val MONTH_DIVIDER_ALPHA = 0.65f
 
@@ -385,16 +380,28 @@ private fun ExamCalendarDayCell(
     val hasExams = day.exams.isNotEmpty()
     val clash = day.conflict == ExamConflict.SAME_TIME
     val shape = RoundedCornerShape(12.dp)
-    val textColor = when {
-        highContrast -> colors.onSurface
-        day.isPast && !hasExams -> colors.onSurface.copy(alpha = PAST_DATE_ALPHA)
-        day.isPast -> colors.onSurfaceVariant
-        else -> colors.onSurface
+    val cell = if (hasExams) {
+        remember(day, highContrast, colors) {
+            examCellColors(
+                first = Color(day.exams.first().subjectColor),
+                second = day.exams.getOrNull(1)?.let { Color(it.subjectColor) },
+                isPast = day.isPast,
+                highContrast = highContrast,
+                colors = colors
+            )
+        }
+    } else {
+        null
+    }
+    val textColor = cell?.content ?: if (day.isPast && !highContrast) {
+        colors.onSurface.copy(alpha = PAST_DATE_ALPHA)
+    } else {
+        colors.onSurface
     }
     val label = calendarDayDescription(day)
-    val decoration = if (hasExams) {
+    val decoration = if (cell != null) {
         Modifier
-            .examBackground(day, highContrast)
+            .examBackground(cell)
             .then(if (clash) Modifier.border(1.5.dp, colors.error, shape) else Modifier)
             .clickable(role = Role.Button, onClick = onClick)
     } else {
@@ -420,7 +427,8 @@ private fun ExamCalendarDayCell(
                 color = textColor
             )
             if (day.isToday) {
-                Spacer(Modifier.width(14.dp).height(2.dp).background(colors.primary, CircleShape))
+                val underline = if (highContrast && hasExams) textColor else colors.primary
+                Spacer(Modifier.width(14.dp).height(2.dp).background(underline, CircleShape))
             }
             if (hasExams) {
                 val caption = day.exams.singleOrNull()?.let { formatExamTime(it.exam.startTime) }
@@ -440,8 +448,9 @@ private fun ExamCalendarDayCell(
             Icon(
                 imageVector = Icons.Filled.Error,
                 contentDescription = null,
-                tint = colors.error,
+                tint = if (highContrast) colors.onError else colors.error,
                 modifier = Modifier.align(Alignment.TopEnd).size(14.dp)
+                    .then(if (highContrast) Modifier.background(colors.error, CircleShape) else Modifier)
             )
         }
     }
@@ -462,21 +471,10 @@ private fun calendarDayDescription(day: ExamCalendarDay): String {
     ).joinToString(", ")
 }
 
-@Composable
-private fun Modifier.examBackground(day: ExamCalendarDay, highContrast: Boolean): Modifier {
-    val colors = MaterialTheme.colorScheme
-    val base = colors.surfaceContainerLow
-    val alpha = if (day.isPast || highContrast) PAST_EXAM_TINT else EXAM_TINT
-    fun tint(exam: ExamWithSubject): Color {
-        val subject = Color(exam.subjectColor)
-        val accent = if (day.isPast) lerp(colors.onSurfaceVariant, subject, PAST_SATURATION) else subject
-        return accent.copy(alpha = alpha).compositeOver(base)
-    }
-
-    val first = tint(day.exams.first())
-    val second = day.exams.getOrNull(1)?.let(::tint) ?: return background(first)
+private fun Modifier.examBackground(cell: ExamCellColors): Modifier {
+    val second = cell.second ?: return background(cell.first)
     return background(
-        Brush.linearGradient(0f to first, 0.5f to first, 0.5f to second, 1f to second)
+        Brush.linearGradient(0f to cell.first, 0.5f to cell.first, 0.5f to second, 1f to second)
     )
 }
 

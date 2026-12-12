@@ -436,9 +436,9 @@
     <string name="exams_calendar_count">%1$d exams</string>
     <string name="whats_new_title">What\'s new</string>
     <string name="schedule_lab_badge">LAB</string>
-    <string name="whats_new_headline">Your timetable and exams at a glance</string>
-    <string name="whats_new_timetable">Class cards now show the instructor when space allows. The widget shows subject names and lets you scroll through gaps between classes.</string>
-    <string name="whats_new_body">Tap the clipboard icon in Subjects. Each marked date shows the start time or the number of exams that day. Tap it to check rooms and spot clashes.</string>
+    <string name="whats_new_exams">Tap an exam to see the time and room.</string>
+    <string name="whats_new_timetable">See who teaches each class in your timetable.</string>
+    <string name="whats_new_widget">Scroll through gaps in the widget.</string>
     <string name="whats_new_open">View exams</string>
     <string name="debug_news_preview">Preview announcement</string>
     <string name="debug_news_simulate">Simulate an update</string>
