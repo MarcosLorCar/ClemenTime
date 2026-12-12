@@ -145,6 +145,10 @@ class ExamCalendarModelsTest {
             conflictScope = allExams
         ).flatten().associateBy { it.date }
 
+        assertEquals(3L, days.getValue(singleDay).directExam?.exam?.id)
+        listOf(pastDay, sameDayDifferentTime, sameTimeDay, crossConvSameTimeDay, crossConvSameDay, hiddenOnlyConflictDay)
+            .forEach { assertEquals(null, days.getValue(it).directExam) }
+
         assertEquals(ExamConflict.NONE, days.getValue(pastDay).conflict)
         assertEquals(emptySet<Long>(), days.getValue(pastDay).sameTimeExamIds)
 

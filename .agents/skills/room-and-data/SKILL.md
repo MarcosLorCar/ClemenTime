@@ -46,3 +46,8 @@ Exam-related keys also live in DataStore:
 - `last_known_exams_hash`: SHA-256 of the last successfully reconciled `exams.json` for the linked faculty (cleared on faculty switch/unlink).
 - `exams_import_needs_sync`: Boolean recovery flag set when import-time exam sync fails so background sync retries even if `last_known_exams_hash` already matches (cleared on faculty switch/unlink).
 - `selected_exam_convocatoria`: Persisted Exams list convocatoria filter (`null`/absent = default to `Ordinaria` when present else `All`; `""` = explicit `All`; non-empty = specific convocatoria label).
+
+## Feature discovery preferences
+
+- `seen_whats_new` stores the content identifier of the acknowledged announcement. Onboarding completion writes the current identifier in the same edit so fresh installs skip it. The debug update simulation removes only this key. Keep it independent of app versions and sync hashes.
+- `seen_exam_calendar_hint` records the first tap on a marked date. It respects `onboarding_tooltips_enabled` and is cleared by `resetOnboardingAndTooltips`.

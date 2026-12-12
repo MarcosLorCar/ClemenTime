@@ -95,10 +95,19 @@ fun SubjectsScreen(
     onNavigateToSubject: (Long?) -> Unit,
     onNavigateToSchedule: (DayOfWeek, Long?) -> Unit,
     onNavigateToImport: () -> Unit,
+    openExamCalendar: Boolean,
+    onExamCalendarRequested: () -> Unit,
     viewModel: SubjectsViewModel = hiltViewModel(),
     onMenuClick: (() -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(openExamCalendar) {
+        if (openExamCalendar) {
+            viewModel.onEvent(SubjectsUiEvent.OpenExamCalendar)
+            onExamCalendarRequested()
+        }
+    }
 
     SubjectsContent(
         uiState = uiState,
@@ -392,6 +401,7 @@ fun SubjectsContent(
                 ExamsContent(
                     uiState = uiState,
                     onSelectViewMode = { onEvent(SubjectsUiEvent.SelectExamViewMode(it)) },
+                    onCalendarHintSeen = { onEvent(SubjectsUiEvent.ExamCalendarHintSeen) },
                     onSelectConvocatoria = { onEvent(SubjectsUiEvent.SelectExamConvocatoria(it)) },
                     onExamClick = { examSheetTarget = ExamSheetTarget.Detail(it) },
                     onAddExam = { examSheetTarget = ExamSheetTarget.Editor(null) },

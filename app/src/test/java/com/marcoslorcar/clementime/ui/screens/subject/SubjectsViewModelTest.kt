@@ -208,6 +208,29 @@ class SubjectsViewModelTest {
     }
 
     @Test
+    fun announcementOpensCalendarAfterLoadingAndDoesNotToggleItOff() = runTest {
+        val subject = Subject(id = 1L, name = "Álgebra", code = "ALG", color = 1, isActive = true)
+        fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(subject, emptyList()))
+        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        viewModel.onEvent(SubjectsUiEvent.OpenExamCalendar)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isExamsMode)
+        viewModel.onEvent(SubjectsUiEvent.SelectExamViewMode(ExamViewMode.LIST))
+        viewModel.onEvent(SubjectsUiEvent.OpenExamCalendar)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isExamsMode)
+        assertEquals(ExamViewMode.CALENDAR, viewModel.uiState.value.examViewMode)
+    }
+
+    @Test
+    fun announcementLeavesEmptyInstallOnSubjectSetup() = runTest {
+        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        viewModel.onEvent(SubjectsUiEvent.OpenExamCalendar)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isExamsMode)
+    }
+
+    @Test
     fun toggleExamsMode_requiresSubjectsAndClearsSelection() = runTest {
         val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
         testDispatcher.scheduler.advanceUntilIdle()

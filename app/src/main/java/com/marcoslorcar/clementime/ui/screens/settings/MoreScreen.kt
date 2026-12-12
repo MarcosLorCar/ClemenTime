@@ -34,6 +34,7 @@ import java.time.LocalTime
 
 @Composable
 fun MoreScreen(
+    onShowWhatsNew: () -> Unit,
     onNavigateToImport: () -> Unit,
     showDiffOnLaunch: Boolean = false,
     viewModel: MoreViewModel = hiltViewModel(
@@ -105,6 +106,8 @@ fun MoreScreen(
             onDebugResetHashes = viewModel::debugResetScheduleHashes,
             onDebugSimulateDiff = viewModel::debugSimulateScheduleDiff,
             onDebugResetOnboarding = viewModel::debugResetOnboardingAndTooltips,
+            onShowWhatsNew = onShowWhatsNew,
+            onDebugSimulateUpdate = viewModel::debugSimulateUpdate,
             onImportClick = onNavigateToImport
         ),
         onMenuClick = onMenuClick
@@ -132,6 +135,8 @@ internal data class MoreActions(
     val onDebugResetHashes: () -> Unit,
     val onDebugSimulateDiff: () -> Unit,
     val onDebugResetOnboarding: () -> Unit,
+    val onShowWhatsNew: () -> Unit,
+    val onDebugSimulateUpdate: (() -> Unit) -> Unit,
     val onImportClick: () -> Unit
 )
 
@@ -172,7 +177,7 @@ internal fun MoreContent(
             MoreHelpSection(uiState.onboardingTooltipsEnabled, actions.onToggleOnboardingTooltips)
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-            MoreAboutSection()
+            MoreAboutSection(actions.onShowWhatsNew)
 
             if (BuildConfig.DEBUG) {
                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -209,6 +214,8 @@ fun MoreScreenPreview() {
                 onDebugResetHashes = {},
                 onDebugSimulateDiff = {},
                 onDebugResetOnboarding = {},
+                onShowWhatsNew = {},
+                onDebugSimulateUpdate = {},
                 onImportClick = {}
             )
         )

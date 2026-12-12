@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InvertColors
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Refresh
@@ -469,9 +470,14 @@ internal fun MoreHelpSection(tooltipsEnabled: Boolean, onTooltipsChanged: (Boole
 }
 
 @Composable
-internal fun MoreAboutSection() {
+internal fun MoreAboutSection(onShowWhatsNew: () -> Unit) {
     val context = LocalContext.current
     MoreSectionTitle(R.string.about_header)
+    SettingItem(
+        icon = Icons.Default.NewReleases,
+        title = stringResource(R.string.whats_new_title),
+        onClick = onShowWhatsNew
+    )
 
     val githubRepoUrl = stringResource(R.string.github_repo_url)
     SettingItem(

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -36,6 +37,7 @@ data class SubjectsUiState(
     val isToolsVisible: Boolean = false,
     val dayStartTime: LocalTime = LocalTime.of(8, 30),
     val dayEndTime: LocalTime = LocalTime.of(21, 30),
+    val showExamCalendarHint: Boolean = false,
     val isExamsMode: Boolean = false,
     val exams: List<ExamWithSubject> = emptyList(),
     val savedExamConvocatoria: String? = null,
@@ -88,6 +90,8 @@ sealed interface SubjectsUiEvent {
     object ToggleTools : SubjectsUiEvent
     sealed interface ExamEvent : SubjectsUiEvent
     object ToggleExamsMode : ExamEvent
+    object OpenExamCalendar : ExamEvent
+    object ExamCalendarHintSeen : ExamEvent
     data class SelectExamViewMode(val mode: ExamViewMode) : ExamEvent
     data class SelectExamConvocatoria(val convocatoria: String?) : ExamEvent
     data class SaveManualExam(val draft: ExamDraft) : ExamEvent
@@ -102,7 +106,7 @@ class SubjectsViewModel @Inject constructor(
     @ApplicationContext private val context: Context? = null
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SubjectsUiState())
+    private val _uiState = MutableStateFlow(SubjectsUiState(isLoading = true))
     val uiState: StateFlow<SubjectsUiState> = _uiState.asStateFlow()
 
     init {
@@ -112,6 +116,11 @@ class SubjectsViewModel @Inject constructor(
     }
 
     private fun observeSettings() {
+        viewModelScope.launch {
+            settingsRepository.showExamCalendarHintFlow.collect { show ->
+                _uiState.update { it.copy(showExamCalendarHint = show) }
+            }
+        }
         viewModelScope.launch {
             settingsRepository.highContrastFlow.collect { hc ->
                 _uiState.update { it.copy(highContrast = hc) }
@@ -178,7 +187,6 @@ class SubjectsViewModel @Inject constructor(
 
     private fun loadSubjects() {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
             scheduleDao.getAllSubjectsWithSlots()
                 .collect { list ->
                     _uiState.update { state ->
@@ -308,6 +316,20 @@ class SubjectsViewModel @Inject constructor(
 
     private fun handleExamEvent(event: SubjectsUiEvent.ExamEvent) {
         when (event) {
+            SubjectsUiEvent.OpenExamCalendar -> viewModelScope.launch {
+                uiState.first { !it.isLoading }
+                _uiState.update {
+                    it.copy(
+                        isExamsMode = it.subjects.isNotEmpty(),
+                        examViewMode = ExamViewMode.CALENDAR,
+                        selectedSubjectIds = emptySet(),
+                        isSelectionModeForced = false
+                    )
+                }
+            }
+            SubjectsUiEvent.ExamCalendarHintSeen -> {
+                viewModelScope.launch { settingsRepository.markExamCalendarHintSeen() }
+            }
             is SubjectsUiEvent.ToggleExamsMode -> {
                 _uiState.update {
                     val nextExamsMode = if (it.isExamsMode) false else it.subjects.isNotEmpty()

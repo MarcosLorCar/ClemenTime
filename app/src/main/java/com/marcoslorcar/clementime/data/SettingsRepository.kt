@@ -46,6 +46,8 @@ open class SettingsRepository private constructor(
     private val highContrastKey = booleanPreferencesKey("high_contrast")
     private val selectedThemeKey = stringPreferencesKey("selected_theme")
     private val githubRepoBaseUrlKey = stringPreferencesKey("github_repo_base_url")
+    private val seenWhatsNewKey = stringPreferencesKey("seen_whats_new")
+    private val seenExamCalendarHintKey = booleanPreferencesKey("seen_exam_calendar_hint")
     private val isOnboardingCompletedKey = booleanPreferencesKey("is_onboarding_completed")
     private val onboardingTooltipsEnabledKey = booleanPreferencesKey("onboarding_tooltips_enabled")
     private val hasSeenImportConflictTooltipKey = booleanPreferencesKey("has_seen_import_conflict_tooltip")
@@ -221,8 +223,28 @@ open class SettingsRepository private constructor(
 
     open suspend fun setSelectedTheme(theme: String) = writePreference(selectedThemeKey, theme)
 
-    open suspend fun setOnboardingCompleted(completed: Boolean) =
-        writePreference(isOnboardingCompletedKey, completed)
+    open suspend fun setOnboardingCompleted(completed: Boolean) = editPreferences { prefs ->
+        prefs[isOnboardingCompletedKey] = completed
+        // New installations have just seen onboarding. Existing users lack this marker on upgrade.
+        if (completed) prefs[seenWhatsNewKey] = WHATS_NEW_ID
+    }
+
+    suspend fun hasPendingWhatsNew(): Boolean = readPreference(false) { prefs ->
+        prefs[isOnboardingCompletedKey] == true && prefs[seenWhatsNewKey] != WHATS_NEW_ID
+    }.first()
+
+    suspend fun markWhatsNewSeen() = writePreference(seenWhatsNewKey, WHATS_NEW_ID)
+
+    suspend fun resetWhatsNewForDebug() {
+        if (BuildConfig.DEBUG) editPreferences { it.remove(seenWhatsNewKey) }
+    }
+
+    val showExamCalendarHintFlow: Flow<Boolean>
+        get() = readPreference(false) { prefs ->
+            prefs[onboardingTooltipsEnabledKey] != false && prefs[seenExamCalendarHintKey] != true
+        }
+
+    suspend fun markExamCalendarHintSeen() = writePreference(seenExamCalendarHintKey, true)
 
     open suspend fun setOnboardingTooltipsEnabled(enabled: Boolean) =
         writePreference(onboardingTooltipsEnabledKey, enabled)
@@ -294,6 +316,7 @@ open class SettingsRepository private constructor(
     open suspend fun resetOnboardingAndTooltips() = editPreferences { preferences ->
         preferences.remove(isOnboardingCompletedKey)
         preferences.remove(onboardingTooltipsEnabledKey)
+        preferences.remove(seenExamCalendarHintKey)
         preferences.remove(hasSeenImportConflictTooltipKey)
         preferences.remove(hasSeenOptimizerTooltipKey)
         preferences.remove(hasSeenResolverPrioritiesTooltipKey)
@@ -513,6 +536,8 @@ open class SettingsRepository private constructor(
     }
 
     companion object {
+        // Change only when the bundled feature announcement changes.
+        private const val WHATS_NEW_ID = "exam_calendar_and_timetable"
         const val DEFAULT_GITHUB_REPO_BASE_URL = BuildConfig.DEFAULT_GITHUB_REPO_BASE_URL
         const val FALLBACK_GITHUB_REPO_BASE_URL = BuildConfig.FALLBACK_GITHUB_REPO_BASE_URL
 
