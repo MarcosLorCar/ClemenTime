@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
@@ -219,12 +220,12 @@ fun ScheduleWidgetContent(
             .fillMaxSize()
             .cornerRadius(16.dp)
             .background(bgColor)
-            .clickable(launchAppAction)
     ) {
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .background(headerBgColor)
+                .clickable(launchAppAction)
                 .padding(horizontal = 6.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -355,22 +356,21 @@ fun ScheduleWidgetContent(
                 item {
                     Spacer(modifier = GlanceModifier.height(3.dp))
                 }
-                timelineSegments.forEachIndexed { index, segment ->
+                timelineSegments.forEach { segment ->
                     item {
                         when (segment) {
                             is WidgetTimelineSegment.ClusterSegment -> {
                                 ClusterSegmentRow(
                                     cluster = segment.cluster,
                                     highContrast = highContrast,
+                                    isDarkTheme = isDarkTheme,
                                     launchAppAction = launchAppAction
                                 )
                             }
                             is WidgetTimelineSegment.EmptySegment -> {
                                 EmptySegmentRow(
                                     segment = segment,
-                                    isDarkTheme = isDarkTheme,
-                                    launchAppAction = launchAppAction,
-                                    isFirstSegment = index == 0
+                                    isDarkTheme = isDarkTheme
                                 )
                             }
                         }
@@ -385,20 +385,20 @@ fun ScheduleWidgetContent(
 }
 
 @Composable
-fun ClusterSegmentRow(
+private fun ClusterSegmentRow(
     cluster: TimelineCluster,
+    isDarkTheme: Boolean,
     highContrast: Boolean,
     launchAppAction: Action
 ) {
-    val durationMinutes = Duration.between(cluster.startTime, cluster.endTime).toMinutes().coerceAtLeast(30)
-    val heightDp = BLOCK_HEIGHT * (durationMinutes / 30.0).toFloat()
+    val durationMinutes = Duration.between(cluster.startTime, cluster.endTime).toMinutes().coerceAtLeast(HALF_HOUR_MINUTES)
+    val heightDp = BLOCK_HEIGHT * (durationMinutes / HALF_HOUR_MINUTES.toFloat())
 
     Box(
         modifier = GlanceModifier
             .fillMaxWidth()
             .height(heightDp + 6.dp)
-            .padding(horizontal = 6.dp, vertical = 3.dp)
-            .clickable(launchAppAction),
+            .padding(horizontal = 6.dp, vertical = 3.dp),
         contentAlignment = Alignment.TopStart
     ) {
         Row(
@@ -416,12 +416,12 @@ fun ClusterSegmentRow(
                     columnItems.forEach { (subject, slot) ->
                         val gapBeforeMinutes = Duration.between(lastEndTime, slot.startTime).toMinutes()
                         if (gapBeforeMinutes > 0) {
-                            val gapHeight = BLOCK_HEIGHT * (gapBeforeMinutes / 30.0).toFloat()
+                            val gapHeight = BLOCK_HEIGHT * (gapBeforeMinutes / HALF_HOUR_MINUTES.toFloat())
                             Spacer(modifier = GlanceModifier.height(gapHeight))
                         }
 
                         val itemDurationMinutes = Duration.between(slot.startTime, slot.endTime).toMinutes()
-                        val itemHeight = BLOCK_HEIGHT * (itemDurationMinutes / 30.0).toFloat()
+                        val itemHeight = BLOCK_HEIGHT * (itemDurationMinutes / HALF_HOUR_MINUTES.toFloat())
 
                         val rawColor = Color(subject.color)
                         val cardBgColor = if (highContrast) rawColor.copy(alpha = 0.95f) else rawColor.copy(alpha = 0.35f)
@@ -429,12 +429,12 @@ fun ClusterSegmentRow(
                         val titleTextColor = if (highContrast) {
                             if (luminance > 0.5f) Color(0xFF000000) else Color(0xFFFFFFFF)
                         } else {
-                            Color(0xFFFFFFFF)
+                            if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
                         }
                         val subTextColor = if (highContrast) {
                             titleTextColor.copy(alpha = 0.75f)
                         } else {
-                            Color(0xFFE5E5EA)
+                            if (isDarkTheme) Color(0xFFE5E5EA) else Color(0xFF343438)
                         }
 
                         Box(
@@ -445,32 +445,31 @@ fun ClusterSegmentRow(
                                 .background(cardBgColor)
                                 .clickable(launchAppAction)
                         ) {
-                            Row(
-                                modifier = GlanceModifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 10.dp, vertical = 2.dp),
+                            val layout = widgetTextLayout(itemHeight.value, LocalContext.current.resources.configuration.fontScale)
+                            val name = subject.name.ifBlank { subject.code }
+                            val group = slot.labGroupName?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
+                            val start = slot.startTime.format(widgetTimeFormatter)
+                            val end = slot.endTime.format(widgetTimeFormatter)
+                            val time = "$start – $end"
+                            Column(
+                                modifier = GlanceModifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(
-                                    modifier = GlanceModifier
-                                        .defaultWeight()
-                                        .fillMaxHeight(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-                                    Text(
-                                        text = subject.code.ifEmpty { subject.name },
-                                        maxLines = 1,
-                                        style = TextStyle(
-                                            fontWeight = FontWeight.Bold,
-                                            color = ColorProvider(day = titleTextColor, night = titleTextColor)
-                                        )
+                                Text(
+                                    text = if (layout == WidgetTextLayout.INLINE) "$time · $name$group" else name,
+                                    maxLines = layout.titleLines,
+                                    style = TextStyle(
+                                        fontSize = layout.titleSizeSp.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = ColorProvider(day = titleTextColor, night = titleTextColor)
                                     )
-                                    val labText = if (!slot.labGroupName.isNullOrEmpty()) " (${slot.labGroupName})" else ""
+                                )
+                                if (layout != WidgetTextLayout.INLINE) {
                                     Text(
-                                        text = "${slot.startTime.format(timeFormatter)} - ${slot.endTime.format(timeFormatter)}$labText",
+                                        text = "$time$group",
                                         maxLines = 1,
                                         style = TextStyle(
+                                            fontSize = layout.timeSizeSp.sp,
                                             color = ColorProvider(day = subTextColor, night = subTextColor)
                                         )
                                     )
@@ -486,68 +485,24 @@ fun ClusterSegmentRow(
     }
 }
 
+private val widgetTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
 @Composable
-fun EmptySegmentRow(
-    segment: WidgetTimelineSegment.EmptySegment,
-    isDarkTheme: Boolean = true,
-    launchAppAction: Action,
-    isFirstSegment: Boolean = false
-) {
-    val durationMinutes = Duration.between(segment.startTime, segment.endTime).toMinutes().coerceAtLeast(1)
-    val totalHeight = BLOCK_HEIGHT * (durationMinutes / 30.0).toFloat()
-    val numBlocks = (durationMinutes / 30).toInt()
+private fun EmptySegmentRow(segment: WidgetTimelineSegment.EmptySegment, isDarkTheme: Boolean) {
+    val minutes = Duration.between(segment.startTime, segment.endTime).toMinutes().coerceAtLeast(1)
+    val lineColor = if (segment.startTime.minute == 0) {
+        if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFC6C6C8)
+    } else {
+        if (isDarkTheme) Color(0xFF222224) else Color(0xFFE5E5EA)
+    }
 
-    val hourLineColor = if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFC6C6C8)
-    val halfHourLineColor = if (isDarkTheme) Color(0xFF222224) else Color(0xFFE5E5EA)
-
-    Column(
-        modifier = GlanceModifier
-            .fillMaxWidth()
-            .height(totalHeight)
-            .clickable(launchAppAction)
+    // Leave the whole row to the launcher's scrolling list, including its blank area.
+    Box(
+        modifier = GlanceModifier.fillMaxWidth()
+            .height(BLOCK_HEIGHT * (minutes / HALF_HOUR_MINUTES.toFloat()))
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.TopStart
     ) {
-        var curr = segment.startTime
-        repeat(numBlocks) { blockIndex ->
-            val isHourMark = curr.minute == 0
-
-            Box(
-                modifier = GlanceModifier
-                    .fillMaxWidth()
-                    .height(BLOCK_HEIGHT)
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.TopStart
-            ) {
-                val shouldSkipTopLine = isFirstSegment && blockIndex == 0
-                if (!shouldSkipTopLine) {
-                    Box(
-                        modifier = GlanceModifier
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(
-                                if (isHourMark) hourLineColor else halfHourLineColor
-                            )
-                    ) {}
-                }
-
-                if (blockIndex == numBlocks - 1) {
-                    val isEndHourMark = segment.endTime.minute == 0
-                    Column(
-                        modifier = GlanceModifier.fillMaxSize()
-                    ) {
-                        Spacer(modifier = GlanceModifier.defaultWeight())
-                        Box(
-                            modifier = GlanceModifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                                .background(
-                                    if (isEndHourMark) hourLineColor else halfHourLineColor
-                                )
-                        ) {}
-                    }
-                }
-            }
-
-            curr = curr.plusMinutes(30)
-        }
+        Box(modifier = GlanceModifier.fillMaxWidth().height(1.dp).background(lineColor)) {}
     }
 }

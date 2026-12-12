@@ -4,6 +4,7 @@ import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.utils.TimelineCluster
 import com.marcoslorcar.clementime.utils.groupSlotsIntoClusters
+import java.time.Duration
 import java.time.LocalTime
 
 sealed interface WidgetTimelineSegment {
@@ -30,43 +31,43 @@ sealed interface WidgetTimelineSegment {
 fun buildTimelineSegments(
     daySlots: List<Pair<Subject, ClassSlot>>
 ): List<WidgetTimelineSegment> {
-    val clusters = groupSlotsIntoClusters(daySlots)
-    // No entries means no time scope, so there is nothing to draw. Returning a full-day
-    // EmptySegment here would put a grid on a day with no classes.
-    if (clusters.isEmpty()) {
-        return emptyList()
-    }
-
-    val firstClassStart = clusters.minOf { it.startTime }
-    val lastClassEnd = clusters.maxOf { it.endTime }
-
-    // The timeline always spans exactly the classes of the day.
-    val displayStartTime = firstClassStart
-    val displayEndTime = lastClassEnd
-
     val segments = mutableListOf<WidgetTimelineSegment>()
-    var curr = displayStartTime
-
-    for (cluster in clusters) {
-        if (cluster.startTime > curr) {
-            val gapEnd = cluster.startTime.coerceAtMost(displayEndTime)
-            if (gapEnd > curr) {
-                segments.add(WidgetTimelineSegment.EmptySegment(curr, gapEnd))
-            }
+    for (cluster in groupSlotsIntoClusters(daySlots)) {
+        // Keep each free interval smaller than a launcher viewport. A single tall RemoteViews
+        // item can otherwise fill the entire list and exceed Glance's child limit.
+        var cursor = segments.lastOrNull()?.endTime ?: cluster.startTime
+        while (cursor < cluster.startTime) {
+            val minutes = Duration.between(cursor, cluster.startTime).toMinutes()
+            val end = if (minutes > HALF_HOUR_MINUTES) cursor.plusMinutes(HALF_HOUR_MINUTES) else cluster.startTime
+            segments.add(WidgetTimelineSegment.EmptySegment(cursor, end))
+            cursor = end
         }
-
-        if (curr >= displayEndTime) break
-
-        if (cluster.endTime > curr && cluster.startTime < displayEndTime) {
-            val actualClusterEnd = cluster.endTime.coerceAtMost(displayEndTime)
-            segments.add(WidgetTimelineSegment.ClusterSegment(cluster))
-            curr = actualClusterEnd
-        }
+        segments.add(WidgetTimelineSegment.ClusterSegment(cluster))
     }
-
-    if (curr < displayEndTime) {
-        segments.add(WidgetTimelineSegment.EmptySegment(curr, displayEndTime))
-    }
-
     return segments
+}
+
+internal const val HALF_HOUR_MINUTES = 30L
+
+// Leave room for TextView font padding in addition to the 2 dp vertical insets.
+internal enum class WidgetTextLayout(val titleSizeSp: Int, val titleLines: Int, val timeSizeSp: Int) {
+    INLINE(12, 1, 0),
+    COMPACT(13, 1, 12),
+    NORMAL(16, 1, 14),
+    WRAPPED(16, 2, 14)
+}
+
+private const val VERTICAL_INSETS_DP = 4f
+private const val WRAPPED_HEIGHT_SP = 64f
+private const val NORMAL_HEIGHT_SP = 44f
+private const val COMPACT_HEIGHT_SP = 35f
+
+internal fun widgetTextLayout(heightDp: Float, fontScale: Float): WidgetTextLayout {
+    val usableSp = (heightDp - VERTICAL_INSETS_DP) / fontScale
+    return when {
+        usableSp >= WRAPPED_HEIGHT_SP -> WidgetTextLayout.WRAPPED
+        usableSp >= NORMAL_HEIGHT_SP -> WidgetTextLayout.NORMAL
+        usableSp >= COMPACT_HEIGHT_SP -> WidgetTextLayout.COMPACT
+        else -> WidgetTextLayout.INLINE
+    }
 }

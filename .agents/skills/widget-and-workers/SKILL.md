@@ -34,3 +34,8 @@ Schedule update delivery is **event-driven via FCM push**, with periodic WorkMan
 - `ClemenTimeApplication` implements `Configuration.Provider` and `AndroidManifest.xml` removes `WorkManagerInitializer` from `androidx.startup.InitializationProvider`.
 - **Do not undo either configuration**: removing either causes background runs to fail silently at worker instantiation.
 - Periodic fallback uses `ensurePeriodicWorkScheduled` (`ExistingPeriodicWorkPolicy.KEEP`) so app launches do not reset the timer.
+
+## Widget timetable layout
+
+- Keep class clusters and free intervals in a single Glance `LazyColumn`. Split each free interval into non-clickable rows of at most 30 minutes. A nested column covering a long gap can exceed the RemoteViews child limit and prevent scrolling from the gap.
+- Class cards open the app. Use subject names, fall back to codes only for blank names and reserve room for time and lab group when choosing title lines. Professor names belong to the in-app timetable only.
