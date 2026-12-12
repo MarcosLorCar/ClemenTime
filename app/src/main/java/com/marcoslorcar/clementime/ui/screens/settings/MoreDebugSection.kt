@@ -22,6 +22,21 @@ import com.marcoslorcar.clementime.R
 internal fun MoreDebugSection(actions: MoreActions) {
     val context = LocalContext.current
     MoreSectionTitle(R.string.developer_settings_header)
+    SettingItem(
+        icon = Icons.Default.Info,
+        title = stringResource(R.string.debug_news_preview),
+        onClick = actions.onShowWhatsNew
+    )
+    val nextLaunchMessage = stringResource(R.string.debug_news_next_launch)
+    SettingItem(
+        icon = Icons.Default.RestartAlt,
+        title = stringResource(R.string.debug_news_simulate),
+        onClick = {
+            actions.onDebugSimulateUpdate {
+                Toast.makeText(context, nextLaunchMessage, Toast.LENGTH_LONG).show()
+            }
+        }
+    )
 
     val debugActionTriggeredMsg = stringResource(R.string.debug_action_triggered)
     var debugStatusDialogText by remember { mutableStateOf<String?>(null) }

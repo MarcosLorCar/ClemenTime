@@ -436,6 +436,15 @@
     <string name="exams_filter_all">Todos</string>
     <string name="exams_view_calendar">Calendario</string>
     <string name="exams_view_list">Lista</string>
+    <string name="exams_calendar_count">%1$d ex.</string>
+    <string name="whats_new_title">Novedades</string>
+    <string name="whats_new_headline">Tus exámenes de un vistazo</string>
+    <string name="whats_new_body">En Asignaturas, toca el icono del portapapeles. Cada fecha marcada muestra la hora de inicio o cuántos exámenes tienes ese día. Tócala para consultar las aulas y ver si coinciden.</string>
+    <string name="whats_new_open">Ver exámenes</string>
+    <string name="debug_news_preview">Previsualizar novedades</string>
+    <string name="debug_news_simulate">Simular una actualización</string>
+    <string name="debug_news_next_launch">Cierra la app desde Recientes y vuelve a abrirla para ver las novedades.</string>
+    <string name="exams_calendar_hint">Toca un día marcado para ver tus exámenes.</string>
     <string name="exams_calendar_no_exams_month">Sin exámenes este mes</string>
     <string name="exams_past_section">Exámenes pasados (%1$d)</string>
     <string name="exams_no_upcoming">No hay próximos exámenes en este filtro.</string>

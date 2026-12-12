@@ -30,11 +30,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -48,6 +51,7 @@ import com.marcoslorcar.clementime.ui.components.PageInfoFilled
 import com.marcoslorcar.clementime.ui.components.PageInfoOutlined
 import com.marcoslorcar.clementime.ui.components.ViewWeekFilled
 import com.marcoslorcar.clementime.ui.components.ViewWeekOutlined
+import com.marcoslorcar.clementime.ui.components.WhatsNewSheet
 import com.marcoslorcar.clementime.ui.navigation.AddEditSubjectRoute
 import com.marcoslorcar.clementime.ui.navigation.ConflictResolverRoute
 import com.marcoslorcar.clementime.ui.navigation.ImportRoute
@@ -66,7 +70,6 @@ import com.marcoslorcar.clementime.ui.screens.subject.SubjectsScreen
 import com.marcoslorcar.clementime.ui.theme.ClemenTimeTheme
 import com.marcoslorcar.clementime.worker.FcmTopicManager
 import com.marcoslorcar.clementime.worker.ScheduleUpdateWorker.Companion.EXTRA_SHOW_SCHEDULE_DIFF
-import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -128,10 +131,11 @@ class MainActivity : AppCompatActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
-                    if (isOnboardingCompleted != null) {
-                        key(isOnboardingCompleted) {
+                    isOnboardingCompleted?.let { completed ->
+                        key(completed) {
                             ClemenTimeApp(
-                                isOnboardingCompleted = isOnboardingCompleted!!,
+                                settingsRepository = settingsRepository,
+                                isOnboardingCompleted = completed,
                                 showScheduleDiffOnLaunch = showScheduleDiff
                             )
                         }
@@ -166,8 +170,11 @@ private fun getTabIndex(entry: NavBackStackEntry?): Int {
     } ?: -1
 }
 
+private enum class NewsState { UNCHECKED, HIDDEN, AUTOMATIC, PREVIEW }
+
 @Composable
 fun ClemenTimeApp(
+    settingsRepository: SettingsRepository,
     isOnboardingCompleted: Boolean,
     showScheduleDiffOnLaunch: Boolean = false
 ) {
@@ -223,6 +230,31 @@ fun ClemenTimeApp(
             launchSingleTop = true
             restoreState = false
         }
+    }
+
+    var news by rememberSaveable { mutableStateOf(NewsState.UNCHECKED) }
+    var openExams by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        // A schedule notification takes priority. Leave the announcement for the next launch.
+        if (news == NewsState.UNCHECKED) {
+            val pending = isOnboardingCompleted && !showScheduleDiffOnLaunch && settingsRepository.hasPendingWhatsNew()
+            news = if (pending) NewsState.AUTOMATIC else NewsState.HIDDEN
+        }
+    }
+    if (news == NewsState.AUTOMATIC || news == NewsState.PREVIEW) {
+        val dismissNews: () -> Unit = {
+            if (news == NewsState.AUTOMATIC) scope.launch { settingsRepository.markWhatsNewSeen() }
+            news = NewsState.HIDDEN
+        }
+        WhatsNewSheet(
+            onDismiss = dismissNews,
+            onOpenExams = {
+                dismissNews()
+                openExams = true
+                navigateToTab(SubjectsRoute)
+            }
+        )
     }
 
     // Held here, above the NavHost, rather than passed as route arguments - see ScheduleFocus.
@@ -373,6 +405,7 @@ fun ClemenTimeApp(
                 val route = backStackEntry.toRoute<MoreRoute>()
                 MoreScreen(
                     showDiffOnLaunch = route.showDiff,
+                    onShowWhatsNew = { news = NewsState.PREVIEW },
                     onNavigateToImport = {
                         navController.navigate(ImportRoute)
                     }
@@ -381,6 +414,8 @@ fun ClemenTimeApp(
 
             composable<SubjectsRoute> {
                 SubjectsScreen(
+                    openExamCalendar = openExams,
+                    onExamCalendarRequested = { openExams = false },
                     onNavigateToSubject = { subjectId: Long? ->
                         navController.navigate(AddEditSubjectRoute(subjectId))
                     },

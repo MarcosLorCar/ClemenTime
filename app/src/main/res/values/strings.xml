@@ -433,6 +433,15 @@
     <string name="exams_filter_all">All</string>
     <string name="exams_view_calendar">Calendar</string>
     <string name="exams_view_list">List</string>
+    <string name="exams_calendar_count">%1$d exams</string>
+    <string name="whats_new_title">What\'s new</string>
+    <string name="whats_new_headline">Your exams at a glance</string>
+    <string name="whats_new_body">Tap the clipboard icon in Subjects. Each marked date shows the start time or the number of exams that day. Tap it to check rooms and spot clashes.</string>
+    <string name="whats_new_open">View exams</string>
+    <string name="debug_news_preview">Preview announcement</string>
+    <string name="debug_news_simulate">Simulate an update</string>
+    <string name="debug_news_next_launch">Close the app from Recents and reopen it to see the announcement.</string>
+    <string name="exams_calendar_hint">Tap a marked date to see your exams.</string>
     <string name="exams_calendar_no_exams_month">No exams this month</string>
     <string name="exams_past_section">Past exams (%1$d)</string>
     <string name="exams_no_upcoming">No upcoming exams in this filter.</string>

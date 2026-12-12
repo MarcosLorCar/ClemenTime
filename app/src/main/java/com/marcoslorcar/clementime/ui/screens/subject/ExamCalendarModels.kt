@@ -25,7 +25,11 @@ data class ExamCalendarDay(
     val exams: List<ExamWithSubject>,
     val conflict: ExamConflict,
     val sameTimeExamIds: Set<Long>
-)
+) {
+    // A filter can leave one visible exam while another still conflicts with it.
+    val directExam: ExamWithSubject?
+        get() = exams.singleOrNull()?.takeIf { conflict == ExamConflict.NONE }
+}
 
 /** One entry in the dynamic multi-month vertical calendar timeline. */
 sealed interface ExamCalendarMonthItem {
@@ -156,7 +160,7 @@ private fun buildCalendarDay(
 }
 
 /**
- * Returns the initial exam date to expand in the calendar: the earliest upcoming exam date
+ * Returns the initial exam date to scroll to in the calendar: the earliest upcoming exam date
  * (`date >= today`), falling back to the most recent past exam date, or `null` when [exams] is empty.
  */
 fun initialSelectedExamDate(exams: List<ExamWithSubject>, today: LocalDate): LocalDate? =

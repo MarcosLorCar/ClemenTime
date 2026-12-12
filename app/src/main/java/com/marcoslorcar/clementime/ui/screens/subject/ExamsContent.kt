@@ -94,6 +94,7 @@ internal fun ExamsContent(
     uiState: SubjectsUiState,
     onSelectViewMode: (ExamViewMode) -> Unit,
     onSelectConvocatoria: (String?) -> Unit,
+    onCalendarHintSeen: () -> Unit,
     onExamClick: (ExamWithSubject) -> Unit,
     onAddExam: () -> Unit,
     onNavigateToImport: () -> Unit,
@@ -116,6 +117,7 @@ internal fun ExamsContent(
             uiState = uiState,
             onSelectViewMode = onSelectViewMode,
             onSelectConvocatoria = onSelectConvocatoria,
+            onCalendarHintSeen = onCalendarHintSeen,
             onExamClick = onExamClick,
             modifier = modifier
         )
@@ -127,6 +129,7 @@ private fun ExamsOverview(
     uiState: SubjectsUiState,
     onSelectViewMode: (ExamViewMode) -> Unit,
     onSelectConvocatoria: (String?) -> Unit,
+    onCalendarHintSeen: () -> Unit,
     onExamClick: (ExamWithSubject) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -151,6 +154,7 @@ private fun ExamsOverview(
         ) { viewMode ->
             when (viewMode) {
                 ExamViewMode.CALENDAR -> ExamsCalendarContent(
+                    onCalendarHintSeen = onCalendarHintSeen,
                     uiState = uiState,
                     today = today,
                     showConvocatoria = showConvocatoria,
@@ -402,7 +406,7 @@ private fun LazyListScope.examGroupItems(
 }
 
 @Composable
-private fun ExamDateSection(
+internal fun ExamDateSection(
     group: ExamDateGroup,
     today: LocalDate,
     muted: Boolean,
@@ -444,7 +448,7 @@ private fun ExamDateSection(
 }
 
 @Composable
-internal fun ExamDateHeader(
+private fun ExamDateHeader(
     date: LocalDate,
     today: LocalDate,
     muted: Boolean,
@@ -520,7 +524,7 @@ internal fun ExamConflictCue(conflict: ExamConflict, conflictCount: Int) {
 }
 
 @Composable
-internal fun ExamCard(
+private fun ExamCard(
     item: ExamWithSubject,
     showConvocatoria: Boolean,
     sameTime: Boolean,

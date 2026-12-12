@@ -1,15 +1,60 @@
 package com.marcoslorcar.clementime.data
 
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import com.marcoslorcar.clementime.BuildConfig
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.worker.FcmTopicManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsRepositoryTest {
+
+    @Test
+    fun newInstallSkipsNewsAndDebugSimulationSurvivesRestart() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        assertFalse(repository.hasPendingWhatsNew())
+        repository.setOnboardingCompleted(true)
+        assertFalse(repository.hasPendingWhatsNew())
+        repository.resetWhatsNewForDebug()
+        val reopened = SettingsRepository(store)
+        assertEquals(BuildConfig.DEBUG, reopened.hasPendingWhatsNew())
+        reopened.markWhatsNewSeen()
+        assertFalse(SettingsRepository(store).hasPendingWhatsNew())
+    }
+
+    @Test
+    fun existingInstallReceivesEachAnnouncementOnce() = runTest {
+        val store = InMemoryPreferences()
+        store.edit { it[booleanPreferencesKey("is_onboarding_completed")] = true }
+        val repository = SettingsRepository(store)
+        assertTrue(repository.hasPendingWhatsNew())
+        repository.markWhatsNewSeen()
+        assertFalse(SettingsRepository(store).hasPendingWhatsNew())
+        store.edit { it[stringPreferencesKey("seen_whats_new")] = "previous_feature" }
+        assertTrue(repository.hasPendingWhatsNew())
+    }
+
+    @Test
+    fun calendarHintRespectsHelpSettingAndFirstInteraction() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        assertTrue(repository.showExamCalendarHintFlow.first())
+        repository.setOnboardingTooltipsEnabled(false)
+        assertFalse(repository.showExamCalendarHintFlow.first())
+        repository.setOnboardingTooltipsEnabled(true)
+        repository.markExamCalendarHintSeen()
+        assertFalse(SettingsRepository(store).showExamCalendarHintFlow.first())
+        repository.resetOnboardingAndTooltips()
+        assertTrue(repository.showExamCalendarHintFlow.first())
+    }
 
     @Test
     fun examHashIsClearedWhenFacultySwitchesOrUnlinks() = runTest {

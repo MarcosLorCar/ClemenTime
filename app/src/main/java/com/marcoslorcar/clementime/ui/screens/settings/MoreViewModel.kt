@@ -382,6 +382,13 @@ class MoreViewModel @Inject constructor(
         _showDiffBottomSheet.value = true
     }
 
+    fun debugSimulateUpdate(onReady: () -> Unit) {
+        viewModelScope.launch {
+            settingsRepository.resetWhatsNewForDebug()
+            onReady()
+        }
+    }
+
     fun debugResetOnboardingAndTooltips() {
         viewModelScope.launch {
             settingsRepository.resetOnboardingAndTooltips()
