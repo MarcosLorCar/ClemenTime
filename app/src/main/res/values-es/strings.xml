@@ -438,7 +438,9 @@
     <string name="exams_view_list">Lista</string>
     <string name="exams_calendar_count">%1$d ex.</string>
     <string name="whats_new_title">Novedades</string>
-    <string name="whats_new_headline">Tus exámenes de un vistazo</string>
+    <string name="schedule_lab_badge">LAB</string>
+    <string name="whats_new_headline">Tu horario y tus exámenes de un vistazo</string>
+    <string name="whats_new_timetable">Las tarjetas de clase muestran el profesorado cuando hay espacio. En el widget verás los nombres de las asignaturas y podrás deslizar el dedo por los huecos entre clases.</string>
     <string name="whats_new_body">En Asignaturas, toca el icono del portapapeles. Cada fecha marcada muestra la hora de inicio o cuántos exámenes tienes ese día. Tócala para consultar las aulas y ver si coinciden.</string>
     <string name="whats_new_open">Ver exámenes</string>
     <string name="debug_news_preview">Previsualizar novedades</string>

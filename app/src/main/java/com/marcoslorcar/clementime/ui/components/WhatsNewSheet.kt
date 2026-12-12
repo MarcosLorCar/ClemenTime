@@ -52,6 +52,11 @@ internal fun WhatsNewSheet(onDismiss: () -> Unit, onOpenExams: () -> Unit) {
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.semantics { heading() }
             )
+            Text(
+                text = stringResource(R.string.whats_new_timetable),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Outlined.Assignment,

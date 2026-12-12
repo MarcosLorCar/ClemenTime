@@ -537,7 +537,7 @@ open class SettingsRepository private constructor(
 
     companion object {
         // Change only when the bundled feature announcement changes.
-        private const val WHATS_NEW_ID = "exam_calendar"
+        private const val WHATS_NEW_ID = "exam_calendar_and_timetable"
         const val DEFAULT_GITHUB_REPO_BASE_URL = BuildConfig.DEFAULT_GITHUB_REPO_BASE_URL
         const val FALLBACK_GITHUB_REPO_BASE_URL = BuildConfig.FALLBACK_GITHUB_REPO_BASE_URL
 

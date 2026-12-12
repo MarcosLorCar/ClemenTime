@@ -9,6 +9,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -393,135 +394,154 @@ fun ClassSlotRow(
         modifier = modifier
     ) {
         val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-    
-    val baseColor = subject.cardColor
-    val cardBgColor = if (highContrastEnabled) {
-        baseColor.copy(alpha = 0.95f)
-    } else {
-        baseColor
-    }
+        val baseColor = subject.cardColor
+        val cardBgColor = if (highContrastEnabled) {
+            baseColor.copy(alpha = 0.95f)
+        } else {
+            baseColor
+        }
 
-    val contentColor = if (highContrastEnabled) {
-        // Simple luminance check for text color
-        val luminance = 0.299 * baseColor.red + 0.587 * baseColor.green + 0.114 * baseColor.blue
-        if (luminance > 0.5) Color.Black else Color.White
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
+        val contentColor = if (highContrastEnabled) {
+            // Simple luminance check for text color
+            val luminance = 0.299 * baseColor.red + 0.587 * baseColor.green + 0.114 * baseColor.blue
+            if (luminance > 0.5) Color.Black else Color.White
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
 
-    val secondaryContentColor = if (highContrastEnabled) {
-        contentColor.copy(alpha = 0.7f)
-    } else {
-        MaterialTheme.colorScheme.secondary
-    }
+        val secondaryContentColor = if (highContrastEnabled) {
+            contentColor.copy(alpha = 0.7f)
+        } else {
+            MaterialTheme.colorScheme.secondary
+        }
 
-    val titleStyle = if (isSingle) {
-        MaterialTheme.typography.titleLarge.copy(
-            lineBreak = LineBreak.Heading
-        )
-    } else {
-        MaterialTheme.typography.titleMedium.copy(
-            lineBreak = LineBreak.Heading
-        )
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .fillMaxHeight()
-            .alpha(if (slot.isIgnored) 0.45f else 1f)
-            .combinedClickable(
-                onClick = onClickSubject,
-                onLongClick = onLongClickSubject
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .alpha(if (slot.isIgnored) 0.45f else 1f)
+                .combinedClickable(
+                    onClick = onClickSubject,
+                    onLongClick = onLongClickSubject
+                ),
+            border = if (isHighlighted) BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary) else null,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
             ),
-        border = if (isHighlighted) BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary) else null,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = cardBgColor,
-            contentColor = contentColor
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = cardBgColor,
+                contentColor = contentColor
+            ) {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val compact = maxHeight < 52.dp
+                    val verticalInset = when {
+                        compact -> 0.dp
+                        maxHeight < 90.dp -> 2.dp
+                        else -> 6.dp
+                    }
+                    val titleStyle = when {
+                        compact -> MaterialTheme.typography.bodySmall
+                        isSingle && maxHeight >= 100.dp -> MaterialTheme.typography.titleLarge
+                        else -> MaterialTheme.typography.titleMedium
+                    }.copy(lineBreak = LineBreak.Heading)
+                    val detailStyle = MaterialTheme.typography.bodySmall
+                    val professor = slot.professor?.trim()?.takeIf { it.isNotEmpty() }
+                        ?.let { stringResource(R.string.prof_prefix, it) }
+                    val codeAndGroup = listOfNotNull(subject.code, slot.labGroupName)
+                        .filter { it.isNotBlank() }.joinToString(" • ")
+                    val layout = with(LocalDensity.current) {
+                        classCardLayout(
+                            availablePx = constraints.maxHeight - 2 * verticalInset.roundToPx(),
+                            titleLinePx = titleStyle.lineHeight.roundToPx(),
+                            detailLinePx = detailStyle.lineHeight.roundToPx(),
+                            hasCode = codeAndGroup.isNotEmpty(),
+                            hasProfessor = professor != null
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = verticalInset),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        if (slot.entryType == EntryType.LAB) {
-                            Surface(
-                                color = contentColor.copy(alpha = 0.15f),
-                                shape = MaterialTheme.shapes.extraSmall,
-                            ) {
-                                Text(
-                                    text = "LAB",
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = contentColor
-                                )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(end = if (slot.isIgnored) 22.dp else 0.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (slot.entryType == EntryType.LAB) {
+                                Surface(
+                                    color = contentColor.copy(alpha = 0.15f),
+                                    shape = MaterialTheme.shapes.extraSmall
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.schedule_lab_badge),
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 2.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = contentColor,
+                                        maxLines = 1
+                                    )
+                                }
                             }
+                            Text(
+                                text = subject.name,
+                                modifier = Modifier.weight(1f),
+                                style = titleStyle,
+                                overflow = TextOverflow.Ellipsis,
+                                maxLines = layout.titleLines,
+                                color = contentColor
+                            )
                         }
 
-                        Text(
-                            text = subject.name,
-                            modifier = Modifier.weight(1f),
-                            style = titleStyle,
-                            overflow = TextOverflow.Ellipsis,
-                            maxLines = 3,
-                            color = contentColor
-                        )
+                        Column {
+                            if (layout.detailLines >= 2) {
+                                val metadata = if (layout.detailLines == 2) {
+                                    listOfNotNull(codeAndGroup.takeIf { it.isNotBlank() }, professor).joinToString(" • ")
+                                } else {
+                                    codeAndGroup
+                                }
+                                ClassDetailLine(metadata, contentColor)
+                            }
+                            if (layout.detailLines == 3 && professor != null) {
+                                ClassDetailLine(professor, contentColor)
+                            }
+                            if (layout.detailLines >= 1) {
+                                val timeRange = listOfNotNull(
+                                    "${slot.startTime.format(timeFormatter)} - ${slot.endTime.format(timeFormatter)}",
+                                    slot.classroom?.takeIf { it.isNotBlank() }
+                                ).joinToString(" • ")
+                                ClassDetailLine(timeRange, secondaryContentColor)
+                            }
+                        }
                     }
 
-                    Column {
-                        val codeAndGroup = listOfNotNull(
-                            subject.code,
-                            slot.labGroupName?.takeIf { it.isNotBlank() }
-                        ).joinToString(" • ")
-
-                        val timeRange = listOfNotNull(
-                            "${slot.startTime.format(timeFormatter)} - ${slot.endTime.format(timeFormatter)}",
-                            slot.classroom
-                        ).joinToString(" • ")
-
-                        Text(
-                            text = codeAndGroup,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = contentColor
-                        )
-
-                        Text(
-                            text = timeRange,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = secondaryContentColor,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
+                    if (slot.isIgnored) {
+                        Icon(
+                            imageVector = Icons.Default.EventBusy,
+                            contentDescription = stringResource(R.string.content_description_ignored),
+                            tint = contentColor.copy(alpha = 0.6f),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(8.dp)
+                                .size(18.dp)
                         )
                     }
-                }
-
-                if (slot.isIgnored) {
-                    Icon(
-                        imageVector = Icons.Default.EventBusy,
-                        contentDescription = stringResource(R.string.content_description_ignored),
-                        tint = contentColor.copy(alpha = 0.6f),
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp)
-                            .size(18.dp)
-                    )
                 }
             }
         }
     }
 }
+
+@Composable
+private fun ClassDetailLine(text: String, color: Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 @Composable
