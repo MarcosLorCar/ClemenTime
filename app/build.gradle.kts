@@ -138,6 +138,15 @@ android {
         unitTests.all { test ->
             test.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
         }
+        screenshotTests.create("screenshotTest") {
+            engineVersion = libs.versions.screenshotValidationApi.get()
+            targetVariants.add("debug")
+
+            dependencies {
+                implementation(libs.androidx.compose.ui.tooling)
+                implementation(libs.screenshot.validation.api)
+            }
+        }
     }
 
     compileOptions {

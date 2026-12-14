@@ -264,7 +264,7 @@ class ImportViewModelTest {
     }
 
     @Test
-    fun confirmImport_remoteFileLinksFacultyInSettings() = runTest {
+    fun confirmImport_remoteFileLinksFacultyInSettings() = runTest(testDispatcher) {
         val recordingSettings = RecordingSettingsRepositoryForImport()
         val viewModel = ImportViewModel(mockRepository, JsonScheduleParser(), null, recordingSettings)
 
@@ -305,7 +305,7 @@ class ImportViewModelTest {
     }
 
     @Test
-    fun confirmImport_switchingFacultyClearsOldSubjectsAndResetsHashesBeforeSavingNewFaculty() = runTest {
+    fun confirmImport_switchingFacultyClearsOldSubjectsAndResetsHashesBeforeSavingNewFaculty() = runTest(testDispatcher) {
         val oldEsiSubject = com.marcoslorcar.clementime.data.Subject(
             id = 50L,
             code = "IPO1",
@@ -363,7 +363,7 @@ class ImportViewModelTest {
     }
 
     @Test
-    fun confirmImport_sameFacultyDoesNotClearExistingSubjects() = runTest {
+    fun confirmImport_sameFacultyDoesNotClearExistingSubjects() = runTest(testDispatcher) {
         val existingEsi = com.marcoslorcar.clementime.data.Subject(
             id = 50L,
             code = "FP1",
@@ -415,7 +415,7 @@ class ImportViewModelTest {
     }
 
     @Test
-    fun confirmImport_remoteTrimesterFaculty_adoptsPeriodConfigBeforeSwitchingSemester() = runTest {
+    fun confirmImport_remoteTrimesterFaculty_adoptsPeriodConfigBeforeSwitchingSemester() = runTest(testDispatcher) {
         val recordingSettings = RecordingSettingsRepositoryForImport()
         val viewModel = ImportViewModel(mockRepository, JsonScheduleParser(), null, recordingSettings)
 
@@ -454,7 +454,7 @@ class ImportViewModelTest {
     }
 
     @Test
-    fun confirmImport_customImportWithHigherPeriod_autoExpandsPeriodConfig() = runTest {
+    fun confirmImport_customImportWithHigherPeriod_autoExpandsPeriodConfig() = runTest(testDispatcher) {
         val recordingSettings = RecordingSettingsRepositoryForImport()
         val viewModel = ImportViewModel(mockRepository, JsonScheduleParser(), null, recordingSettings)
 
