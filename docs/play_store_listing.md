@@ -121,6 +121,18 @@ Sin cuentas, sin rastreo y sin anuncios. Elige Servicios en línea para recibir 
 
 ## Screenshot Storyboard
 
+### Automated Generation (Compose Preview Screenshot Testing)
+
+Phone (`1080×2340`) and 10" tablet (`1920×1200`) screenshots for both `en-US` and `es-ES` can be rendered headlessly from Compose Previews in [`app/src/screenshotTest/java/com/marcoslorcar/clementime/screenshots/StoreScreenshotPreviews.kt`](../app/src/screenshotTest/java/com/marcoslorcar/clementime/screenshots/StoreScreenshotPreviews.kt):
+
+```bash
+./gradlew :app:updateDebugScreenshotTestDefaultTestSuite
+```
+
+Generated PNGs are written under `app/src/screenshotTestDefaultDebug/reference/com/marcoslorcar/clementime/screenshots/StoreScreenshotPreviewsKt/` (git-ignored) and can be copied directly to your Play Store asset folder.
+
+> **Note:** The Home Screen Widget shot (`PhoneEn06WidgetHomeScreen` / `PhoneEs06WidgetHomeScreen` in [`StoreWidgetPreview.kt`](../app/src/screenshotTest/java/com/marcoslorcar/clementime/screenshots/StoreWidgetPreview.kt)) uses the real `buildTimelineSegments` and `widgetTextLayout` engine on a clean abstract Material You home screen, so no personal phone screenshot is required.
+
 ### Guidelines
 - Capture **separate, language-consistent sets** for `en-US` and `es-ES` (never mix English and Spanish UI in the same listing).
 - Use a **uniform resolution and aspect ratio** across every phone screenshot (e.g., `1080×1920` or `1080×2400`) with clean status bars (e.g., Android Demo Mode) and no awkward word-wrapping on class cards.

@@ -59,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,9 +98,17 @@ internal fun MoreFeaturedSection(onImportClick: () -> Unit) {
             onClick = onImportClick
         )
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val isInspection = LocalInspectionMode.current
+        if (isInspection) {
+            SettingItem(
+                icon = Icons.Default.Widgets,
+                title = stringResource(R.string.setup_widget_title),
+                subtitle = stringResource(R.string.setup_widget_desc),
+                onClick = {}
+            )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val appWidgetManager = AppWidgetManager.getInstance(context)
-            if (appWidgetManager.isRequestPinAppWidgetSupported) {
+            if (appWidgetManager?.isRequestPinAppWidgetSupported == true) {
                 SettingItem(
                     icon = Icons.Default.Widgets,
                     title = stringResource(R.string.setup_widget_title),
@@ -143,7 +152,8 @@ internal fun MoreThemeSection(uiState: MoreUiState, actions: MoreActions) {
                 "light" -> false
                 else -> systemIsDark
             }
-            val previewColorScheme = if (id == "clementine" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val isInspection = LocalInspectionMode.current
+            val previewColorScheme = if (id == "clementine" && !isInspection && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (isPreviewDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
             } else {
                 getThemeColorScheme(id, isPreviewDark)

@@ -46,3 +46,6 @@ service-account*.json
 
 # Local knowledge graph output
 /graphify-out/
+
+# Generated Compose Preview Play Store screenshots (regenerate via ./gradlew :app:updateDebugScreenshotTestDefaultTestSuite)
+app/src/screenshotTestDefaultDebug/reference/

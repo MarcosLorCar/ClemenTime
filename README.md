@@ -51,7 +51,10 @@ You can also download the latest APK directly from [GitHub Releases](https://git
 
 ## Adding Your Faculty
 
-Want to add official schedule or exam support for another university or faculty? See the [Modular Schedule Pipeline Guide](docs/modular_schedule_pipeline.md) to learn how adapters and catalog entries work.
+Want official schedule and exam support for your university or faculty?
+
+* **Request it:** [Open a GitHub Issue](https://github.com/MarcosLorCar/ClemenTime/issues/new) with your university/faculty name and a link to its public timetable or exam calendar.
+* **Contribute an adapter:** Developers can add a new faculty directly via the [Modular Schedule Pipeline Guide](docs/modular_schedule_pipeline.md).
 
 ## Support & Contribution
 
