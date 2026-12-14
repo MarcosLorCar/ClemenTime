@@ -5,7 +5,7 @@
 <h1 align="center">Clemen<span style="color: #FF7A00;">Time</span></h1>
 
 <p align="center">
-  A clean, modern schedule and task planner for Android tailored for ESI students.
+  A modern, privacy-first university timetable, exam calendar, and lab optimizer for Android.
 </p>
 
 <p align="center">
@@ -19,7 +19,9 @@
 
 ## About
 
-**ClemenTime** helps ESI students organize classes and labs effortlessly. Import class schedules and resolve timetable overlaps through a reactive, privacy-conscious interface built entirely with Jetpack Compose and Material 3.
+**ClemenTime** helps university students organize classes, optimize lab and practice group selections, and keep track of exams in a clean, ad-free interface built entirely with Jetpack Compose and Material 3.
+
+Import official timetables and exam calendars directly from supported faculties — currently **ESI (Ciudad Real)** and **ESII (Albacete)** at **UCLM** — import custom JSON schedules, or build your own timetable from scratch for any university or school.
 
 ## Download
 
@@ -35,15 +37,21 @@ You can also download the latest APK directly from [GitHub Releases](https://git
 
 ## Features
 
-* **Timetable Management:** Organize daily and weekly class schedules with ease.
-* **Conflict Resolution:** Automatically detect and resolve overlapping schedule slots upon import.
-* **Home Screen Widget:** Glanceable, reactive widget displaying ongoing and upcoming events.
-* **Adaptive Layouts:** Native UI scaling for smartphones, foldables, and tablets. Eng/Esp language support.
-* **Material You Design:** Full support for Material 3 dynamic color, along with Light and Dark themes.
-* **Data Portability:** Full backup/restore capabilities with `.ics` calendar export support.
-* **Privacy First:** 100% offline functionality. No account creation, login, or analytics tracking.
+* **Timetable Management & Flexible Periods:** Daily and weekly schedule views with professor names, customizable timetable hours, a live "Now" indicator, and flexible academic periods (annual, semesters, trimesters, quarters, or up to 8 custom periods).
+* **Smart Lab & Subgroup Optimizer:** Pin mandatory groups, ignore classes you skip, and automatically compute conflict-free lab combinations ranked by maximum free days or compactness, with instant weekly previews.
+* **Exam Calendar & Agenda:** Track official synced faculty exams or add manual midterms and finals in Calendar and List views, with room/time details, countdowns, same-day conflict alerts, and high-contrast calendar mode.
+* **Multi-Faculty Catalog & Official Updates:** Import official schedules from supported faculties, load custom JSON files, or create subjects manually. Opt in to instant push alerts (FCM) with a before-and-after diff preview that protects your local edits, notes, and files.
+* **Home Screen Widget:** Glanceable timeline widget showing today's or tomorrow's classes with dynamic centering and scrollable gaps.
+* **Notes & File Attachments:** Keep subject notes, links, and local files organized inside each subject.
+* **Material You & Adaptive Layouts:** Material 3 dynamic color plus 5 curated color palettes, Light/Dark modes, high-contrast cards, English/Spanish localization, and native scaling for phones, foldables, and tablets.
+* **Export & Portability:** Export your full academic schedule to `.ics` (Google Calendar, Outlook, Apple Calendar) or save and restore complete JSON backups.
+* **Privacy First & Open Source:** No account creation, no analytics tracking, and no ads. Choose **Online Services** for official schedule sync or **Fully Offline** mode for zero background network activity.
 
 <img width="1024" height="500" alt="funciones" src="https://github.com/user-attachments/assets/981c55ea-2051-45f4-aab5-9c04ce1eb973" />
+
+## Adding Your Faculty
+
+Want to add official schedule or exam support for another university or faculty? See the [Modular Schedule Pipeline Guide](docs/modular_schedule_pipeline.md) to learn how adapters and catalog entries work.
 
 ## Support & Contribution
 
@@ -73,4 +81,5 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
 GNU General Public License for more details.
 
 You should have received a copy of the GNU General Public License
-along with this program. If not, see [https://www.gnu.org/licenses/](https://www.gnu.org/licenses/).
+along with this program. If not, see https://www.gnu.org/licenses/.
+```
