@@ -439,7 +439,7 @@ class ImportRepository @Inject constructor(
         dao.getAllSubjectsWithSlots().first().isNotEmpty()
     }
 
-    suspend fun clearAllSubjects() = withContext(Dispatchers.IO) {
+    suspend fun clearAllSubjects() {
         dao.deleteAllSubjects()
     }
 
