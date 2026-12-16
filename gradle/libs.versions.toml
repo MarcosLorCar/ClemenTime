@@ -23,7 +23,7 @@ foundationLayout = "1.11.4"
 
 runtime = "1.11.4"
 adaptive = "1.2.0"
-adaptiveNavigationSuite = "1.6.0-alpha01"
+adaptiveNavigationSuite = "1.6.0-alpha02"
 glance = "1.1.1"
 retrofit = "3.0.0"
 okhttp = "5.5.1"
