@@ -32,7 +32,7 @@ work = "2.12.0"
 hiltWork = "1.4.0"
 googleServices = "4.6.0"
 firebaseBom = "35.2.0"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.8"
 screenshotValidationApi = "0.0.1-alpha18"
 
 [libraries]
