@@ -83,10 +83,11 @@ can be retried via `retry_fcm=true` without re-syncing.
 Strict mode reports unresolved subject and professor mappings before changing
 public files. The adapter reads mappings from
 `schedules/script/adapters/esi/mappings.json` using exact or
-case/accent-normalized matches (plus unambiguous dotted professor abbreviations,
-without fuzzy or prefix guessing so new-syllabus codes never silently alias old
-subjects) and passes cleaned classroom names through. Without `--strict` it
-prompts for unresolved names.
+case/accent-normalized matches (plus unambiguous dotted professor abbreviations
+and pass-through of clean multi-word full professor names without abbreviations
+or placeholder tokens, without fuzzy or prefix guessing so new-syllabus codes
+never silently alias old subjects) and passes cleaned classroom names through.
+Without `--strict` it prompts for unresolved names.
 
 A source or parse failure preserves the prior input cache, HTTP metadata,
 periods, and indexes (exiting `1` when all selected faculties fail, or `2` on

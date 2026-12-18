@@ -13,8 +13,39 @@ def remove_accents(text: str) -> str:
     return "".join([c for c in nfkd_form if not unicodedata.combining(c)])
 
 
+_NAME_PARTICLES = frozenset({"de", "del", "la", "las", "los", "da", "do", "dos", "van", "von", "y", "i"})
+_PLACEHOLDER_TOKENS = frozenset({
+    "desconocido", "docente", "pendiente", "profesor", "profesora", "sustituta", "sustituto", "vacante",
+})
+
+
 def _normalize_lookup(text: str) -> str:
     return remove_accents(text).lower().strip(". ,")
+
+
+def _is_proper_name_token(token: str) -> bool:
+    parts = token.split("-")
+    if not parts or any(len(part) < 2 or not part.isalpha() for part in parts):
+        return False
+    if any(remove_accents(part).lower() in _PLACEHOLDER_TOKENS for part in parts):
+        return False
+    return all(part[0].isupper() and part[1:].islower() for part in parts)
+
+
+def _is_full_professor_name(prof_str: str) -> bool:
+    tokens = prof_str.split()
+    if len(tokens) < 2:
+        return False
+    proper_count = 0
+    for index, token in enumerate(tokens):
+        is_edge = index == 0 or index == len(tokens) - 1
+        if token in _NAME_PARTICLES and not is_edge:
+            continue
+        if _is_proper_name_token(token):
+            proper_count += 1
+            continue
+        return False
+    return proper_count >= 2
 
 
 class MappingResolver:
@@ -111,4 +142,8 @@ class MappingResolver:
             resolved = [self.find_mapping(token, "professors") for token in tokens]
             if all(item is not None for item in resolved):
                 return " ".join(item[1] for item in resolved if item is not None)
+
+        if _is_full_professor_name(prof_str):
+            return " ".join(tokens)
+
         return self.get_mapping(prof_str, "professors", interactive)
