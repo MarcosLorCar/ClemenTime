@@ -103,7 +103,9 @@ python -m unittest discover -s schedules/script -p "test_*.py"
 - **ESI (`uclm/esi`)**: `schedules/script/adapters/esi/config.json` stores ESI's
   faculty metadata, periods, and default TV hall URL, and
   `schedules/script/adapters/esi/mappings.json` stores subject and professor
-  mappings (`matters` and `professors`; cleaned classroom names pass through).
+  mappings (`matters` and `professors`; clean multi-word full professor names
+  and cleaned classroom names pass through, while abbreviated/unknown codes
+  still fail `--strict`).
   The adapter applies subject and professor mappings, collapses common `GENERAL`
   events, preserves sessions for each attending group, rounds end times at `:50`,
   and handles lab suffixes and TV layout fields. See the
