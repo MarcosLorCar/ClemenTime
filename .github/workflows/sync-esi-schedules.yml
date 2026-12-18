@@ -139,6 +139,9 @@ jobs:
           failed = [f for f in report.get("faculties", []) if f.get("status") == "failed"]
           print("One or more faculties failed during sync while valid faculties were published:", file=sys.stderr)
           for item in failed:
-              print(f"  - {item[\"faculty\"]} ({item.get(\"stage\")}): {item.get(\"diagnostic\")}", file=sys.stderr)
+              faculty = item.get("faculty")
+              stage = item.get("stage")
+              diagnostic = item.get("diagnostic")
+              print(f"  - {faculty} ({stage}): {diagnostic}", file=sys.stderr)
           sys.exit(1)
           ' "$RUNNER_TEMP/sync-report.json"
