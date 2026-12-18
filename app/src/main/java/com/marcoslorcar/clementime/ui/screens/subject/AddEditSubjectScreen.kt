@@ -1,6 +1,5 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -65,7 +63,6 @@ import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
 import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.theme.ClemenTimeTheme
 import com.marcoslorcar.clementime.utils.fadingEdges
-import com.marcoslorcar.clementime.utils.resolveFileName
 import java.time.DayOfWeek
 import java.time.LocalTime
 
@@ -149,7 +146,6 @@ fun AddEditSubjectContent(
     onDeleteManualExam: (Long) -> Unit = {},
     onSetRemoteExamHidden: (Long, Boolean) -> Unit = { _, _ -> }
 ) {
-    val context = LocalContext.current
     val scrollState = rememberScrollState()
     var showNotesSheet by remember { mutableStateOf(false) }
     var showManualLabTooltip by remember { mutableStateOf(false) }

@@ -94,8 +94,8 @@ fun resolveWidgetDayPillText(
     tomorrowFormat: String
 ): String {
     return when (targetDate) {
-        todayDate -> String.format(todayFormat, dayName)
-        todayDate.plusDays(1) -> String.format(tomorrowFormat, dayName)
+        todayDate -> String.format(Locale.getDefault(), todayFormat, dayName)
+        todayDate.plusDays(1) -> String.format(Locale.getDefault(), tomorrowFormat, dayName)
         else -> dayName
     }
 }

@@ -13,6 +13,7 @@ import com.marcoslorcar.clementime.data.importing.parser.parseRemoteTime
 import java.security.MessageDigest
 import java.time.DayOfWeek
 import java.time.LocalTime
+import java.util.Locale
 
 enum class DiffType { MODIFIED, ADDED, REMOVED }
 
@@ -419,7 +420,7 @@ object ScheduleDiffChecker {
             }
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(canonical.toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { "%02x".format(it) }
+        return digest.joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 
     private fun normalizeText(text: String?): String {
