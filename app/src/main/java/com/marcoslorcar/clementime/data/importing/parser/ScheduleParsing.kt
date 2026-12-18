@@ -6,6 +6,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeParseException
 
 private val labType = Regex("""\b(?:labs?|laboratorios?|laborator(?:y|ies))\b""", RegexOption.IGNORE_CASE)
+private val groupNoise = Regex("GRUPO|GRADO|BILINGÜE|BILINGUE|[ºª.\\- ]")
 private val daysByName = DayOfWeek.entries
     .associateBy { dayOfWeekToSpanish(it).uppercase() } +
     DayOfWeek.entries.associateBy { it.name } +
@@ -28,17 +29,7 @@ internal fun dayOfWeekToSpanish(day: DayOfWeek): String {
 
 internal fun normalizeGroup(group: String?): String {
     if (group.isNullOrBlank()) return ""
-    return group.uppercase()
-        .replace("GRUPO", "")
-        .replace("GRADO", "")
-        .replace("BILINGÜE", "")
-        .replace("BILINGUE", "")
-        .replace("º", "")
-        .replace("ª", "")
-        .replace("-", "")
-        .replace(".", "")
-        .replace(" ", "")
-        .trim()
+    return groupNoise.replace(group.uppercase(), "").trim()
 }
 
 internal fun parseLocalTime(time: String): LocalTime {

@@ -406,17 +406,14 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                 }
             }
 
-            val currentSubjectHashes = ScheduleDiffChecker.computeRemoteSubjectHashes(
-                existingSubjects = existingActiveSubjects,
-                remoteSlots = remoteSlots,
-                currentSemester = semester
-            )
-            val diffs = ScheduleDiffChecker.findDiffs(
+            val evaluation = ScheduleDiffChecker.evaluateRemoteSchedule(
                 existingSubjects = existingActiveSubjects,
                 remoteSlots = remoteSlots,
                 currentSemester = semester,
                 previousRemoteSubjectHashes = previousSubjectHashes
             )
+            val currentSubjectHashes = evaluation.currentSubjectHashes
+            val diffs = evaluation.diffs
 
             // The published schedule changed, but not for any subject this user follows
             // (or only for subjects whose upstream schedule didn't change since manual edits).
