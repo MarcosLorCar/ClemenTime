@@ -1,6 +1,5 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,7 +63,6 @@ import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
 import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.theme.ClemenTimeTheme
 import com.marcoslorcar.clementime.utils.fadingEdges
-import com.marcoslorcar.clementime.utils.resolveFileName
 import java.time.DayOfWeek
 import java.time.LocalTime
 

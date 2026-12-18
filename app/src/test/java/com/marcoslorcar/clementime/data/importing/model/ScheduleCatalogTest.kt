@@ -2,7 +2,6 @@ package com.marcoslorcar.clementime.data.importing.model
 
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Test
 
 class ScheduleCatalogTest {
