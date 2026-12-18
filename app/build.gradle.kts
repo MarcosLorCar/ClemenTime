@@ -165,6 +165,16 @@ detekt {
     source.setFrom(files("src/main/java"))
 }
 
+val kotlinVersion = libs.versions.kotlin.get()
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-metadata-jvm") {
+            useVersion(kotlinVersion)
+            because("Keep Hilt's annotation processor compatible with Kotlin $kotlinVersion metadata")
+        }
+    }
+}
+
 dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.compose.foundation.layout)
