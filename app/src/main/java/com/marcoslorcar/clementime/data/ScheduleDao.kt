@@ -19,6 +19,10 @@ interface ScheduleDao : ExamDao {
     @Query("SELECT * FROM subjects WHERE isActive = 1 AND semester = :semester ORDER BY name ASC")
     fun getActiveSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>>
 
+    @Transaction
+    @Query("SELECT * FROM subjects WHERE isActive = 1 ORDER BY name ASC")
+    suspend fun getAllActiveSubjectsWithSlots(): List<SubjectWithSlots>
+
     @Query("SELECT DISTINCT semester FROM subjects")
     fun observeSubjectSemesters(): Flow<List<Int>>
 

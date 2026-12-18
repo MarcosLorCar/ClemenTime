@@ -36,13 +36,16 @@ class FakeScheduleDao(
     var deleteAllSubjectsCalled = false
     var deleteSubjectsByIdsCalledWith: List<Long>? = null
     var updateSelectedLabGroupsCalledWith: Map<Long, String?>? = null
-    var getAllSubjectsWithSlotsCalls = 0
-    var observeSubjectSemestersCalls = 0
-    val activeSubjectsBySemesterCalls = mutableListOf<Int>()
     var updateSubjectActiveStatusCallCount = 0
     var upsertSubjectWithSlotsCallCount = 0
     var upsertSubjectsWithSlotsCallCount = 0
     var applySubjectSlotUpdatesCallCount = 0
+    var getAllActiveSubjectsWithSlotsCallCount = 0
+    var getActiveSubjectsWithSlotsBySemesterCallCount = 0
+    var getAllSubjectsWithSlotsBySemesterCallCount = 0
+    var getAllSubjectsWithSlotsCalls = 0
+    var observeSubjectSemestersCalls = 0
+    val activeSubjectsBySemesterCalls = mutableListOf<Int>()
 
     init {
         initialSubjects.forEach { (subject, subjectSlots) ->
@@ -145,10 +148,13 @@ class FakeScheduleDao(
         examsFlow.value = rows
     }
 
-    override fun getAllSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> =
-        subjectsFlow.map { list -> list.filter { it.subject.semester == semester } }
+    override fun getAllSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
+        getAllSubjectsWithSlotsBySemesterCallCount++
+        return subjectsFlow.map { list -> list.filter { it.subject.semester == semester } }
+    }
 
     override fun getActiveSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
+        getActiveSubjectsWithSlotsBySemesterCallCount++
         activeSubjectsBySemesterCalls.add(semester)
         return subjectsFlow.map { list -> list.filter { it.subject.semester == semester && it.subject.isActive } }
     }
@@ -156,6 +162,13 @@ class FakeScheduleDao(
     override fun observeSubjectSemesters(): Flow<List<Int>> {
         observeSubjectSemestersCalls++
         return subjectsFlow.map { list -> list.map { it.subject.semester }.distinct() }
+    }
+
+    override suspend fun getAllActiveSubjectsWithSlots(): List<SubjectWithSlots> {
+        getAllActiveSubjectsWithSlotsCallCount++
+        return subjectsFlow.value
+            .filter { it.subject.isActive }
+            .sortedBy { it.subject.name }
     }
 
     override fun getSubjectWithSlotsById(subjectId: Long): Flow<SubjectWithSlots?> {

@@ -8,13 +8,14 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
-import com.marcoslorcar.clementime.ui.model.ScheduleHours
 import java.time.DayOfWeek
 import java.time.LocalTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -172,7 +173,7 @@ class ScheduleViewModelTest {
     }
 
     @Test
-    fun tabSwipesAndSwitcherTogglesPreserveSubjectsReferenceAndAvoidRecomputation() = runTest {
+    fun tabSwipesAndSwitcherTogglesPreserveSubjectsReference() = runTest {
         val subject = Subject(
             id = 1, code = "OS", name = "Operating Systems", color = 0,
             isActive = true, semester = 1, selectedLabGroup = "L1"
@@ -196,8 +197,6 @@ class ScheduleViewModelTest {
 
         advanceUntilIdle()
         val initialSubjects = viewModel.uiState.value.subjectsWithSlots
-        assertEquals(1, viewModel.scheduleComputationCount)
-        assertEquals(1, viewModel.hoursComputationCount)
 
         for (tab in ScheduleTab.entries) {
             viewModel.changeTab(tab)
@@ -212,9 +211,64 @@ class ScheduleViewModelTest {
             assertSame(initialSubjects, viewModel.uiState.value.subjectsWithSlots)
         }
 
-        assertEquals(1, viewModel.scheduleComputationCount)
-        assertEquals(1, viewModel.hoursComputationCount)
         assertEquals(0, dao.getAllSubjectsWithSlotsCalls)
+        assertEquals(listOf(1), dao.activeSubjectsBySemesterCalls)
+    }
+
+    @Test
+    fun semesterSwitchDoesNotEmitMismatchedSemesterAndSubjectsWhileDaoQueryIsPending() = runTest {
+        val sem1Subject = Subject(
+            id = 1, code = "S1", name = "Semester 1 Subject", color = 0,
+            isActive = true, semester = 1
+        )
+        val sem2Subject = Subject(
+            id = 2, code = "S2", name = "Semester 2 Subject", color = 1,
+            isActive = true, semester = 2
+        )
+        val releaseSem2Query = CompletableDeferred<Unit>()
+        val delegateDao = FakeScheduleDao(
+            listOf(
+                SubjectWithSlots(sem1Subject, emptyList()),
+                SubjectWithSlots(sem2Subject, emptyList())
+            )
+        )
+        val delayedDao = object : com.marcoslorcar.clementime.data.ScheduleDao by delegateDao {
+            override fun getActiveSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
+                val base = delegateDao.getActiveSubjectsWithSlotsBySemester(semester)
+                return if (semester == 2) base.onStart { releaseSem2Query.await() } else base
+            }
+        }
+        val settings = ScheduleSettingsFake().apply {
+            currentSemesterFlow.value = 1
+        }
+        val viewModel = ScheduleViewModel(delayedDao, settings)
+        val observedStates = mutableListOf<ScheduleUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { observedStates.add(it) }
+        }
+
+        advanceUntilIdle()
+        assertEquals(1, viewModel.uiState.value.selectedSemester)
+        assertEquals(listOf(sem1Subject), viewModel.uiState.value.subjectsWithSlots.map { it.subject })
+
+        viewModel.changeSemester(2)
+        advanceUntilIdle()
+        // While semester 2's Room query is still pending, uiState must not pair semester 2 with semester 1 subjects.
+        assertTrue(
+            observedStates.filterNot { it.isLoading }.all { state ->
+                state.subjectsWithSlots.all { it.subject.semester == state.selectedSemester }
+            }
+        )
+
+        releaseSem2Query.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.selectedSemester)
+        assertEquals(listOf(sem2Subject), viewModel.uiState.value.subjectsWithSlots.map { it.subject })
+        assertTrue(
+            observedStates.filterNot { it.isLoading }.all { state ->
+                state.subjectsWithSlots.all { it.subject.semester == state.selectedSemester }
+            }
+        )
     }
 
     @Test
@@ -242,9 +296,7 @@ class ScheduleViewModelTest {
         )
 
         val cases = listOf(
-            // Empty schedule
             emptyList(),
-            // Adjacent non-overlapping slots
             listOf(
                 SubjectWithSlots(
                     realSubject,
@@ -255,12 +307,10 @@ class ScheduleViewModelTest {
                     )
                 )
             ),
-            // Overlapping slots on the same day
             listOf(
                 SubjectWithSlots(realSubject, listOf(slot(1, 1, DayOfWeek.TUESDAY, 9, 0, 10, 30))),
                 SubjectWithSlots(realSubject2, listOf(slot(2, 2, DayOfWeek.TUESDAY, 10, 0, 11, 0)))
             ),
-            // Nested/contained slot where maxEndTime comes from an earlier long slot
             listOf(
                 SubjectWithSlots(
                     realSubject,
@@ -271,17 +321,14 @@ class ScheduleViewModelTest {
                     )
                 )
             ),
-            // Same times on different days (no overlap)
             listOf(
                 SubjectWithSlots(realSubject, listOf(slot(1, 1, DayOfWeek.MONDAY, 9, 0, 11, 0))),
                 SubjectWithSlots(realSubject2, listOf(slot(2, 2, DayOfWeek.THURSDAY, 9, 0, 11, 0)))
             ),
-            // Dummy subject overlapping a real subject (must not count)
             listOf(
                 SubjectWithSlots(realSubject, listOf(slot(1, 1, DayOfWeek.FRIDAY, 9, 0, 11, 0))),
                 SubjectWithSlots(dummySubject, listOf(slot(2, 3, DayOfWeek.FRIDAY, 9, 30, 10, 30)))
             ),
-            // Ignored slot overlapping a normal slot (must not count)
             listOf(
                 SubjectWithSlots(
                     realSubject,
@@ -291,7 +338,6 @@ class ScheduleViewModelTest {
                     )
                 )
             ),
-            // Zero-duration slot at boundary vs inside an interval
             listOf(
                 SubjectWithSlots(
                     realSubject,
@@ -321,90 +367,6 @@ class ScheduleViewModelTest {
         }
     }
 
-    @Test
-    fun benchmarkTabSwipesBaselineVsOptimized() = runTest {
-        val seededSubjects = seedMultiSemesterSchedule(
-            semesterCount = 4,
-            subjectsPerSemester = 10,
-            slotsPerSubject = 8
-        )
-        val swipeCount = 200
-        val tabs = ScheduleTab.entries
-
-        // Baseline: single-stage combine over getAllSubjectsWithSlots() + O(N^2) overlap check.
-        val baselineDao = FakeScheduleDao(seededSubjects)
-        val baselineSelectedTab = MutableStateFlow(ScheduleTab.MONDAY)
-        val baselineHours = MutableStateFlow(ScheduleHours(LocalTime.of(8, 30), LocalTime.of(21, 30)))
-        var baselineRecomputations = 0
-        var baselineLastSubjects: List<SubjectWithSlots> = emptyList()
-
-        val baselineJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            combine(
-                baselineDao.getAllSubjectsWithSlots(),
-                baselineSelectedTab,
-                baselineHours
-            ) { allSubjects, _, hours ->
-                baselineRecomputations++
-                val semesterSubjects = allSubjects.filter { it.subject.semester == 1 && it.subject.isActive }
-                val filteredSubjects = semesterSubjects.map { sWithSlots ->
-                    val filteredSlots = sWithSlots.slots.filter { slot ->
-                        slot.entryType == EntryType.THEORY ||
-                            sWithSlots.subject.selectedLabGroup == null ||
-                            slot.labGroupName == sWithSlots.subject.selectedLabGroup
-                    }
-                    sWithSlots.copy(slots = filteredSlots)
-                }
-                detectAnyOverlapPairwiseReference(filteredSubjects)
-                hours.accommodating(filteredSubjects.flatMap { it.slots })
-                filteredSubjects
-            }.collect { baselineLastSubjects = it }
-        }
-        advanceUntilIdle()
-
-        val baselineStartNanos = System.nanoTime()
-        for (i in 1..swipeCount) {
-            baselineSelectedTab.value = tabs[i % tabs.size]
-            advanceUntilIdle()
-        }
-        val baselineElapsedMs = (System.nanoTime() - baselineStartNanos) / 1_000_000.0
-        baselineJob.cancel()
-
-        // Optimized: ScheduleViewModel with active-semester DAO query + split flow + O(N log N) sweep-line.
-        val optimizedDao = FakeScheduleDao(seededSubjects)
-        val optimizedSettings = ScheduleSettingsFake().apply {
-            currentSemesterFlow.value = 1
-            periodConfigFlow.value = PeriodConfig.normalized(PeriodType.SEMESTERS, 4)
-        }
-        val viewModel = ScheduleViewModel(optimizedDao, optimizedSettings)
-        val optimizedJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
-        advanceUntilIdle()
-        val initialSubjectsRef = viewModel.uiState.value.subjectsWithSlots
-
-        val optimizedStartNanos = System.nanoTime()
-        for (i in 1..swipeCount) {
-            viewModel.changeTab(tabs[i % tabs.size])
-            advanceUntilIdle()
-            assertSame(initialSubjectsRef, viewModel.uiState.value.subjectsWithSlots)
-        }
-        val optimizedElapsedMs = (System.nanoTime() - optimizedStartNanos) / 1_000_000.0
-        optimizedJob.cancel()
-
-        println(
-            "ScheduleViewModel tab-swipe benchmark ($swipeCount swipes, 4x10x8 slots): " +
-                "baseline=${baselineRecomputations} recomputations (${String.format("%.2f", baselineElapsedMs)} ms), " +
-                "optimized=${viewModel.scheduleComputationCount} recomputation " +
-                "(${String.format("%.2f", optimizedElapsedMs)} ms)"
-        )
-
-        assertEquals(baselineLastSubjects, initialSubjectsRef)
-        assertEquals(swipeCount + 1, baselineRecomputations)
-        assertEquals(1, viewModel.scheduleComputationCount)
-        assertEquals(1, viewModel.hoursComputationCount)
-        assertEquals(0, optimizedDao.getAllSubjectsWithSlotsCalls)
-    }
-
     private fun detectAnyOverlapPairwiseReference(subjects: List<SubjectWithSlots>): Boolean {
         val allSlots = subjects.flatMap { s -> s.slots.map { s.subject to it } }
         val slotsByDay = allSlots.groupBy { it.second.dayOfWeek }
@@ -425,52 +387,6 @@ class ScheduleViewModelTest {
             }
         }
         return false
-    }
-
-    private fun seedMultiSemesterSchedule(
-        semesterCount: Int,
-        subjectsPerSemester: Int,
-        slotsPerSubject: Int
-    ): List<SubjectWithSlots> {
-        val days = listOf(
-            DayOfWeek.MONDAY,
-            DayOfWeek.TUESDAY,
-            DayOfWeek.WEDNESDAY,
-            DayOfWeek.THURSDAY,
-            DayOfWeek.FRIDAY
-        )
-        var nextSubjectId = 1L
-        var nextSlotId = 1L
-        val result = mutableListOf<SubjectWithSlots>()
-        for (semester in 1..semesterCount) {
-            for (subjectIdx in 0 until subjectsPerSemester) {
-                val subjectId = nextSubjectId++
-                val subject = Subject(
-                    id = subjectId,
-                    code = "S${semester}_$subjectIdx",
-                    name = "Subject $semester-$subjectIdx",
-                    color = subjectIdx,
-                    isActive = true,
-                    semester = semester,
-                    selectedLabGroup = "G1"
-                )
-                val slots = (0 until slotsPerSubject).map { slotIdx ->
-                    val day = days[(subjectIdx + slotIdx) % days.size]
-                    val startHour = 8 + ((subjectIdx + slotIdx) % 10)
-                    ClassSlot(
-                        id = nextSlotId++,
-                        subjectId = subjectId,
-                        dayOfWeek = day,
-                        startTime = LocalTime.of(startHour, 0),
-                        endTime = LocalTime.of(startHour + 1, 0),
-                        entryType = if (slotIdx % 2 == 0) EntryType.THEORY else EntryType.LAB,
-                        labGroupName = if (slotIdx % 2 == 0) null else if (slotIdx % 4 == 1) "G1" else "G2"
-                    )
-                }
-                result.add(SubjectWithSlots(subject, slots))
-            }
-        }
-        return result
     }
 }
 

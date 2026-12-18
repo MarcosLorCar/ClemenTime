@@ -363,18 +363,18 @@ internal class RemoteScheduleFetcher(
         baseUrl: String,
         summary: RemoteScheduleSummary,
         apiServiceOverride: GitHubScheduleApiService? = null
-    ): Result<FlatScheduleDownload> {
+    ): Result<FlatScheduleDownload> = withContext(Dispatchers.IO) {
         val fullUrl = resolveScheduleUrl(baseUrl, summary.path)
         val rawBytes = downloadVerifiedRawSchedule(
             fullUrl = fullUrl,
             expectedHash = summary.hash,
             apiServiceOverride = apiServiceOverride
         ).getOrElse { error ->
-            return Result.failure(error)
+            return@withContext Result.failure(error)
         }
         val rawJson = rawBytes.toString(Charsets.UTF_8)
         val slots = runCatching { json.decodeFromString<List<JsonFlatSlot>>(rawJson) }.getOrDefault(emptyList())
-        return if (slots.isEmpty()) {
+        if (slots.isEmpty()) {
             Result.failure(IllegalStateException("Downloaded schedule contained no slots"))
         } else {
             Result.success(FlatScheduleDownload(summary, fullUrl, rawJson, slots))

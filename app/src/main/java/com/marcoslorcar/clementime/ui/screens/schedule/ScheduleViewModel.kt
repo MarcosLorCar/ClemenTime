@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -31,7 +32,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
-import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 
 data class ScheduleUiState(
@@ -69,11 +69,13 @@ private data class ScheduleControls(
 )
 
 private data class FilteredSemesterSchedule(
+    val semester: Int,
     val subjectsWithSlots: List<SubjectWithSlots>,
     val hasOverlaps: Boolean
 )
 
 private data class ActiveScheduleState(
+    val semester: Int,
     val subjectsWithSlots: List<SubjectWithSlots>,
     val hasOverlaps: Boolean,
     val effectiveHours: ScheduleHours
@@ -123,24 +125,16 @@ class ScheduleViewModel @Inject constructor(
         ::SchedulePeriodState
     )
 
-    private val _scheduleComputationCount = AtomicInteger(0)
-    internal val scheduleComputationCount: Int
-        get() = _scheduleComputationCount.get()
-
-    private val _hoursComputationCount = AtomicInteger(0)
-    internal val hoursComputationCount: Int
-        get() = _hoursComputationCount.get()
-
     @OptIn(ExperimentalCoroutinesApi::class)
     private val activeSemesterSubjects = period
         .map { it.selectedSemester.coerceIn(1, it.config.count) }
         .distinctUntilChanged()
         .flatMapLatest { semester ->
             scheduleDao.getActiveSubjectsWithSlotsBySemester(semester)
+                .map { semesterSubjects -> semester to semesterSubjects }
         }
 
-    private val filteredSemesterSchedule = activeSemesterSubjects.map { semesterSubjects ->
-        _scheduleComputationCount.incrementAndGet()
+    private val filteredSemesterSchedule = activeSemesterSubjects.map { (semester, semesterSubjects) ->
         val filteredSubjects = semesterSubjects.map { sWithSlots ->
             val filteredSlots = sWithSlots.slots.filter { slot ->
                 slot.entryType == EntryType.THEORY ||
@@ -150,6 +144,7 @@ class ScheduleViewModel @Inject constructor(
             sWithSlots.copy(slots = filteredSlots)
         }
         FilteredSemesterSchedule(
+            semester = semester,
             subjectsWithSlots = filteredSubjects,
             hasOverlaps = detectAnyOverlap(filteredSubjects)
         )
@@ -159,8 +154,8 @@ class ScheduleViewModel @Inject constructor(
         filteredSemesterSchedule,
         settingsRepository.scheduleHours()
     ) { filtered, hours ->
-        _hoursComputationCount.incrementAndGet()
         ActiveScheduleState(
+            semester = filtered.semester,
             subjectsWithSlots = filtered.subjectsWithSlots,
             hasOverlaps = filtered.hasOverlaps,
             effectiveHours = hours.accommodating(filtered.subjectsWithSlots.flatMap { it.slots })
@@ -169,27 +164,31 @@ class ScheduleViewModel @Inject constructor(
 
     private val scheduleData = combine(
         activeSchedule,
-        scheduleDao.observeSubjectSemesters(),
+        scheduleDao.observeSubjectSemesters().distinctUntilChanged(),
         period
     ) { active, subjectSemesters, period ->
         val effectiveSemester = period.selectedSemester.coerceIn(1, period.config.count)
-        val hasSubjectsInOtherSemesters = period.config.count > 1 && subjectSemesters.any {
-            it in 1..period.config.count && it != effectiveSemester
+        // Drop the transient emission while flatMapLatest is still loading the newly selected semester.
+        if (active.semester != effectiveSemester) {
+            null
+        } else {
+            val hasSubjectsInOtherSemesters = period.config.count > 1 && subjectSemesters.any {
+                it in 1..period.config.count && it != effectiveSemester
+            }
+            val showAutoChangeTooltip = period.config.count > 1 && (
+                period.wasAutoChanged || (hasSubjectsInOtherSemesters && !period.hasManuallyChanged)
+            )
+            ScheduleDataState(
+                effectiveSemester = effectiveSemester,
+                periodConfig = period.config,
+                subjectsWithSlots = active.subjectsWithSlots,
+                hasOverlaps = active.hasOverlaps,
+                hasAnySubjects = subjectSemesters.isNotEmpty(),
+                showAutoChangeTooltip = showAutoChangeTooltip,
+                effectiveHours = active.effectiveHours
+            )
         }
-        val showAutoChangeTooltip = period.config.count > 1 && (
-            period.wasAutoChanged || (hasSubjectsInOtherSemesters && !period.hasManuallyChanged)
-        )
-
-        ScheduleDataState(
-            effectiveSemester = effectiveSemester,
-            periodConfig = period.config,
-            subjectsWithSlots = active.subjectsWithSlots,
-            hasOverlaps = active.hasOverlaps,
-            hasAnySubjects = subjectSemesters.isNotEmpty(),
-            showAutoChangeTooltip = showAutoChangeTooltip,
-            effectiveHours = active.effectiveHours
-        )
-    }
+    }.filterNotNull()
 
     val uiState: StateFlow<ScheduleUiState> = combine(
         scheduleData,
