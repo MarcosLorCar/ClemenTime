@@ -5,6 +5,7 @@ import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
+import com.marcoslorcar.clementime.data.importing.parser.normalizeGroup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -537,4 +538,196 @@ class ScheduleDiffCheckerTest {
         assertEquals("Wednesday 08:30 - 10:00 (Room: A1.1, Prof: Prof. Ada)", en)
         assertEquals("Miércoles 08:30 - 10:00 (Aula: A1.1, Prof: Prof. Ada)", es)
     }
+
+    @Test
+    fun `evaluateRemoteSchedule deduplicates codigo+asignatura match and keeps duplicate slots`() {
+        val subject = sampleSubject.copy(code = "SO", name = "Sistemas Operativos", courseGroup = "1A")
+        val existing = slot(50L, 1L, DayOfWeek.MONDAY, "08:30", "10:00", "A1.1", "Prof. Ada")
+        val slot1 = remoteSlot("1A", "Lunes", "08:30", "10:00", "SO", "Sistemas Operativos", "A1.1", "Prof. Ada")
+        val slot2 = slot1.copy(dia = "Miércoles", horaInicio = "11:30", horaFin = "13:00", aula = "A1.2")
+        val remoteSlots = listOf(slot1, slot2, slot2.copy())
+        val subjects = listOf(SubjectWithSlots(subject, listOf(existing)))
+
+        val evaluation = ScheduleDiffChecker.evaluateRemoteSchedule(subjects, remoteSlots, currentSemester = 1)
+
+        assertEquals(2, evaluation.diffs.size)
+        assertTrue(evaluation.diffs.all { it.changeType == DiffType.ADDED })
+        assertEquals(listOf(DayOfWeek.WEDNESDAY, DayOfWeek.WEDNESDAY), evaluation.diffs.map { it.newSlot?.dayOfWeek })
+        assertEquals(
+            ScheduleDiffChecker.computeRemoteSubjectHashes(subjects, remoteSlots, currentSemester = 1),
+            evaluation.currentSubjectHashes
+        )
+    }
+
+    @Test
+    fun `findDiffs supports bidirectional substring group matching`() {
+        val narrow = sampleSubject.copy(id = 1L, code = "ALG", name = "Álgebra", courseGroup = "1A")
+        val wide = sampleSubject.copy(id = 2L, code = "CALC", name = "Cálculo", courseGroup = "1A - 1B")
+        val remoteSlots = listOf(
+            remoteSlot("Grupo 1º A - 1º B", "Lunes", "09:00", "10:30", "ALG", "Álgebra", "A1.1"),
+            remoteSlot("Grado 1.-A Bilingüe", "Martes", "10:30", "12:00", "CALC", "Cálculo", "A1.2"),
+            remoteSlot("2B", "Viernes", "12:00", "13:30", "ALG", "Álgebra", "B2.1")
+        )
+
+        val diffs = ScheduleDiffChecker.findDiffs(
+            existingSubjects = listOf(SubjectWithSlots(narrow, emptyList()), SubjectWithSlots(wide, emptyList())),
+            remoteSlots = remoteSlots,
+            currentSemester = 1
+        )
+
+        assertEquals(listOf("ALG", "CALC"), diffs.map { it.subjectCode })
+        assertEquals(listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY), diffs.map { it.newSlot?.dayOfWeek })
+    }
+
+    @Test
+    fun `findDiffs falls back to asignatura when remote or subject codigo is blank`() {
+        val byName = sampleSubject.copy(id = 1L, code = "CALC1", name = "Cálculo I", courseGroup = "1A")
+        val blankCode = sampleSubject.copy(id = 2L, code = "", name = "Física Aplicada", courseGroup = "1A")
+        val remoteSlots = listOf(
+            remoteSlot("1A", "Lunes", "08:30", "10:00", "", "Calculo I", "A1.1"),
+            remoteSlot("1A", "Jueves", "10:00", "11:30", "", "Física Aplicada", "A2.2")
+        )
+
+        val diffs = ScheduleDiffChecker.findDiffs(
+            existingSubjects = listOf(SubjectWithSlots(byName, emptyList()), SubjectWithSlots(blankCode, emptyList())),
+            remoteSlots = remoteSlots,
+            currentSemester = 1
+        )
+
+        assertEquals(listOf("CALC1", "Física Aplicada"), diffs.map { it.subjectCode })
+        assertEquals(listOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY), diffs.map { it.newSlot?.dayOfWeek })
+    }
+
+    @Test
+    fun `findDiffs filters lab slots by selectedLabGroup case-insensitively`() {
+        val subject = sampleSubject.copy(code = "EDI", name = "Estructura de Datos", selectedLabGroup = "l1")
+        val remoteSlots = listOf(
+            remoteSlot("1A", "Lunes", "09:00", "10:30", "EDI", "Estructura de Datos", "A1.1"),
+            remoteSlot("1A", "Martes", "15:00", "17:00", "EDI", "Estructura de Datos", "Lab 1", lab = "L1"),
+            remoteSlot("1A", "Miércoles", "15:00", "17:00", "EDI", "Estructura de Datos", "Lab 2", lab = "L2"),
+            remoteSlot("1A", "Jueves", "17:00", "19:00", "EDI", "Estructura de Datos", "Lab 3", lab = "")
+        )
+
+        val diffs = ScheduleDiffChecker.findDiffs(
+            existingSubjects = listOf(SubjectWithSlots(subject, emptyList())),
+            remoteSlots = remoteSlots,
+            currentSemester = 1
+        )
+
+        assertEquals(
+            listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.THURSDAY),
+            diffs.map { it.newSlot?.dayOfWeek }
+        )
+    }
+
+    @Test
+    fun `normalizeGroup strips group noise tokens and punctuation`() {
+        val cases = listOf(
+            null to "", "" to "", "   " to "", "1A" to "1A", "1º A" to "1A", "1ª B" to "1B",
+            "Grupo 1º A" to "1A", "Grado 1.-A Bilingüe" to "1A", "GRUPO 2º B BILINGUE" to "2B",
+            "  Grado 3.-C  " to "3C", "1A - 1B" to "1A1B", "\tGrupo 1ºA\n" to "1A",
+            "Grupo" to "", "Bilingüe 4ª-D." to "4D"
+        )
+        for ((input, expected) in cases) {
+            assertEquals("Mismatch for input=$input", expected, normalizeGroup(input))
+        }
+    }
+
+    @Test
+    fun `evaluateRemoteSchedule returns expected diffs and hashes across diff types`() {
+        val pro1 = sampleSubject.copy(
+            id = 1L, code = "PRO1", name = "Programación I", courseGroup = "1º A", selectedLabGroup = "L1"
+        )
+        val calc = sampleSubject.copy(id = 2L, code = "CALC", name = "Cálculo Infinitesimal", courseGroup = "1A")
+        val old1 = sampleSubject.copy(id = 3L, code = "OLD1", name = "Asignatura Antigua", courseGroup = "1A")
+        val inact = sampleSubject.copy(id = 4L, code = "INACT", name = "Inactiva", courseGroup = "1A", isActive = false)
+        val fis1 = sampleSubject.copy(id = 5L, code = "FIS1", name = "Física I", courseGroup = "1A")
+
+        val subjects = listOf(
+            SubjectWithSlots(
+                pro1,
+                listOf(
+                    slot(101L, 1L, DayOfWeek.MONDAY, "08:30", "10:00", "A1.1", "Prof. A"),
+                    slot(102L, 1L, DayOfWeek.TUESDAY, "10:00", "11:30", "A1.1", "Prof. A"),
+                    slot(103L, 1L, DayOfWeek.WEDNESDAY, "12:00", "13:30", "A1.2", "Prof. A"),
+                    slot(104L, 1L, DayOfWeek.THURSDAY, "15:00", "17:00", "Lab 1", "Prof. B", "L1"),
+                    slot(105L, 1L, DayOfWeek.FRIDAY, "08:30", "10:00", "A1.9", "Prof. A")
+                )
+            ),
+            SubjectWithSlots(calc, listOf(slot(201L, 2L, DayOfWeek.MONDAY, "11:30", "13:00", "B1.1", "Prof. C"))),
+            SubjectWithSlots(old1, listOf(slot(301L, 3L, DayOfWeek.FRIDAY, "10:00", "11:30", "C1.1"))),
+            SubjectWithSlots(inact, listOf(slot(401L, 4L, DayOfWeek.MONDAY, "08:30", "10:00", "D1.1"))),
+            SubjectWithSlots(fis1, listOf(slot(501L, 5L, DayOfWeek.FRIDAY, "18:00", "19:30", "Manual")))
+        )
+        val remoteSlots = listOf(
+            remoteSlot("Grado 1.-A Bilingüe", "Lunes", "08:30", "10:00", "PRO1", "Programación I", "A1.1", "Prof. A"),
+            remoteSlot("Grupo 1º A", "Martes", "10:00", "11:30", "PRO1", "Programación I", "A2.5", "Prof. A"),
+            remoteSlot("1A", "Jueves", "12:00", "13:30", "PRO1", "Programación I", "A1.2", "Prof. A"),
+            remoteSlot("1A", "Jueves", "15:00", "17:00", "PRO1", "Programación I", "Lab 9", "Prof. B", lab = "l1"),
+            remoteSlot("1A", "Viernes", "15:00", "17:00", "PRO1", "Programación I", "Lab 2", "Prof. B", lab = "L2"),
+            remoteSlot("1A", "Lunes", "16:00", "18:00", "PRO1", "Programación I", "Lab 4", "Prof. B", lab = "L1"),
+            remoteSlot("1A-1B", "Lunes", "11:30", "13:00", "", "Calculo Infinitesimal", "B2.2", "Prof. C"),
+            remoteSlot("1A", "Lunes", "08:30", "10:00", "OLD1", "Asignatura Antigua", "C1.1", term = "2C"),
+            remoteSlot("1A", "Miércoles", "08:30", "10:00", "FIS1", "Física I", "F1.1", "Prof. F")
+        )
+
+        val fisKey = ScheduleDiffChecker.subjectKey("FIS1", "Física I", "1A")
+        val allHashes = ScheduleDiffChecker.computeRemoteSubjectHashes(subjects, remoteSlots, currentSemester = 1)
+        val previousHashes = mapOf(fisKey to allHashes.getValue(fisKey))
+
+        val evaluation = ScheduleDiffChecker.evaluateRemoteSchedule(subjects, remoteSlots, 1, previousHashes)
+
+        assertEquals(allHashes, evaluation.currentSubjectHashes)
+        assertEquals(
+            setOf(
+                ScheduleDiffChecker.subjectKey("PRO1", "Programación I", "1º A"),
+                ScheduleDiffChecker.subjectKey("CALC", "Cálculo Infinitesimal", "1A"),
+                ScheduleDiffChecker.subjectKey("OLD1", "Asignatura Antigua", "1A"),
+                fisKey
+            ),
+            evaluation.currentSubjectHashes.keys
+        )
+        assertEquals(ScheduleDiffChecker.findDiffs(subjects, remoteSlots, 1, previousHashes), evaluation.diffs)
+        assertEquals(
+            listOf(
+                Triple("PRO1", DiffType.MODIFIED, "A2.5"),
+                Triple("PRO1", DiffType.MODIFIED, "A1.2"),
+                Triple("PRO1", DiffType.MODIFIED, "Lab 9"),
+                Triple("PRO1", DiffType.REMOVED, null),
+                Triple("PRO1", DiffType.ADDED, "Lab 4"),
+                Triple("CALC", DiffType.MODIFIED, "B2.2"),
+                Triple("OLD1", DiffType.REMOVED, null)
+            ),
+            evaluation.diffs.map { Triple(it.subjectCode, it.changeType, it.newSlot?.classroom) }
+        )
+        assertEquals(DayOfWeek.THURSDAY, evaluation.diffs[1].newSlot?.dayOfWeek)
+        assertEquals(false, evaluation.diffs[3].isSubjectMissingUpstream)
+        assertTrue(evaluation.diffs[6].isSubjectMissingUpstream)
+    }
+
+    private fun slot(
+        id: Long,
+        subjectId: Long,
+        day: DayOfWeek,
+        start: String,
+        end: String,
+        classroom: String,
+        professor: String? = null,
+        labGroup: String? = null
+    ) = ClassSlot(
+        id = id, subjectId = subjectId, dayOfWeek = day,
+        startTime = LocalTime.parse(start), endTime = LocalTime.parse(end),
+        classroom = classroom, professor = professor,
+        entryType = if (labGroup != null) EntryType.LAB else EntryType.THEORY,
+        labGroupName = labGroup
+    )
+
+    private fun remoteSlot(
+        grupo: String, dia: String, inicio: String, fin: String, codigo: String, asignatura: String,
+        aula: String, profesor: String = "", lab: String? = null, term: String = "1C"
+    ) = JsonFlatSlot(
+        grupo = grupo, cuatrimestre = term, dia = dia, horaInicio = inicio, horaFin = fin,
+        codigo = codigo, asignatura = asignatura, tipo = if (lab != null) "laboratorio" else "teoría",
+        aula = aula, profesor = profesor, esLaboratorio = lab != null, grupoPracticas = lab.orEmpty()
+    )
 }
