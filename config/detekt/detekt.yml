@@ -1,6 +1,11 @@
 config:
   validation: true
-  warningsAsErrors: false
+  warningsAsErrors: true
+
+coroutines:
+  active: true
+  SuspendFunSwallowedCancellation:
+    active: true
 
 empty-blocks:
   active: true
@@ -37,6 +42,47 @@ potential-bugs:
   UnsafeCallOnNullableType:
     active: true
 
+naming:
+  active: true
+  FunctionNaming:
+    active: true
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/commonTest/**'
+      - '**/jvmTest/**'
+      - '**/androidUnitTest/**'
+      - '**/androidInstrumentedTest/**'
+      - '**/jsTest/**'
+      - '**/iosTest/**'
+    ignoreAnnotated:
+      - Composable
+
+style:
+  active: true
+  MagicNumber:
+    active: true
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/screenshotTest/**'
+      - '**/commonTest/**'
+      - '**/jvmTest/**'
+      - '**/androidUnitTest/**'
+      - '**/androidInstrumentedTest/**'
+      - '**/jsTest/**'
+      - '**/iosTest/**'
+      - '**/*.kts'
+    ignoreAnnotated:
+      - Composable
+      - Preview
+      - PreviewTest
+  UnusedPrivateFunction:
+    active: true
+    ignoreAnnotated:
+      - Preview
+      - PreviewTest
+
 complexity:
   active: true
   CyclomaticComplexMethod:
@@ -48,6 +94,10 @@ complexity:
   LongMethod:
     active: true
     allowedLines: 150
+    ignoreAnnotated:
+      - Composable
+  LongParameterList:
+    active: true
     ignoreAnnotated:
       - Composable
   LargeClass:
@@ -62,3 +112,4 @@ complexity:
     ignoreAnnotatedFunctions:
       - Composable
       - Preview
+      - PreviewTest

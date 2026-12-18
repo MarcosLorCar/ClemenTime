@@ -157,12 +157,20 @@ android {
 }
 
 detekt {
-    buildUponDefaultConfig = false
+    buildUponDefaultConfig = true
     allRules = false
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
     baseline.set(rootProject.file("config/detekt/baseline.xml"))
     parallel = true
-    source.setFrom(files("src/main/java"))
+}
+
+afterEvaluate {
+    tasks.findByName("detektDebugScreenshotTestSourceSet")?.let { task ->
+        (task as dev.detekt.gradle.Detekt).source(files("src/screenshotTest/java"))
+    }
+    tasks.findByName("detektBaselineDebugScreenshotTestSourceSet")?.let { task ->
+        (task as dev.detekt.gradle.DetektCreateBaselineTask).source(files("src/screenshotTest/java"))
+    }
 }
 
 dependencies {
