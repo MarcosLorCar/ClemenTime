@@ -1093,6 +1093,32 @@ class ImportRepositoryTest {
             collectorJob.cancel()
         }
     }
+
+    @Test
+    fun getExistingActiveSubjects_delegatesToSqlFilteredDaoQuery() = runTest {
+        val activeSem1 = Subject(id = 1L, code = "A1", name = "Active 1", color = 0, isActive = true, semester = 1)
+        val inactiveSem1 = Subject(id = 2L, code = "I1", name = "Inactive 1", color = 0, isActive = false, semester = 1)
+        val activeSem2 = Subject(id = 3L, code = "A2", name = "Active 2", color = 0, isActive = true, semester = 2)
+        val fakeDao = FakeScheduleDao(
+            listOf(
+                SubjectWithSlots(activeSem1, emptyList()),
+                SubjectWithSlots(inactiveSem1, emptyList()),
+                SubjectWithSlots(activeSem2, emptyList())
+            )
+        )
+        val repository = ImportRepository(dao = fakeDao)
+
+        val sem1Active = repository.getExistingActiveSubjects(1)
+        assertEquals(listOf(activeSem1), sem1Active.map { it.subject })
+        assertEquals(1, fakeDao.getActiveSubjectsWithSlotsBySemesterCallCount)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsBySemesterCallCount)
+
+        val grouped = repository.getAllExistingActiveSubjectsBySemester()
+        assertEquals(setOf(1, 2), grouped.keys)
+        assertEquals(listOf(activeSem1), grouped[1]?.map { it.subject })
+        assertEquals(listOf(activeSem2), grouped[2]?.map { it.subject })
+        assertEquals(1, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+    }
 }
 
 private class HoursTrackingSettingsFake(

@@ -40,6 +40,9 @@ class FakeScheduleDao(
     var upsertSubjectWithSlotsCallCount = 0
     var upsertSubjectsWithSlotsCallCount = 0
     var applySubjectSlotUpdatesCallCount = 0
+    var getAllActiveSubjectsWithSlotsCallCount = 0
+    var getActiveSubjectsWithSlotsBySemesterCallCount = 0
+    var getAllSubjectsWithSlotsBySemesterCallCount = 0
 
     init {
         initialSubjects.forEach { (subject, subjectSlots) ->
@@ -139,11 +142,22 @@ class FakeScheduleDao(
         examsFlow.value = rows
     }
 
-    override fun getAllSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> =
-        subjectsFlow.map { list -> list.filter { it.subject.semester == semester } }
+    override fun getAllSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
+        getAllSubjectsWithSlotsBySemesterCallCount++
+        return subjectsFlow.map { list -> list.filter { it.subject.semester == semester } }
+    }
 
-    override fun getActiveSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> =
-        subjectsFlow.map { list -> list.filter { it.subject.semester == semester && it.subject.isActive } }
+    override fun getActiveSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
+        getActiveSubjectsWithSlotsBySemesterCallCount++
+        return subjectsFlow.map { list -> list.filter { it.subject.semester == semester && it.subject.isActive } }
+    }
+
+    override suspend fun getAllActiveSubjectsWithSlots(): List<SubjectWithSlots> {
+        getAllActiveSubjectsWithSlotsCallCount++
+        return subjectsFlow.value
+            .filter { it.subject.isActive }
+            .sortedBy { it.subject.name }
+    }
 
     override fun getSubjectWithSlotsById(subjectId: Long): Flow<SubjectWithSlots?> {
         val found = subjects.find { it.id == subjectId }

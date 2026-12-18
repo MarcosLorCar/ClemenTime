@@ -21,11 +21,12 @@ Schedule update delivery is **event-driven via FCM push**, with periodic WorkMan
 - `worker/ClemenTimeFirebaseMessagingService` receives high-priority data-only pushes containing per-term hashes (`hash_{term}`) and optional `hash_exams`. It checks `hash_exams` against `last_known_exams_hash` (or `exams_import_needs_sync`) and per-term hashes against `last_known_schedule_hash_$semester` for active semesters, enqueuing an expedited one-time `ScheduleUpdateWorker` when any differs.
 - `worker/ScheduleUpdateWorker` (a `@HiltWorker`) runs `performSync`:
   - Resolves the linked `(universityId, facultyId)` in `schedules_catalog.json` (falling back to `schedules_index.json` only for legacy `uclm`/`esi`).
-  - When the catalog entry includes `exams`, runs `ImportRepository.syncRemoteExams` (backed by `ExamDao.reconcileRemoteExams` / `ExamSyncReconciler`):
+  - Runs `ImportRepository.syncRemoteExams` and `performTimetableSync` concurrently in a single wave via `coroutineScope` + `async`, invoking `onExamChanges` before returning so exam notifications still fire before timetable notifications.
+  - When the catalog entry includes `exams`, `ImportRepository.syncRemoteExams` (backed by `ExamDao.reconcileRemoteExams` / `ExamSyncReconciler`):
     - Backfills exams silently when `last_known_exams_hash` is absent (e.g., upgrades) or `exams_import_needs_sync` is set.
     - On subsequent hash changes, reconciles official exams (preserving `isHidden` and all manual exams) and posts a concise notification if any **upcoming, non-hidden** official exam for an **active** subject changed `date`, `startTime`, or `rooms`.
     - `ScheduleHashMismatchException` propagates via `hasTransientMismatch` → `Result.retry()` without advancing `last_known_exams_hash` (same retry semantics as schedule downloads).
-  - Short-circuits per semester on `last_known_schedule_hash_$semester` before downloading full JSON.
+  - In `performTimetableSync`, loads active subjects for all semesters once via `ScheduleDao.getAllActiveSubjectsWithSlots()`, short-circuits per semester on `last_known_schedule_hash_$semester`, downloads changed flat schedules concurrently up to `MAX_CONCURRENT_SCHEDULE_DOWNLOADS = 4`, and evaluates diffs + writes `SettingsRepository` hashes and `RemoteScheduleCache` sequentially in `semestersToCheck` priority order.
   - Uses `ScheduleDiffChecker` + `last_remote_subject_hashes_$semester` to detect upstream changes while ignoring deliberate manual user edits, then surfaces diffs in `ScheduleDiffBottomSheet`.
 
 ### Critical Hilt Worker Constraints
