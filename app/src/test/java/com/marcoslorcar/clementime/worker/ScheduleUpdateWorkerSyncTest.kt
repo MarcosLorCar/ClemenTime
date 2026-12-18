@@ -22,12 +22,14 @@ import com.marcoslorcar.clementime.data.importing.repository.sha256
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.catalogExam
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -38,13 +40,13 @@ import retrofit2.Response
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.system.measureTimeMillis
 
 class ScheduleUpdateWorkerSyncTest {
 
     @Test
-    fun benchmark_examAndFourChangedSemestersOverlapInSingleWave() = runBlocking(Dispatchers.Default) {
+    fun performSync_overlapsExamAndChangedSemesterDownloadsInSingleWave() = runBlocking(Dispatchers.Default) {
         val subjects = (1..4).map { sem -> activeSubject(sem) }
         val dao = FakeScheduleDao(subjects, listOf(existingExam(subjects.first().subject.id)))
         val settings = SettingsRepository(InMemoryPreferences()).apply {
@@ -54,31 +56,33 @@ class ScheduleUpdateWorkerSyncTest {
             setLastKnownExamsHash("old-exam-hash")
             (1..4).forEach { setLastKnownScheduleHash(it, "old-hash-$it") }
         }
+        val examStarted = CompletableDeferred<Unit>()
+        val scheduleStarted = CompletableDeferred<Unit>()
         val api = DelayedMultiSemesterApi(
             termPayloads = (1..4).associateWith { sem -> unchangedTermJson(sem) },
             examsJson = Json.encodeToString(listOf(catalogExam)),
-            requestDelayMs = 100L
+            requestDelayMs = 0L,
+            examStartedGate = examStarted,
+            scheduleStartedGate = scheduleStarted
         )
         val repository = ImportRepository(dao = dao, apiService = api)
 
-        val elapsedMs = measureTimeMillis {
-            val result = ScheduleUpdateWorker.performSync(
+        val result = withTimeout(5_000L) {
+            ScheduleUpdateWorker.performSync(
                 context = null,
                 settingsRepository = settings,
                 importRepository = repository,
                 apiService = api
             )
-            assertTrue(result.diffs.isEmpty())
-            assertEquals(false, result.hasTransientMismatch)
         }
 
-        // Sequential execution across 1 catalog + 1 exam + 4 semesters takes >= 600ms.
-        // Single wave (catalog + max(exam, 4 parallel semesters)) finishes around ~200ms.
-        assertTrue("Expected single parallel wave (< 300ms), but took ${elapsedMs}ms", elapsedMs < 300L)
+        assertTrue(result.diffs.isEmpty())
+        assertEquals(false, result.hasTransientMismatch)
+        assertTrue("Expected exam and schedule downloads to overlap in flight", api.examOverlappedWithSchedule.get())
+        assertTrue("Expected concurrent downloads, peak was ${api.maxConcurrentDownloads.get()}", api.maxConcurrentDownloads.get() >= 2)
         assertEquals(1, dao.getAllActiveSubjectsWithSlotsCallCount)
         assertEquals(0, dao.getActiveSubjectsWithSlotsBySemesterCallCount)
         assertEquals(0, dao.getAllSubjectsWithSlotsBySemesterCallCount)
-        assertTrue("Expected concurrent downloads, peak was ${api.maxConcurrentDownloads.get()}", api.maxConcurrentDownloads.get() >= 2)
     }
 
     @Test
@@ -94,7 +98,7 @@ class ScheduleUpdateWorkerSyncTest {
         val api = DelayedMultiSemesterApi(
             termPayloads = (1..6).associateWith { sem -> unchangedTermJson(sem) },
             examsJson = null,
-            requestDelayMs = 80L
+            requestDelayMs = 60L
         )
         val repository = ImportRepository(dao = dao, apiService = api)
 
@@ -271,13 +275,17 @@ class ScheduleUpdateWorkerSyncTest {
         private val examsJson: String?,
         private val requestDelayMs: Long,
         private val extraExamDelayMs: Long = 0L,
-        private val corruptedTermIds: Set<String> = emptySet()
+        private val corruptedTermIds: Set<String> = emptySet(),
+        private val examStartedGate: CompletableDeferred<Unit>? = null,
+        private val scheduleStartedGate: CompletableDeferred<Unit>? = null
     ) : GitHubScheduleApiService {
 
         private val inFlightDownloads = AtomicInteger(0)
+        private val inFlightExamDownloads = AtomicInteger(0)
         private val inFlightScheduleDownloads = AtomicInteger(0)
         val maxConcurrentDownloads = AtomicInteger(0)
         val maxConcurrentScheduleDownloads = AtomicInteger(0)
+        val examOverlappedWithSchedule = AtomicBoolean(false)
 
         private val examsEntry = examsJson?.let {
             ExamsCatalogEntry("uclm/esii/exams.json", it.sha256(), "2099-12-01")
@@ -324,11 +332,28 @@ class ScheduleUpdateWorkerSyncTest {
             val isExam = url.contains("exams.json")
             val currentAll = inFlightDownloads.incrementAndGet()
             maxConcurrentDownloads.accumulateAndGet(currentAll, ::maxOf)
-            if (!isExam) {
+            if (isExam) {
+                inFlightExamDownloads.incrementAndGet()
+            } else {
                 val currentSched = inFlightScheduleDownloads.incrementAndGet()
                 maxConcurrentScheduleDownloads.accumulateAndGet(currentSched, ::maxOf)
             }
             try {
+                if (examStartedGate != null && scheduleStartedGate != null) {
+                    // Two-way rendezvous proves exam and schedule downloads execute concurrently
+                    // without relying on wall-clock timing thresholds.
+                    if (isExam) {
+                        examStartedGate.complete(Unit)
+                        scheduleStartedGate.await()
+                    } else {
+                        scheduleStartedGate.complete(Unit)
+                        examStartedGate.await()
+                    }
+                }
+                if (inFlightExamDownloads.get() > 0 && inFlightScheduleDownloads.get() > 0) {
+                    examOverlappedWithSchedule.set(true)
+                }
+
                 val totalDelay = requestDelayMs + if (isExam) extraExamDelayMs else 0L
                 if (totalDelay > 0L) delay(totalDelay)
 
@@ -344,7 +369,9 @@ class ScheduleUpdateWorkerSyncTest {
                 return Response.success(payload.toResponseBody())
             } finally {
                 inFlightDownloads.decrementAndGet()
-                if (!isExam) {
+                if (isExam) {
+                    inFlightExamDownloads.decrementAndGet()
+                } else {
                     inFlightScheduleDownloads.decrementAndGet()
                 }
             }

@@ -15,6 +15,8 @@ import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -851,6 +853,245 @@ class ImportRepositoryTest {
         assertEquals(0, settings.dayStartMinuteFlow.value)
         assertEquals(9, settings.dayEndHourFlow.value)
         assertEquals(30, settings.dayEndMinuteFlow.value)
+    }
+
+    @Test
+    fun importSubjects_batchesMultiSubjectWritesIntoSingleTransactionAndEmission() = runTest {
+        val existingSubject = Subject(
+            id = 5L,
+            code = "SO",
+            name = "Sistemas Operativos",
+            color = 0xFF123456.toInt(),
+            isActive = true,
+            notes = "Keep my notes",
+            semester = 1
+        )
+        val fakeDao = FakeScheduleDao(
+            initialSubjects = listOf(SubjectWithSlots(existingSubject, emptyList()))
+        )
+        val repository = ImportRepository(dao = fakeDao)
+
+        val emissions = mutableListOf<List<SubjectWithSlots>>()
+        val collectorJob = launch(Dispatchers.Unconfined) {
+            fakeDao.getAllSubjectsWithSlots().collect { emissions.add(it) }
+        }
+        try {
+            val selectedSubjects = listOf(
+                SelectedSubject(
+                    JsonSubject(
+                        code = "SO",
+                        name = "Sistemas Operativos",
+                        semester = 1,
+                        theorySlots = listOf(
+                            com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                                dayOfWeek = "MONDAY",
+                                startTime = "09:00",
+                                endTime = "10:30"
+                            )
+                        )
+                    ),
+                    "1º A"
+                ),
+                SelectedSubject(
+                    JsonSubject(
+                        code = "ALG",
+                        name = "Álgebra",
+                        semester = 1,
+                        theorySlots = listOf(
+                            com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                                dayOfWeek = "TUESDAY",
+                                startTime = "10:30",
+                                endTime = "12:00"
+                            )
+                        )
+                    ),
+                    "1º A"
+                ),
+                SelectedSubject(
+                    JsonSubject(
+                        code = "CALC",
+                        name = "Cálculo",
+                        semester = 1,
+                        theorySlots = listOf(
+                            com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                                dayOfWeek = "WEDNESDAY",
+                                startTime = "12:00",
+                                endTime = "13:30"
+                            )
+                        )
+                    ),
+                    "1º A"
+                )
+            )
+
+            repository.importSubjects(selectedSubjects)
+
+            assertEquals(1, fakeDao.upsertSubjectsWithSlotsCallCount)
+            assertEquals(0, fakeDao.upsertSubjectWithSlotsCallCount)
+            assertEquals(3, fakeDao.upsertedSubjects.size)
+            assertEquals(listOf("SO", "ALG", "CALC"), fakeDao.upsertedSubjects.map { it.first.code })
+            assertEquals("Expected initial emission plus exactly one batch emission", 2, emissions.size)
+            assertEquals(3, emissions.last().size)
+            val updatedSo = emissions.last().single { it.subject.code == "SO" }
+            assertEquals(5L, updatedSo.subject.id)
+            assertEquals("Keep my notes", updatedSo.subject.notes)
+            assertEquals(1, updatedSo.slots.size)
+        } finally {
+            collectorJob.cancel()
+        }
+    }
+
+    @Test
+    fun importSubjects_emptySelectionSkipsBatchWriteAndEmission() = runTest {
+        val fakeDao = FakeScheduleDao()
+        val repository = ImportRepository(dao = fakeDao)
+
+        val emissions = mutableListOf<List<SubjectWithSlots>>()
+        val collectorJob = launch(Dispatchers.Unconfined) {
+            fakeDao.getAllSubjectsWithSlots().collect { emissions.add(it) }
+        }
+        try {
+            repository.importSubjects(emptyList())
+
+            assertEquals(0, fakeDao.upsertSubjectsWithSlotsCallCount)
+            assertEquals(0, fakeDao.upsertSubjectWithSlotsCallCount)
+            assertEquals(1, emissions.size)
+        } finally {
+            collectorJob.cancel()
+        }
+    }
+
+    @Test
+    fun applySlotDiffs_batchesMixedUpdatesAndDeactivationsIntoSingleTransactionAndEmission() = runTest {
+        val ignoredSlot = ClassSlot(
+            id = 100L,
+            subjectId = 10L,
+            dayOfWeek = java.time.DayOfWeek.MONDAY,
+            startTime = java.time.LocalTime.of(9, 0),
+            endTime = java.time.LocalTime.of(10, 30),
+            entryType = EntryType.THEORY,
+            isIgnored = true
+        )
+        val subj1 = Subject(
+            id = 10L,
+            code = "SO",
+            name = "Sistemas Operativos",
+            color = 0xFF4CAF50.toInt(),
+            courseGroup = "1A",
+            isActive = true,
+            semester = 1
+        )
+        val subj2 = Subject(
+            id = 20L,
+            code = "ALG",
+            name = "Álgebra",
+            color = 0xFF2196F3.toInt(),
+            courseGroup = "1A",
+            isActive = true,
+            semester = 1
+        )
+        val archivedSubject = Subject(
+            id = 30L,
+            code = "OLD",
+            name = "Asignatura Antigua",
+            color = 0xFFFF9800.toInt(),
+            courseGroup = "1A",
+            isActive = true,
+            notes = "Keep archived notes",
+            semester = 1
+        )
+        val archivedSlot = ClassSlot(
+            id = 300L,
+            subjectId = 30L,
+            dayOfWeek = java.time.DayOfWeek.FRIDAY,
+            startTime = java.time.LocalTime.of(12, 0),
+            endTime = java.time.LocalTime.of(13, 30),
+            entryType = EntryType.THEORY
+        )
+        val fakeDao = FakeScheduleDao(
+            initialSubjects = listOf(
+                SubjectWithSlots(subj1, listOf(ignoredSlot)),
+                SubjectWithSlots(subj2, emptyList()),
+                SubjectWithSlots(archivedSubject, listOf(archivedSlot))
+            )
+        )
+        val repository = ImportRepository(dao = fakeDao)
+
+        val remoteSlots = listOf(
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "1C",
+                dia = "Lunes",
+                horaInicio = "09:00",
+                horaFin = "10:30",
+                codigo = "SO",
+                asignatura = "Sistemas Operativos",
+                tipo = "teoría",
+                aula = "A1.2"
+            ),
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "1C",
+                dia = "Martes",
+                horaInicio = "10:30",
+                horaFin = "12:00",
+                codigo = "ALG",
+                asignatura = "Álgebra",
+                tipo = "teoría",
+                aula = "B2.1"
+            )
+        )
+        val diffs = listOf(
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "SO",
+                subjectName = "Sistemas Operativos",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                subjectKey = ScheduleDiffChecker.subjectKey("SO", "Sistemas Operativos", "1A")
+            ),
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "ALG",
+                subjectName = "Álgebra",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.ADDED,
+                subjectKey = ScheduleDiffChecker.subjectKey("ALG", "Álgebra", "1A")
+            ),
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "OLD",
+                subjectName = "Asignatura Antigua",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.REMOVED,
+                subjectKey = ScheduleDiffChecker.subjectKey("OLD", "Asignatura Antigua", "1A"),
+                isSubjectMissingUpstream = true
+            )
+        )
+
+        val emissions = mutableListOf<List<SubjectWithSlots>>()
+        val collectorJob = launch(Dispatchers.Unconfined) {
+            fakeDao.getAllSubjectsWithSlots().collect { emissions.add(it) }
+        }
+        try {
+            val applied = repository.applySlotDiffs(
+                diffs = diffs,
+                remoteSlots = remoteSlots,
+                semester = 1
+            )
+
+            assertEquals(3, applied)
+            assertEquals(1, fakeDao.applySubjectSlotUpdatesCallCount)
+            assertEquals(0, fakeDao.upsertSubjectWithSlotsCallCount)
+            assertEquals(0, fakeDao.updateSubjectActiveStatusCallCount)
+            assertEquals(2, fakeDao.upsertedSubjects.size)
+            assertEquals(false, fakeDao.updatedActiveStatus[30L])
+            assertEquals("Expected initial emission plus exactly one batch emission", 2, emissions.size)
+
+            val finalByCode = emissions.last().associateBy { it.subject.code }
+            assertEquals(true, finalByCode.getValue("SO").slots.single().isIgnored)
+            assertEquals("A1.2", finalByCode.getValue("SO").slots.single().classroom)
+            assertEquals("B2.1", finalByCode.getValue("ALG").slots.single().classroom)
+            assertEquals(false, finalByCode.getValue("OLD").subject.isActive)
+            assertEquals("Keep archived notes", finalByCode.getValue("OLD").subject.notes)
+            assertEquals(1, finalByCode.getValue("OLD").slots.size)
+        } finally {
+            collectorJob.cancel()
+        }
     }
 
     @Test
