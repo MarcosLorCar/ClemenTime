@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +53,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.EntryType
@@ -78,6 +82,9 @@ import java.time.LocalTime
 import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+private val NOW_LINE_TICK_INTERVAL = 30.seconds
 
 @Composable
 fun ScheduleScreen(
@@ -192,11 +199,17 @@ fun ScheduleContent(
         }
     }
 
-    var currentTime by remember { mutableStateOf(LocalTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay((1000 * 30).milliseconds)
-            currentTime = LocalTime.now()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val currentTimeState = remember { mutableStateOf(LocalTime.now()) }
+    val currentTimeProvider = remember { { currentTimeState.value } }
+    LaunchedEffect(uiState.showNowLine, lifecycleOwner) {
+        if (!uiState.showNowLine) return@LaunchedEffect
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            currentTimeState.value = LocalTime.now()
+            while (true) {
+                delay(NOW_LINE_TICK_INTERVAL)
+                currentTimeState.value = LocalTime.now()
+            }
         }
     }
 
@@ -355,7 +368,11 @@ fun ScheduleContent(
         },
         floatingActionButton = {
             val isWeekday = today != DayOfWeek.SATURDAY && today != DayOfWeek.SUNDAY
-            val isWithinTimelineRange = currentTime in uiState.dayStartTime..uiState.dayEndTime
+            val isWithinTimelineRange by remember(uiState.dayStartTime, uiState.dayEndTime, currentTimeProvider) {
+                derivedStateOf {
+                    currentTimeProvider() in uiState.dayStartTime..uiState.dayEndTime
+                }
+            }
             
             val shouldShowFab = uiState.showNowLine && 
                               isWeekday && 
@@ -456,7 +473,8 @@ fun ScheduleContent(
                         if (subjectWithSlots != null && slot != null) {
                             selectedSlotForSheet = subjectWithSlots.subject to slot.toUiModel()
                         }
-                    }
+                    },
+                    currentTimeProvider = currentTimeProvider
                 )
             }
         }

@@ -33,13 +33,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,6 +50,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,7 +67,6 @@ import com.marcoslorcar.clementime.utils.DAY_END_TIME
 import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.utils.TimelineCluster
 import com.marcoslorcar.clementime.utils.groupSlotsIntoClusters
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.Duration
@@ -73,7 +76,6 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 
 private val MINUTE_HEIGHT: Dp = 1.4.dp
 
@@ -84,6 +86,20 @@ private val BOTTOM_TIMELINE_PADDING: Dp = 16.dp
 
 private val DIVIDER_THICKNESS: Dp = 1.dp
 private val SLOT_GAP: Dp = 3.dp
+
+private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
+internal const val NOW_LINE_TEST_TAG = "schedule_now_line"
+
+internal data class ScheduleTimelineRecompositionTracker(
+    val onTimelineComposed: () -> Unit = {},
+    val onHourGridComposed: () -> Unit = {},
+    val onClassSlotComposed: () -> Unit = {},
+    val onNowLineComposed: () -> Unit = {},
+)
+
+internal val LocalScheduleTimelineRecompositionTracker =
+    staticCompositionLocalOf<ScheduleTimelineRecompositionTracker?> { null }
 
 @Composable
 fun ScheduleTimeline(
@@ -100,23 +116,19 @@ fun ScheduleTimeline(
     onNearNowChanged: (Boolean) -> Unit = {},
     onClickSubject: (Long, Long) -> Unit,
     onLongClickSubject: (Long, Long) -> Unit = { _, _ -> },
+    currentTimeProvider: () -> LocalTime = { LocalTime.now() },
 ) {
+    LocalScheduleTimelineRecompositionTracker.current?.let { tracker ->
+        SideEffect { tracker.onTimelineComposed() }
+    }
+
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
 
     val totalMinutes = Duration.between(startTime, endTime).toMinutes().toInt().coerceAtLeast(1)
     val totalHeight = MINUTE_HEIGHT * totalMinutes
 
-    var currentTime by remember { mutableStateOf(LocalTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay((1000 * 30).milliseconds) // Update every 30 seconds
-            currentTime = LocalTime.now()
-        }
-    }
-
     val isToday = dayOfWeek == java.time.LocalDate.now().dayOfWeek
-    val isWithinTimeRange = currentTime in startTime..endTime
 
     var viewportHeightPx by remember { mutableIntStateOf(0) }
     var hasAutoScrolled by remember { mutableStateOf(false) }
@@ -124,29 +136,38 @@ fun ScheduleTimeline(
     // regardless of how many times the effect's other keys settle.
     var lastHighlightScrolledId by remember { mutableStateOf<Long?>(null) }
 
-    val isNearNow by remember {
+    val isNearNowState = remember(showNowLine, startTime, endTime, isToday, density, currentTimeProvider) {
         derivedStateOf {
-            if (viewportHeightPx == 0 || !isToday || !isWithinTimeRange) {
+            if (!showNowLine || viewportHeightPx == 0 || !isToday) {
                 false
             } else {
-                val nowMinutes = Duration.between(startTime, currentTime).toMinutes().toInt()
-                val nowLinePosPx = with(density) { (MINUTE_HEIGHT * nowMinutes).toPx() + TOP_TIMELINE_PADDING.toPx() }
-                val centeredPosPx = nowLinePosPx - (viewportHeightPx / 2)
-                val diff = abs(scrollState.value - centeredPosPx)
+                val now = currentTimeProvider()
+                if (now !in startTime..endTime) {
+                    false
+                } else {
+                    val nowMinutes = Duration.between(startTime, now).toMinutes().toInt()
+                    val nowLinePosPx = with(density) { (MINUTE_HEIGHT * nowMinutes).toPx() + TOP_TIMELINE_PADDING.toPx() }
+                    val centeredPosPx = nowLinePosPx - (viewportHeightPx / 2)
+                    val diff = abs(scrollState.value - centeredPosPx)
 
-                diff < (viewportHeightPx * 0.15f) // 15% threshold for better feel
+                    diff < (viewportHeightPx * 0.15f) // 15% threshold for better feel
+                }
             }
         }
     }
 
-    LaunchedEffect(isNearNow) {
-        onNearNowChanged(isNearNow)
+    val currentOnNearNowChanged by rememberUpdatedState(onNearNowChanged)
+    LaunchedEffect(isNearNowState) {
+        snapshotFlow { isNearNowState.value }.collect { nearNow ->
+            currentOnNearNowChanged(nearNow)
+        }
     }
 
     // Function to perform the scroll to now
     val scrollToNow = suspend {
-        if (isWithinTimeRange && viewportHeightPx > 0) {
-            val nowMinutes = Duration.between(startTime, currentTime).toMinutes().toInt()
+        val now = currentTimeProvider()
+        if (now in startTime..endTime && viewportHeightPx > 0) {
+            val nowMinutes = Duration.between(startTime, now).toMinutes().toInt()
             val nowLinePosPx = with(density) { (MINUTE_HEIGHT * nowMinutes).toPx() + TOP_TIMELINE_PADDING.toPx() }
             val targetPx = (nowLinePosPx - (viewportHeightPx / 2)).toInt().coerceAtLeast(0)
             scrollState.animateScrollTo(targetPx)
@@ -203,6 +224,7 @@ fun ScheduleTimeline(
         // Never fight an explicit highlight; the effect above owns the scroll position then.
         if (highlightSlotId != null) return@LaunchedEffect
 
+        val isWithinTimeRange = currentTimeProvider() in startTime..endTime
         if (showNowLine && isToday && isWithinTimeRange) {
             scrollToNow()
             hasAutoScrolled = true
@@ -318,11 +340,12 @@ fun ScheduleTimeline(
                 }
             }
 
-            if (showNowLine && isToday && isWithinTimeRange) {
-                NowLine(
+            if (showNowLine && isToday) {
+                NowLineOverlay(
                     modifier = Modifier.fillMaxWidth(),
-                    currentTime = currentTime,
+                    currentTimeProvider = currentTimeProvider,
                     startTime = startTime,
+                    endTime = endTime,
                     style = nowLineStyle
                 )
             }
@@ -331,23 +354,49 @@ fun ScheduleTimeline(
 }
 
 @Composable
+private fun NowLineOverlay(
+    modifier: Modifier = Modifier,
+    currentTimeProvider: () -> LocalTime,
+    startTime: LocalTime,
+    endTime: LocalTime,
+    style: String
+) {
+    val isWithinTimeRange by remember(startTime, endTime, currentTimeProvider) {
+        derivedStateOf { currentTimeProvider() in startTime..endTime }
+    }
+    if (isWithinTimeRange) {
+        NowLine(
+            modifier = modifier,
+            currentTimeProvider = currentTimeProvider,
+            startTime = startTime,
+            style = style
+        )
+    }
+}
+
+@Composable
 fun NowLine(
     modifier: Modifier = Modifier,
-    currentTime: LocalTime,
+    currentTimeProvider: () -> LocalTime,
     startTime: LocalTime,
     style: String
 ) {
-    val density = LocalDensity.current
-    val nowMinutes = Duration.between(startTime, currentTime).toMinutes().toInt()
-    val yOffsetPx = with(density) { (MINUTE_HEIGHT * nowMinutes).toPx() }
-    
+    LocalScheduleTimelineRecompositionTracker.current?.let { tracker ->
+        SideEffect { tracker.onNowLineComposed() }
+    }
+
     val lineColor = if (style == "obvious") Color.Red else MaterialTheme.colorScheme.primary
     val lineThickness = if (style == "obvious") 2.dp else 1.dp
     val circleSize = if (style == "obvious") 8.dp else 6.dp
 
     Box(
         modifier = modifier
-            .offset { IntOffset(0, yOffsetPx.roundToInt()) }
+            .testTag(NOW_LINE_TEST_TAG)
+            .offset {
+                val nowMinutes = Duration.between(startTime, currentTimeProvider()).toMinutes().toInt()
+                val yOffsetPx = (MINUTE_HEIGHT * nowMinutes).toPx()
+                IntOffset(0, yOffsetPx.roundToInt())
+            }
     ) {
         Canvas(modifier = Modifier.fillMaxWidth().height(circleSize)) {
             val circleRadiusPx = (circleSize / 2).toPx()
@@ -383,6 +432,10 @@ fun ClassSlotRow(
     onLongClickSubject: () -> Unit = {},
     isSingle: Boolean = true
 ) {
+    LocalScheduleTimelineRecompositionTracker.current?.let { tracker ->
+        SideEffect { tracker.onClassSlotComposed() }
+    }
+
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         visible = true
@@ -393,7 +446,6 @@ fun ClassSlotRow(
         enter = fadeIn(animationSpec = tween(500)),
         modifier = modifier
     ) {
-        val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         val baseColor = subject.cardColor
         val cardBgColor = if (highContrastEnabled) {
             baseColor.copy(alpha = 0.95f)
@@ -507,7 +559,7 @@ fun ClassSlotRow(
                             }
                             if (layout.detailLines >= 1) {
                                 val timeRange = listOfNotNull(
-                                    "${slot.startTime.format(timeFormatter)} - ${slot.endTime.format(timeFormatter)}",
+                                    "${slot.startTime.format(TIME_FORMATTER)} - ${slot.endTime.format(TIME_FORMATTER)}",
                                     slot.classroom?.takeIf { it.isNotBlank() }
                                 ).joinToString(" • ")
                                 ClassDetailLine(timeRange, secondaryContentColor)
@@ -551,7 +603,10 @@ private fun HourGridBackground(
     endTime: LocalTime = DAY_END_TIME,
     minuteHeight: Dp = MINUTE_HEIGHT
 ) {
-    val timeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+    LocalScheduleTimelineRecompositionTracker.current?.let { tracker ->
+        SideEffect { tracker.onHourGridComposed() }
+    }
+
     val density = LocalDensity.current
     val minuteHeightPx = with(density) { minuteHeight.toPx() }
     var currentTime = startTime
@@ -579,7 +634,7 @@ private fun HourGridBackground(
                 )
 
                 Text(
-                    text = currentTime.format(timeFormatter),
+                    text = currentTime.format(TIME_FORMATTER),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
