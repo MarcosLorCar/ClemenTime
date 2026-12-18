@@ -43,6 +43,9 @@ class FakeScheduleDao(
     var getAllActiveSubjectsWithSlotsCallCount = 0
     var getActiveSubjectsWithSlotsBySemesterCallCount = 0
     var getAllSubjectsWithSlotsBySemesterCallCount = 0
+    var getAllSubjectsWithSlotsCalls = 0
+    var observeSubjectSemestersCalls = 0
+    val activeSubjectsBySemesterCalls = mutableListOf<Int>()
 
     init {
         initialSubjects.forEach { (subject, subjectSlots) ->
@@ -51,7 +54,10 @@ class FakeScheduleDao(
         }
     }
 
-    override fun getAllSubjectsWithSlots(): Flow<List<SubjectWithSlots>> = subjectsFlow
+    override fun getAllSubjectsWithSlots(): Flow<List<SubjectWithSlots>> {
+        getAllSubjectsWithSlotsCalls++
+        return subjectsFlow
+    }
 
     override fun observeVisibleExamsBySemester(semester: Int): Flow<List<ExamWithSubject>> =
         combine(subjectsFlow, examsFlow) { subjectRows, examRows ->
@@ -149,7 +155,13 @@ class FakeScheduleDao(
 
     override fun getActiveSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
         getActiveSubjectsWithSlotsBySemesterCallCount++
+        activeSubjectsBySemesterCalls.add(semester)
         return subjectsFlow.map { list -> list.filter { it.subject.semester == semester && it.subject.isActive } }
+    }
+
+    override fun observeSubjectSemesters(): Flow<List<Int>> {
+        observeSubjectSemestersCalls++
+        return subjectsFlow.map { list -> list.map { it.subject.semester }.distinct() }
     }
 
     override suspend fun getAllActiveSubjectsWithSlots(): List<SubjectWithSlots> {

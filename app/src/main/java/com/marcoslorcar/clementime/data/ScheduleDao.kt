@@ -23,6 +23,9 @@ interface ScheduleDao : ExamDao {
     @Query("SELECT * FROM subjects WHERE isActive = 1 ORDER BY name ASC")
     suspend fun getAllActiveSubjectsWithSlots(): List<SubjectWithSlots>
 
+    @Query("SELECT DISTINCT semester FROM subjects")
+    fun observeSubjectSemesters(): Flow<List<Int>>
+
     @Query("UPDATE subjects SET isActive = :isActive WHERE id = :subjectId")
     suspend fun updateSubjectActiveStatus(subjectId: Long, isActive: Boolean)
 

@@ -3,12 +3,14 @@ package com.marcoslorcar.clementime.ui.screens.schedule
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.PeriodConfig
 import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
+import com.marcoslorcar.clementime.ui.model.ScheduleHours
 import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToSubjects
 import com.marcoslorcar.clementime.ui.model.scheduleDisplaySettings
 import com.marcoslorcar.clementime.ui.model.scheduleHours
@@ -16,11 +18,16 @@ import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -61,6 +68,29 @@ private data class ScheduleControls(
     val hasSeenOptimizerTooltip: Boolean
 )
 
+private data class FilteredSemesterSchedule(
+    val semester: Int,
+    val subjectsWithSlots: List<SubjectWithSlots>,
+    val hasOverlaps: Boolean
+)
+
+private data class ActiveScheduleState(
+    val semester: Int,
+    val subjectsWithSlots: List<SubjectWithSlots>,
+    val hasOverlaps: Boolean,
+    val effectiveHours: ScheduleHours
+)
+
+private data class ScheduleDataState(
+    val effectiveSemester: Int,
+    val periodConfig: PeriodConfig,
+    val subjectsWithSlots: List<SubjectWithSlots>,
+    val hasOverlaps: Boolean,
+    val hasAnySubjects: Boolean,
+    val showAutoChangeTooltip: Boolean,
+    val effectiveHours: ScheduleHours
+)
+
 @HiltViewModel
 class ScheduleViewModel @Inject constructor(
     private val scheduleDao: ScheduleDao,
@@ -95,53 +125,94 @@ class ScheduleViewModel @Inject constructor(
         ::SchedulePeriodState
     )
 
-    val uiState: StateFlow<ScheduleUiState> = combine(
-        scheduleDao.getAllSubjectsWithSlots(),
-        controls,
-        period,
-        settingsRepository.scheduleDisplaySettings(),
-        settingsRepository.scheduleHours()
-    ) { allSubjects, controls, period, display, hours ->
-        val effectiveSemester = period.selectedSemester.coerceIn(1, period.config.count)
-        val semesterSubjects = allSubjects.filter { it.subject.semester == effectiveSemester && it.subject.isActive }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val activeSemesterSubjects = period
+        .map { it.selectedSemester.coerceIn(1, it.config.count) }
+        .distinctUntilChanged()
+        .flatMapLatest { semester ->
+            scheduleDao.getActiveSubjectsWithSlotsBySemester(semester)
+                .map { semesterSubjects -> semester to semesterSubjects }
+        }
+
+    private val filteredSemesterSchedule = activeSemesterSubjects.map { (semester, semesterSubjects) ->
         val filteredSubjects = semesterSubjects.map { sWithSlots ->
             val filteredSlots = sWithSlots.slots.filter { slot ->
-                slot.entryType == EntryType.THEORY || 
-                sWithSlots.subject.selectedLabGroup == null || 
-                slot.labGroupName == sWithSlots.subject.selectedLabGroup
+                slot.entryType == EntryType.THEORY ||
+                    sWithSlots.subject.selectedLabGroup == null ||
+                    slot.labGroupName == sWithSlots.subject.selectedLabGroup
             }
             sWithSlots.copy(slots = filteredSlots)
         }
-
-        val hasOverlaps = detectAnyOverlap(filteredSubjects)
-        
-        val hasSubjectsInOtherSemesters = period.config.count > 1 && allSubjects.any {
-            it.subject.semester in 1..period.config.count && it.subject.semester != effectiveSemester
-        }
-        val showAutoChangeTooltip = period.config.count > 1 && (
-            period.wasAutoChanged || (hasSubjectsInOtherSemesters && !period.hasManuallyChanged)
+        FilteredSemesterSchedule(
+            semester = semester,
+            subjectsWithSlots = filteredSubjects,
+            hasOverlaps = detectAnyOverlap(filteredSubjects)
         )
+    }
 
-        val effectiveHours = hours.accommodating(filteredSubjects.flatMap { it.slots })
+    private val activeSchedule = combine(
+        filteredSemesterSchedule,
+        settingsRepository.scheduleHours()
+    ) { filtered, hours ->
+        ActiveScheduleState(
+            semester = filtered.semester,
+            subjectsWithSlots = filtered.subjectsWithSlots,
+            hasOverlaps = filtered.hasOverlaps,
+            effectiveHours = hours.accommodating(filtered.subjectsWithSlots.flatMap { it.slots })
+        )
+    }
 
+    private val scheduleData = combine(
+        activeSchedule,
+        scheduleDao.observeSubjectSemesters().distinctUntilChanged(),
+        period
+    ) { active, subjectSemesters, period ->
+        val effectiveSemester = period.selectedSemester.coerceIn(1, period.config.count)
+        // Drop the transient emission while flatMapLatest is still loading the newly selected semester.
+        if (active.semester != effectiveSemester) {
+            null
+        } else {
+            val hasSubjectsInOtherSemesters = period.config.count > 1 && subjectSemesters.any {
+                it in 1..period.config.count && it != effectiveSemester
+            }
+            val showAutoChangeTooltip = period.config.count > 1 && (
+                period.wasAutoChanged || (hasSubjectsInOtherSemesters && !period.hasManuallyChanged)
+            )
+            ScheduleDataState(
+                effectiveSemester = effectiveSemester,
+                periodConfig = period.config,
+                subjectsWithSlots = active.subjectsWithSlots,
+                hasOverlaps = active.hasOverlaps,
+                hasAnySubjects = subjectSemesters.isNotEmpty(),
+                showAutoChangeTooltip = showAutoChangeTooltip,
+                effectiveHours = active.effectiveHours
+            )
+        }
+    }.filterNotNull()
+
+    val uiState: StateFlow<ScheduleUiState> = combine(
+        scheduleData,
+        controls,
+        settingsRepository.scheduleDisplaySettings()
+    ) { data, controls, display ->
         ScheduleUiState(
             isLoading = false,
             selectedTab = controls.selectedTab,
-            selectedSemester = effectiveSemester,
-            periodConfig = period.config,
-            subjectsWithSlots = filteredSubjects,
+            selectedSemester = data.effectiveSemester,
+            periodConfig = data.periodConfig,
+            subjectsWithSlots = data.subjectsWithSlots,
             scrollableTabs = display.scrollableTabs,
             showNowLine = display.showNowLine,
             nowLineStyle = display.nowLineStyle,
             highContrast = display.highContrast,
-            hasOverlaps = hasOverlaps,
-            isSemesterSwitcherVisible = controls.isSwitcherVisible && period.config.count > 1,
-            hasAnySubjects = allSubjects.isNotEmpty(),
+            hasOverlaps = data.hasOverlaps,
+            isSemesterSwitcherVisible = controls.isSwitcherVisible && data.periodConfig.count > 1,
+            hasAnySubjects = data.hasAnySubjects,
             onboardingTooltipsEnabled = controls.onboardingTooltipsEnabled,
             hasSeenOptimizerTooltip = controls.hasSeenOptimizerTooltip,
-            showAutoChangeTooltip = showAutoChangeTooltip,
-            dayStartTime = effectiveHours.start,
-            dayEndTime = effectiveHours.end
+            showAutoChangeTooltip = data.showAutoChangeTooltip,
+            dayStartTime = data.effectiveHours.start,
+            dayEndTime = data.effectiveHours.end
         )
     }.stateIn(
         scope = viewModelScope,
@@ -206,24 +277,29 @@ class ScheduleViewModel @Inject constructor(
         }
     }
 
-    private fun detectAnyOverlap(subjects: List<SubjectWithSlots>): Boolean {
-        val allSlots = subjects.flatMap { s -> s.slots.map { s.subject to it } }
-        val slotsByDay = allSlots.groupBy { it.second.dayOfWeek }
-        for (daySlots in slotsByDay.values) {
-            val sorted = daySlots.sortedBy { it.second.startTime }
-            for (i in 0 until sorted.size - 1) {
-                for (j in i + 1 until sorted.size) {
-                    val sub1 = sorted[i].first
-                    val sub2 = sorted[j].first
-                    val s1 = sorted[i].second
-                    val s2 = sorted[j].second
-                    if (!sub1.isDummy && !sub2.isDummy && !s1.isIgnored && !s2.isIgnored && s1.startTime < s2.endTime && s2.startTime < s1.endTime) {
-                        return true
-                    }
-                }
+}
+
+internal fun detectAnyOverlap(subjects: List<SubjectWithSlots>): Boolean {
+    val slotsByDay = subjects
+        .asSequence()
+        .filterNot { it.subject.isDummy }
+        .flatMap { it.slots.asSequence() }
+        .filterNot { it.isIgnored }
+        .groupBy { it.dayOfWeek }
+
+    for (daySlots in slotsByDay.values) {
+        if (daySlots.size < 2) continue
+        val sorted = daySlots.sortedWith(compareBy<ClassSlot> { it.startTime }.thenBy { it.endTime })
+        var maxEndTime = sorted[0].endTime
+        for (i in 1 until sorted.size) {
+            val slot = sorted[i]
+            if (slot.startTime < maxEndTime) {
+                return true
+            }
+            if (slot.endTime > maxEndTime) {
+                maxEndTime = slot.endTime
             }
         }
-        return false
     }
-
+    return false
 }
