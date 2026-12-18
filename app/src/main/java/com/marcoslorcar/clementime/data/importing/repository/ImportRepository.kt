@@ -8,6 +8,7 @@ import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
+import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.api.GitHubScheduleApiService
 import com.marcoslorcar.clementime.data.importing.model.ExamsCatalogEntry
@@ -431,8 +432,12 @@ class ImportRepository @Inject constructor(
         appliedCount
     }
 
-    suspend fun getExistingActiveSubjects(semester: Int): List<com.marcoslorcar.clementime.data.SubjectWithSlots> = withContext(Dispatchers.IO) {
-        dao.getAllSubjectsWithSlotsBySemester(semester).first().filter { it.subject.isActive }
+    suspend fun getExistingActiveSubjects(semester: Int): List<SubjectWithSlots> = withContext(Dispatchers.IO) {
+        dao.getActiveSubjectsWithSlotsBySemester(semester).first()
+    }
+
+    suspend fun getAllExistingActiveSubjectsBySemester(): Map<Int, List<SubjectWithSlots>> = withContext(Dispatchers.IO) {
+        dao.getAllActiveSubjectsWithSlots().groupBy { it.subject.semester }
     }
 
     suspend fun hasAnyStoredSubjects(): Boolean = withContext(Dispatchers.IO) {

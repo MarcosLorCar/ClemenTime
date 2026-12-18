@@ -22,19 +22,26 @@ import androidx.work.WorkerParameters
 import com.marcoslorcar.clementime.MainActivity
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.SettingsRepository
+import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.SyncMode
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.api.GitHubScheduleApiService
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
+import com.marcoslorcar.clementime.data.importing.repository.RemoteScheduleFetcher
 import com.marcoslorcar.clementime.data.importing.repository.ScheduleHashMismatchException
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import com.marcoslorcar.clementime.utils.SlotDiff
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.util.concurrent.TimeUnit
 import androidx.core.graphics.toColorInt
 
@@ -101,6 +108,20 @@ class ScheduleUpdateWorker @AssistedInject constructor(
         const val WORK_TAG = "ScheduleUpdateWorkerTag"
         const val UNIQUE_WORK_NAME = "ScheduleUpdateWork"
         const val ONE_TIME_WORK_NAME = "ScheduleUpdateWork_OneTime"
+        private const val MAX_CONCURRENT_SCHEDULE_DOWNLOADS = 4
+
+        private data class SemesterSyncCandidate(
+            val semester: Int,
+            val summary: RemoteScheduleSummary?,
+            val existingActiveSubjects: List<SubjectWithSlots>,
+            val lastKnownHash: String
+        ) {
+            val remoteHash: String get() = summary?.hash ?: ""
+            val needsDownload: Boolean
+                get() = summary != null &&
+                    existingActiveSubjects.isNotEmpty() &&
+                    !(lastKnownHash.isNotBlank() && lastKnownHash == remoteHash)
+        }
 
         fun enqueueOneTimeWork(context: Context, expedited: Boolean = false) {
             val workManager = WorkManager.getInstance(context)
@@ -198,21 +219,38 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                 universityId = faculty.universityId
             ).getOrNull() ?: return SyncResult()
 
-            val examMismatch = if (fetched.exams != null) {
-                val examResult = importRepository.syncRemoteExams(
-                    settingsRepository, faculty, fetched.baseUrl, fetched.exams, previousExamHash, apiService
-                )
-                if (onExamChanges != null) {
-                    examResult.getOrNull()?.takeIf { it.isNotEmpty() }?.let(onExamChanges)
+            val (examResult, timetableResult) = coroutineScope {
+                val examDeferred = fetched.exams?.let { examsEntry ->
+                    async {
+                        importRepository.syncRemoteExams(
+                            settingsRepository,
+                            faculty,
+                            fetched.baseUrl,
+                            examsEntry,
+                            previousExamHash,
+                            apiService
+                        )
+                    }
                 }
-                examResult.exceptionOrNull() is ScheduleHashMismatchException
-            } else {
-                false
+                val timetableDeferred = async {
+                    performTimetableSync(
+                        context,
+                        settingsRepository,
+                        importRepository,
+                        apiService,
+                        fetched.baseUrl,
+                        fetched.terms,
+                        faculty.universityId,
+                        faculty.facultyId
+                    )
+                }
+                examDeferred?.await() to timetableDeferred.await()
             }
-            val timetableResult = performTimetableSync(
-                context, settingsRepository, importRepository, apiService,
-                fetched.baseUrl, fetched.terms, faculty.universityId, faculty.facultyId
-            )
+
+            if (onExamChanges != null) {
+                examResult?.getOrNull()?.takeIf { it.isNotEmpty() }?.let(onExamChanges)
+            }
+            val examMismatch = examResult?.exceptionOrNull() is ScheduleHashMismatchException
             return timetableResult.copy(hasTransientMismatch = timetableResult.hasTransientMismatch || examMismatch)
         }
 
@@ -234,16 +272,61 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                     summaries.mapNotNull { TermCodeParser.parseTermIndex(it.id) }
                 ).distinct()
 
+            val activeSubjectsBySemester = importRepository.getAllExistingActiveSubjectsBySemester()
+            val candidates = semestersToCheck.map { semester ->
+                // No fallback to summaries.first(): diffing against another semester's schedule
+                // would mark every subject as changed.
+                val summary = summaries.find { TermCodeParser.matchesSummary(it, semester) }
+                val existingActiveSubjects = activeSubjectsBySemester[semester].orEmpty()
+                val lastKnownHash = if (summary != null) {
+                    settingsRepository.getLastKnownScheduleHashFlow(semester).first()
+                } else {
+                    ""
+                }
+                SemesterSyncCandidate(
+                    semester = semester,
+                    summary = summary,
+                    existingActiveSubjects = existingActiveSubjects,
+                    lastKnownHash = lastKnownHash
+                )
+            }
+
+            val candidatesToDownload = if (apiService != null) {
+                candidates.filter { it.needsDownload }
+            } else {
+                emptyList()
+            }
+
+            val downloadsBySemester: Map<Int, kotlin.Result<RemoteScheduleFetcher.FlatScheduleDownload>> =
+                if (candidatesToDownload.isEmpty()) {
+                    emptyMap()
+                } else {
+                    val downloadSemaphore = Semaphore(MAX_CONCURRENT_SCHEDULE_DOWNLOADS)
+                    coroutineScope {
+                        candidatesToDownload.map { candidate ->
+                            async {
+                                val summary = requireNotNull(candidate.summary)
+                                val downloadResult = downloadSemaphore.withPermit {
+                                    importRepository.downloadFlatScheduleVerified(
+                                        baseUrl = effectiveBaseUrl,
+                                        summary = summary,
+                                        apiServiceOverride = apiService
+                                    )
+                                }
+                                candidate.semester to downloadResult
+                            }
+                        }.awaitAll().toMap()
+                    }
+                }
+
             var hadTransientMismatch = false
-            for (semester in semestersToCheck) {
+            for (candidate in candidates) {
                 val result = performSyncForSemester(
                     context = context,
                     settingsRepository = settingsRepository,
                     importRepository = importRepository,
-                    apiService = apiService,
-                    effectiveBaseUrl = effectiveBaseUrl,
-                    summaries = summaries,
-                    semester = semester,
+                    candidate = candidate,
+                    downloadResult = downloadsBySemester[candidate.semester],
                     universityId = universityId,
                     facultyId = facultyId,
                     periodType = periodConfig.type
@@ -269,22 +352,17 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             context: Context?,
             settingsRepository: SettingsRepository,
             importRepository: ImportRepository,
-            apiService: GitHubScheduleApiService?,
-            effectiveBaseUrl: String,
-            summaries: List<RemoteScheduleSummary>,
-            semester: Int,
+            candidate: SemesterSyncCandidate,
+            downloadResult: kotlin.Result<RemoteScheduleFetcher.FlatScheduleDownload>?,
             universityId: String,
             facultyId: String,
             periodType: com.marcoslorcar.clementime.data.PeriodType
         ): SyncResult? {
-            // No fallback to summaries.first(): diffing against another semester's schedule
-            // would mark every subject as changed.
-            val summary = summaries.find { TermCodeParser.matchesSummary(it, semester) }
-                ?: return null
-
-            val existingActiveSubjects = importRepository.getExistingActiveSubjects(semester)
-            val remoteHash = summary.hash ?: ""
-            val lastKnownHash = settingsRepository.getLastKnownScheduleHashFlow(semester).first()
+            val summary = candidate.summary ?: return null
+            val semester = candidate.semester
+            val existingActiveSubjects = candidate.existingActiveSubjects
+            val remoteHash = candidate.remoteHash
+            val lastKnownHash = candidate.lastKnownHash
 
             if (existingActiveSubjects.isEmpty()) {
                 if (remoteHash.isNotBlank() && lastKnownHash != remoteHash) {
@@ -297,13 +375,8 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                 return null
             }
 
-            if (apiService == null) return null
+            if (downloadResult == null) return null
 
-            val downloadResult = importRepository.downloadFlatScheduleVerified(
-                baseUrl = effectiveBaseUrl,
-                summary = summary,
-                apiServiceOverride = apiService
-            )
             val download = downloadResult.getOrElse { error ->
                 if (error is ScheduleHashMismatchException) {
                     return SyncResult(semester = semester, hasTransientMismatch = true)
