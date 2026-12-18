@@ -29,10 +29,10 @@ Key fields:
 
 ## DAO Upsert Semantics
 
-- `ScheduleDao.upsertSubjectWithSlots` runs `@Update` over **every column** and deletes all existing slots before reinserting.
+- `ScheduleDao.upsertSubjectWithSlots` runs `@Update` over **every column** and deletes all existing slots before reinserting. Multi-subject imports and diff updates batch through `@Transaction` helpers `upsertSubjectsWithSlots` and `applySubjectSlotUpdates` so all writes commit atomically with a single `Flow` invalidation.
 - Any `Subject` field left at default when rebuilding a row silently overwrites user data (`notes`, `attachedFiles`, `defaultDurationMinutes`).
 - Passing an empty slot list empties the subject.
-- Applying slot diffs must go through `ImportRepository.applySlotDiffs`, which passes the existing `Subject` row through untouched and updates only slots (or deactivates the subject via `updateSubjectActiveStatus(id, false)` without wiping slots/notes/files when a diff explicitly marks it `isSubjectMissingUpstream` against a non-empty remote period).
+- Applying slot diffs must go through `ImportRepository.applySlotDiffs`, which passes the existing `Subject` row through untouched and batches slot updates and upstream-missing subject deactivations through `applySubjectSlotUpdates` (deactivating via `updateSubjectsActiveStatus(ids, false)` without wiping slots/notes/files when a diff explicitly marks it `isSubjectMissingUpstream` against a non-empty remote period).
 
 ## DataStore Hashes
 

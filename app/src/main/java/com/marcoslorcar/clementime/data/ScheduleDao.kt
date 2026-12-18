@@ -91,6 +91,28 @@ interface ScheduleDao : ExamDao {
         insertSlots(updatedSlots)
     }
 
+    @Transaction
+    suspend fun upsertSubjectsWithSlots(entries: List<Pair<Subject, List<ClassSlot>>>) {
+        if (entries.isEmpty()) return
+        entries.forEach { (subject, slots) ->
+            upsertSubjectWithSlots(subject, slots)
+        }
+    }
+
+    @Transaction
+    suspend fun applySubjectSlotUpdates(
+        upserts: List<Pair<Subject, List<ClassSlot>>>,
+        deactivatedSubjectIds: List<Long>
+    ) {
+        if (deactivatedSubjectIds.isEmpty() && upserts.isEmpty()) return
+        if (deactivatedSubjectIds.isNotEmpty()) {
+            updateSubjectsActiveStatus(deactivatedSubjectIds, false)
+        }
+        upserts.forEach { (subject, slots) ->
+            upsertSubjectWithSlots(subject, slots)
+        }
+    }
+
     @Query("DELETE FROM class_slots WHERE subjectId = :subjectId")
     suspend fun deleteSlotsForSubject(subjectId: Long)
 
