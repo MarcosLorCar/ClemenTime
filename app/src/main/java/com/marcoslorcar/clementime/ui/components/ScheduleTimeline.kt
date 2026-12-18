@@ -33,7 +33,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -42,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -50,7 +48,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,18 +85,7 @@ private val DIVIDER_THICKNESS: Dp = 1.dp
 private val SLOT_GAP: Dp = 3.dp
 
 private val TIME_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
-
-internal const val NOW_LINE_TEST_TAG = "schedule_now_line"
-
-internal data class ScheduleTimelineRecompositionTracker(
-    val onTimelineComposed: () -> Unit = {},
-    val onHourGridComposed: () -> Unit = {},
-    val onClassSlotComposed: () -> Unit = {},
-    val onNowLineComposed: () -> Unit = {},
-)
-
-internal val LocalScheduleTimelineRecompositionTracker =
-    staticCompositionLocalOf<ScheduleTimelineRecompositionTracker?> { null }
+private val DEFAULT_TIME_PROVIDER: () -> LocalTime = LocalTime::now
 
 @Composable
 fun ScheduleTimeline(
@@ -116,12 +102,8 @@ fun ScheduleTimeline(
     onNearNowChanged: (Boolean) -> Unit = {},
     onClickSubject: (Long, Long) -> Unit,
     onLongClickSubject: (Long, Long) -> Unit = { _, _ -> },
-    currentTimeProvider: () -> LocalTime = { LocalTime.now() },
+    currentTimeProvider: () -> LocalTime = DEFAULT_TIME_PROVIDER,
 ) {
-    LocalScheduleTimelineRecompositionTracker.current?.let { tracker ->
-        SideEffect { tracker.onTimelineComposed() }
-    }
-
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
 
@@ -375,23 +357,18 @@ private fun NowLineOverlay(
 }
 
 @Composable
-fun NowLine(
+private fun NowLine(
     modifier: Modifier = Modifier,
     currentTimeProvider: () -> LocalTime,
     startTime: LocalTime,
     style: String
 ) {
-    LocalScheduleTimelineRecompositionTracker.current?.let { tracker ->
-        SideEffect { tracker.onNowLineComposed() }
-    }
-
     val lineColor = if (style == "obvious") Color.Red else MaterialTheme.colorScheme.primary
     val lineThickness = if (style == "obvious") 2.dp else 1.dp
     val circleSize = if (style == "obvious") 8.dp else 6.dp
 
     Box(
         modifier = modifier
-            .testTag(NOW_LINE_TEST_TAG)
             .offset {
                 val nowMinutes = Duration.between(startTime, currentTimeProvider()).toMinutes().toInt()
                 val yOffsetPx = (MINUTE_HEIGHT * nowMinutes).toPx()
@@ -432,10 +409,6 @@ fun ClassSlotRow(
     onLongClickSubject: () -> Unit = {},
     isSingle: Boolean = true
 ) {
-    LocalScheduleTimelineRecompositionTracker.current?.let { tracker ->
-        SideEffect { tracker.onClassSlotComposed() }
-    }
-
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         visible = true
@@ -603,10 +576,6 @@ private fun HourGridBackground(
     endTime: LocalTime = DAY_END_TIME,
     minuteHeight: Dp = MINUTE_HEIGHT
 ) {
-    LocalScheduleTimelineRecompositionTracker.current?.let { tracker ->
-        SideEffect { tracker.onHourGridComposed() }
-    }
-
     val density = LocalDensity.current
     val minuteHeightPx = with(density) { minuteHeight.toPx() }
     var currentTime = startTime
