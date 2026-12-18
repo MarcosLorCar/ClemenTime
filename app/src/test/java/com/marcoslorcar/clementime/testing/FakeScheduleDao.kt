@@ -39,6 +39,10 @@ class FakeScheduleDao(
     var getAllSubjectsWithSlotsCalls = 0
     var observeSubjectSemestersCalls = 0
     val activeSubjectsBySemesterCalls = mutableListOf<Int>()
+    var updateSubjectActiveStatusCallCount = 0
+    var upsertSubjectWithSlotsCallCount = 0
+    var upsertSubjectsWithSlotsCallCount = 0
+    var applySubjectSlotUpdatesCallCount = 0
 
     init {
         initialSubjects.forEach { (subject, subjectSlots) ->
@@ -161,6 +165,7 @@ class FakeScheduleDao(
     }
 
     override suspend fun updateSubjectActiveStatus(subjectId: Long, isActive: Boolean) {
+        updateSubjectActiveStatusCallCount++
         updatedActiveStatus[subjectId] = isActive
         val index = subjects.indexOfFirst { it.id == subjectId }
         if (index >= 0) {
@@ -299,10 +304,71 @@ class FakeScheduleDao(
     }
 
     override suspend fun upsertSubjectWithSlots(subject: Subject, slots: List<ClassSlot>) {
-        upsertedSubjects.add(subject to slots)
-        super.upsertSubjectWithSlots(subject, slots)
-        val storedSubject = subjects.findLast { it.id == subject.id || (subject.id == 0L && it.code == subject.code) }
-        if (storedSubject != null) publishSubject(storedSubject)
+        upsertSubjectWithSlotsCallCount++
+        applyUpsertWithoutPublishing(subject, slots)
+        publishAllSubjects()
+    }
+
+    override suspend fun upsertSubjectsWithSlots(entries: List<Pair<Subject, List<ClassSlot>>>) {
+        upsertSubjectsWithSlotsCallCount++
+        if (entries.isEmpty()) return
+        entries.forEach { (subject, subjectSlots) ->
+            applyUpsertWithoutPublishing(subject, subjectSlots)
+        }
+        publishAllSubjects()
+    }
+
+    override suspend fun applySubjectSlotUpdates(
+        upserts: List<Pair<Subject, List<ClassSlot>>>,
+        deactivatedSubjectIds: List<Long>
+    ) {
+        applySubjectSlotUpdatesCallCount++
+        if (deactivatedSubjectIds.isEmpty() && upserts.isEmpty()) return
+        if (deactivatedSubjectIds.isNotEmpty()) {
+            bulkUpdatedActiveStatus[deactivatedSubjectIds] = false
+            deactivatedSubjectIds.forEach { subjectId ->
+                updatedActiveStatus[subjectId] = false
+            }
+            for (i in subjects.indices) {
+                val subject = subjects[i]
+                if (subject.id in deactivatedSubjectIds) {
+                    subjects[i] = subject.copy(isActive = false)
+                }
+            }
+        }
+        upserts.forEach { (subject, subjectSlots) ->
+            applyUpsertWithoutPublishing(subject, subjectSlots)
+        }
+        publishAllSubjects()
+    }
+
+    private fun applyUpsertWithoutPublishing(subject: Subject, subjectSlots: List<ClassSlot>) {
+        upsertedSubjects.add(subject to subjectSlots)
+        val actualSubjectId = if (subject.id == 0L) {
+            val id = (subjects.maxOfOrNull { it.id } ?: 0L) + 1L
+            subjects.add(subject.copy(id = id))
+            id
+        } else {
+            val index = subjects.indexOfFirst { it.id == subject.id }
+            if (index >= 0) {
+                subjects[index] = subject
+            }
+            subject.id
+        }
+        slots.removeAll { it.subjectId == actualSubjectId }
+        val updatedSlots = subjectSlots.map { slot ->
+            slot.copy(
+                id = if (subject.id == 0L) 0L else slot.id,
+                subjectId = actualSubjectId
+            )
+        }
+        slots.addAll(updatedSlots)
+    }
+
+    private fun publishAllSubjects() {
+        subjectsFlow.value = subjects
+            .map { subject -> SubjectWithSlots(subject, slots.filter { it.subjectId == subject.id }) }
+            .sortedBy { it.subject.name }
     }
 
     private fun publishSubject(subject: Subject) {
