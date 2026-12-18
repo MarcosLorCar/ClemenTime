@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.marcoslorcar.clementime.R
 import java.time.LocalTime
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -83,7 +84,7 @@ fun ColorPickerDialog(
 
     var hexText by remember {
         mutableStateOf(
-            String.format("%02X%02X%02X", red, green, blue)
+            String.format(Locale.ROOT, "%02X%02X%02X", red, green, blue)
         )
     }
 
@@ -133,7 +134,7 @@ fun ColorPickerDialog(
                         value = red.toFloat(),
                         onValueChange = {
                             red = it.toInt()
-                            hexText = String.format("%02X%02X%02X", red, green, blue)
+                            hexText = String.format(Locale.ROOT, "%02X%02X%02X", red, green, blue)
                         },
                         valueRange = 0f..255f
                     )
@@ -145,7 +146,7 @@ fun ColorPickerDialog(
                         value = green.toFloat(),
                         onValueChange = {
                             green = it.toInt()
-                            hexText = String.format("%02X%02X%02X", red, green, blue)
+                            hexText = String.format(Locale.ROOT, "%02X%02X%02X", red, green, blue)
                         },
                         valueRange = 0f..255f
                     )
@@ -157,7 +158,7 @@ fun ColorPickerDialog(
                         value = blue.toFloat(),
                         onValueChange = {
                             blue = it.toInt()
-                            hexText = String.format("%02X%02X%02X", red, green, blue)
+                            hexText = String.format(Locale.ROOT, "%02X%02X%02X", red, green, blue)
                         },
                         valueRange = 0f..255f
                     )

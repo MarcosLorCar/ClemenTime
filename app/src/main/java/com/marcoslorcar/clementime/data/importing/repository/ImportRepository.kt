@@ -37,6 +37,7 @@ import java.io.File
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
+import java.util.Locale
 import javax.inject.Inject
 
 class ImportRepository @Inject constructor(
@@ -551,7 +552,7 @@ class ImportRepository @Inject constructor(
 internal fun ByteArray.sha256(): String {
     val md = MessageDigest.getInstance("SHA-256")
     val digest = md.digest(this)
-    return digest.joinToString("") { "%02x".format(it) }
+    return digest.joinToString("") { "%02x".format(Locale.ROOT, it) }
 }
 
 internal fun String.sha256(): String = this.toByteArray(Charsets.UTF_8).sha256()

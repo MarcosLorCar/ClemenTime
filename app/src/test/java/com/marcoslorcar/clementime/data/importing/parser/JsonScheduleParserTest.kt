@@ -139,9 +139,9 @@ class JsonScheduleParserTest {
         assertTrue(exported.trim().startsWith("["))
         // Matches what the Python pipeline emits in schedules/dist/*.json:
         // "codigo" is the short code, "asignatura" the full display name.
-        assertTrue(exported.contains("\"codigo\": \"FP1\""))
-        assertTrue(exported.contains("\"asignatura\": \"Universidad de Mayores\""))
-        assertTrue(exported.contains("\"dia\": \"Lunes\""))
+        assertTrue(exported.contains(""""codigo": "FP1${'"'}"""))
+        assertTrue(exported.contains(""""asignatura": "Universidad de Mayores${'"'}"""))
+        assertTrue(exported.contains(""""dia": "Lunes${'"'}"""))
 
         val schema = parser.parseJson(exported).getOrThrow()
         val imported = schema.years.single().groups.single().subjects.single()
@@ -294,8 +294,8 @@ class JsonScheduleParserTest {
             subjectsWithSlots = listOf(SubjectWithSlots(s1, listOf(slot1)), SubjectWithSlots(s3, listOf(slot3))),
             periodType = PeriodType.TRIMESTERS
         )
-        assertTrue(exported.contains("\"cuatrimestre\": \"1T\""))
-        assertTrue(exported.contains("\"cuatrimestre\": \"3T\""))
+        assertTrue(exported.contains(""""cuatrimestre": "1T${'"'}"""))
+        assertTrue(exported.contains(""""cuatrimestre": "3T${'"'}"""))
 
         val reimported = parser.parseJson(exported).getOrThrow()
         assertEquals(null, reimported.semester)
@@ -321,7 +321,7 @@ class JsonScheduleParserTest {
             subjectsWithSlots = listOf(SubjectWithSlots(s5, listOf(slot5))),
             periodType = PeriodType.CUSTOM
         )
-        assertTrue(exported.contains("\"cuatrimestre\": \"5P\""))
+        assertTrue(exported.contains(""""cuatrimestre": "5P${'"'}"""))
     }
 
     @Test

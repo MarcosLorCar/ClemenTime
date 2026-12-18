@@ -33,7 +33,7 @@ Gradle (`./gradlew` on Linux/Bash, `.\gradlew` on PowerShell):
 ./gradlew test                                                                            # all unit tests (CI)
 ./gradlew assembleDebug                                                                   # debug APK
 ./gradlew lint                                                                            # Android Lint (incl. UnusedResources)
-./gradlew detekt                                                                          # Kotlin static analysis (CI)
+./gradlew detektMain detektTest detektDebugScreenshotTestSourceSet                        # Kotlin static analysis with type resolution (CI)
 ```
 
 Python schedule pipeline (stdlib-only, requires Python >= 3.11):

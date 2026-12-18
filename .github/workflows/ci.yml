@@ -78,7 +78,7 @@ jobs:
         run: ./gradlew lint
 
       - name: Run Detekt Static Analysis
-        run: ./gradlew detekt
+        run: ./gradlew detektMain detektTest detektDebugScreenshotTestSourceSet
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug

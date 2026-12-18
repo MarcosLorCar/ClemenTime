@@ -61,7 +61,15 @@ class ExamModelsTest {
         assertEquals("Aula 1.2, Aula 1.3", formatExamRoomPreview("Aula 1.2\nAula 1.3"))
         assertEquals(
             "Charles Babbage, Hedy Lamarr +3",
-            formatExamRoomPreview("Charles Babbage\nHedy Lamarr\nDijkstra\nShannon\n-1.22")
+            formatExamRoomPreview(
+                """
+                Charles Babbage
+                Hedy Lamarr
+                Dijkstra
+                Shannon
+                -1.22
+                """.trimIndent()
+            )
         )
     }
 
