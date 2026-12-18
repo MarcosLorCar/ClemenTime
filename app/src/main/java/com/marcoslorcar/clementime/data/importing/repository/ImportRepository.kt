@@ -196,7 +196,7 @@ class ImportRepository @Inject constructor(
         val availableColors = Subject.PRESET_COLORS.filter { it !in usedColors }.toMutableList()
         availableColors.shuffle()
 
-        selectedSubjects.forEach { selected ->
+        val pendingUpserts = selectedSubjects.map { selected ->
             val jsonSubject = selected.subject
             
             // Find existing subject with same code (or name) AND semester to replace it
@@ -254,7 +254,10 @@ class ImportRepository @Inject constructor(
                 }
             }
 
-            dao.upsertSubjectWithSlots(subject, theorySlots + labSlots)
+            subject to (theorySlots + labSlots)
+        }
+        if (pendingUpserts.isNotEmpty()) {
+            dao.upsertSubjectsWithSlots(pendingUpserts)
         }
         settingsRepository?.fitScheduleHoursToSubjects(dao.getAllSubjectsWithSlots().first())
     }
@@ -316,6 +319,8 @@ class ImportRepository @Inject constructor(
         if (slotsToUse.isEmpty()) return@withContext 0
 
         var appliedCount = 0
+        val pendingUpserts = mutableListOf<Pair<Subject, List<ClassSlot>>>()
+        val deactivatedSubjectIds = mutableListOf<Long>()
         val diffsBySubject = diffsToApply.groupBy { diff ->
             diff.subjectKey.ifBlank { diff.subjectCode.ifBlank { diff.subjectName }.trim() }
         }
@@ -393,14 +398,20 @@ class ImportRepository @Inject constructor(
             if (newClassSlots.isEmpty()) {
                 val isMarkedMissingUpstream = subjectDiffs.all { it.isSubjectMissingUpstream }
                 if (isMarkedMissingUpstream && semesterRemoteSlots.isNotEmpty()) {
-                    dao.updateSubjectActiveStatus(subject.id, false)
+                    deactivatedSubjectIds.add(subject.id)
                     appliedCount++
                 }
                 continue
             }
 
-            dao.upsertSubjectWithSlots(subject, newClassSlots)
+            pendingUpserts.add(subject to newClassSlots)
             appliedCount++
+        }
+        if (pendingUpserts.isNotEmpty() || deactivatedSubjectIds.isNotEmpty()) {
+            dao.applySubjectSlotUpdates(
+                upserts = pendingUpserts,
+                deactivatedSubjectIds = deactivatedSubjectIds
+            )
         }
         if (appliedCount > 0) {
             settingsRepository?.fitScheduleHoursToSubjects(dao.getAllSubjectsWithSlots().first())
