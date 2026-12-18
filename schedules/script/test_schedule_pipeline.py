@@ -214,6 +214,49 @@ class TestEsiPipelineContract(unittest.TestCase):
         self.assertEqual(resolver.resolve_professors("David", interactive=False), "David")
         self.assertIn("David", resolver.unresolved.get("professors", set()))
 
+    def test_full_professor_name_passthrough_and_strict_rejections(self):
+        mappings_path = self.sandbox / "mappings.json"
+        mappings_path.write_text(
+            json.dumps({
+                "matters": {},
+                "professors": {
+                    "Rubén Juárez": "Rubén Juárez (Mapped)",
+                },
+                "classrooms": {},
+            }),
+            encoding="utf-8",
+        )
+        resolver = MappingResolver(mappings_path)
+
+        # Explicit mappings always take precedence over pass-through.
+        self.assertEqual(resolver.resolve_professors("Rubén Juárez", interactive=False), "Rubén Juárez (Mapped)")
+
+        # Clean multi-word full names (with optional particles/hyphens) pass through without failing strict mode.
+        for full_name, expected in (
+            ("Rubén Juárez Cádiz", "Rubén Juárez Cádiz"),
+            ("Vanesa Herrera", "Vanesa Herrera"),
+            ("María  de la  Torre", "María de la Torre"),
+            ("Ana-María López-Sánchez", "Ana-María López-Sánchez"),
+        ):
+            self.assertEqual(resolver.resolve_professors(full_name, interactive=False), expected)
+        self.assertEqual(resolver.unresolved, {})
+
+        # Abbreviations, initials, fused CamelCase, placeholders, all-caps, and edge particles still fail strict mode.
+        for raw_prof in (
+            "JoseL.Espinosa",
+            "JoseL Espinosa",
+            "J Espinosa",
+            "Sustituto ATC",
+            "Sustituto Informatica",
+            "PROFESOR PENDIENTE",
+            "CARLOS LOPEZ",
+            "de la Torre",
+            "José de",
+            "Prof 1",
+        ):
+            resolver.resolve_professors(raw_prof, interactive=False)
+            self.assertIn(raw_prof, resolver.unresolved.get("professors", set()))
+
     def test_explicit_faculty_and_fixture_reprocess_offline(self):
         cli = self.sandbox_cli()
         result = self.run_cli(cli, "--faculty", "uclm/esi", "--strict", "--fixture", str(FIXTURES / "source.json"))
