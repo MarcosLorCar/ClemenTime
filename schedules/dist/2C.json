@@ -8,7 +8,7 @@
     "codigo": "Redes I",
     "asignatura": "Redes I",
     "tipo": "teoría",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Fernando Rincon",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -22,7 +22,7 @@
     "codigo": "Álgebra",
     "asignatura": "Álgebra y Matemática Discreta",
     "tipo": "teoría",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Jose Angel Martin",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -36,7 +36,7 @@
     "codigo": "FPII",
     "asignatura": "Fundamentos de la Programación II",
     "tipo": "teoría",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Jesus Serrano",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -78,7 +78,7 @@
     "codigo": "Álgebra",
     "asignatura": "Álgebra y Matemática Discreta",
     "tipo": "teoría",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Jose Angel Martin",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -92,7 +92,7 @@
     "codigo": "Eco",
     "asignatura": "Estructura de Computadores",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "Julian Caba",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-A2"
@@ -106,7 +106,7 @@
     "codigo": "FPII",
     "asignatura": "Fundamentos de la Programación II",
     "tipo": "laboratorio",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Aurora Vizcaino",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-A2"
@@ -120,7 +120,7 @@
     "codigo": "FPII",
     "asignatura": "Fundamentos de la Programación II",
     "tipo": "teoría",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Jesus Serrano",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -134,7 +134,7 @@
     "codigo": "Redes I",
     "asignatura": "Redes I",
     "tipo": "teoría",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Fernando Rincon",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -148,7 +148,7 @@
     "codigo": "SistInf",
     "asignatura": "Sistemas de Información",
     "tipo": "teoría",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Coral Calero",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -162,7 +162,7 @@
     "codigo": "Eco",
     "asignatura": "Estructura de Computadores",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "Dennis Ritchie - LD2",
     "profesor": "Xavier del Toro",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-A1"
@@ -176,7 +176,7 @@
     "codigo": "FPII",
     "asignatura": "Fundamentos de la Programación II",
     "tipo": "laboratorio",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Aurora Vizcaino",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-A1"
@@ -190,7 +190,7 @@
     "codigo": "Eco",
     "asignatura": "Estructura de Computadores",
     "tipo": "teoría",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Xavier del Toro",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -218,7 +218,7 @@
     "codigo": "SistInf",
     "asignatura": "Sistemas de Información",
     "tipo": "laboratorio",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Coral Calero",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-A1"
@@ -246,7 +246,7 @@
     "codigo": "SistInf",
     "asignatura": "Sistemas de Información",
     "tipo": "laboratorio",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Coral Calero",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-A2"
@@ -260,7 +260,7 @@
     "codigo": "SistInf",
     "asignatura": "Sistemas de Información",
     "tipo": "teoría",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Coral Calero",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -274,7 +274,7 @@
     "codigo": "Eco",
     "asignatura": "Estructura de Computadores",
     "tipo": "teoría",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Xavier del Toro",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -372,7 +372,7 @@
     "codigo": "Eco",
     "asignatura": "Estructura de Computadores",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "Javier Dorado",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-B1"
@@ -408,20 +408,6 @@
   {
     "grupo": "1B",
     "cuatrimestre": "2C",
-    "dia": "Martes",
-    "hora_inicio": "17:00",
-    "hora_fin": "18:30",
-    "codigo": "FPII",
-    "asignatura": "Fundamentos de la Programación II",
-    "tipo": "laboratorio",
-    "aula": "John von Neumann - A1.1",
-    "profesor": "",
-    "es_laboratorio": true,
-    "grupo_practicas": "Lab-BD1"
-  },
-  {
-    "grupo": "1B",
-    "cuatrimestre": "2C",
     "dia": "Miércoles",
     "hora_inicio": "08:30",
     "hora_fin": "10:00",
@@ -442,10 +428,24 @@
     "codigo": "Eco",
     "asignatura": "Estructura de Computadores",
     "tipo": "laboratorio",
-    "aula": "Dennis Ritchie - LD2",
+    "aula": "John Carmack - LD4",
     "profesor": "Javier Dorado",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-B2"
+  },
+  {
+    "grupo": "1B",
+    "cuatrimestre": "2C",
+    "dia": "Miércoles",
+    "hora_inicio": "10:00",
+    "hora_fin": "11:30",
+    "codigo": "FPII",
+    "asignatura": "Fundamentos de la Programación II",
+    "tipo": "laboratorio",
+    "aula": "Grace Murray Hopper - A2.2",
+    "profesor": "",
+    "es_laboratorio": true,
+    "grupo_practicas": "Lab-BD1"
   },
   {
     "grupo": "1B",
@@ -458,6 +458,20 @@
     "tipo": "teoría",
     "aula": "Grace Murray Hopper - A2.2",
     "profesor": "Jesus Barba",
+    "es_laboratorio": false,
+    "grupo_practicas": ""
+  },
+  {
+    "grupo": "1B",
+    "cuatrimestre": "2C",
+    "dia": "Miércoles",
+    "hora_inicio": "17:00",
+    "hora_fin": "18:30",
+    "codigo": "SistInf",
+    "asignatura": "Sistemas de Información",
+    "tipo": "teoría",
+    "aula": "Hedy Lamarr - 0.04",
+    "profesor": "Moises Rodriguez",
     "es_laboratorio": false,
     "grupo_practicas": ""
   },
@@ -560,20 +574,6 @@
     "grupo_practicas": "Lab-B1"
   },
   {
-    "grupo": "1B",
-    "cuatrimestre": "2C",
-    "dia": "Viernes",
-    "hora_inicio": "11:30",
-    "hora_fin": "13:00",
-    "codigo": "SistInf",
-    "asignatura": "Sistemas de Información",
-    "tipo": "teoría",
-    "aula": "Grace Murray Hopper - A2.2",
-    "profesor": "Moises Rodriguez",
-    "es_laboratorio": false,
-    "grupo_practicas": ""
-  },
-  {
     "grupo": "1C",
     "cuatrimestre": "2C",
     "dia": "Lunes",
@@ -610,7 +610,7 @@
     "codigo": "Eco",
     "asignatura": "Estructura de Computadores",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "Javier Dorado",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-C1"
@@ -750,8 +750,8 @@
     "codigo": "SistInf",
     "asignatura": "Sistemas de Información",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
-    "profesor": "José",
+    "aula": "Aulario General - 1.11",
+    "profesor": "José Ramón Sánchez",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-C1"
   },
@@ -764,7 +764,7 @@
     "codigo": "SistInf",
     "asignatura": "Sistemas de Información",
     "tipo": "laboratorio",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "Arturo Peralta",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-C2"
@@ -778,24 +778,10 @@
     "codigo": "Algebra",
     "asignatura": "Álgebra y Matemática Discreta",
     "tipo": "laboratorio",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Aulario General - 1.07",
     "profesor": "José Luis Espinosa",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-C1"
-  },
-  {
-    "grupo": "1C",
-    "cuatrimestre": "2C",
-    "dia": "Miércoles",
-    "hora_inicio": "18:30",
-    "hora_fin": "20:00",
-    "codigo": "Eco",
-    "asignatura": "Estructura de Computadores",
-    "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
-    "profesor": "Santiago Sanchez",
-    "es_laboratorio": true,
-    "grupo_practicas": "Lab-C2"
   },
   {
     "grupo": "1C",
@@ -854,6 +840,20 @@
     "grupo_practicas": ""
   },
   {
+    "grupo": "1C",
+    "cuatrimestre": "2C",
+    "dia": "Jueves",
+    "hora_inicio": "18:30",
+    "hora_fin": "20:00",
+    "codigo": "Eco",
+    "asignatura": "Estructura de Computadores",
+    "tipo": "laboratorio",
+    "aula": "Tim Berners-Lee - A1.2",
+    "profesor": "Santiago Garcia",
+    "es_laboratorio": true,
+    "grupo_practicas": "Lab-C2"
+  },
+  {
     "grupo": "1D",
     "cuatrimestre": "2C",
     "dia": "Lunes",
@@ -929,10 +929,38 @@
     "dia": "Martes",
     "hora_inicio": "17:00",
     "hora_fin": "18:30",
+    "codigo": "SistInf",
+    "asignatura": "Sistemas de Información",
+    "tipo": "teoría",
+    "aula": "Tim Berners-Lee - A1.2",
+    "profesor": "Carmen Ormeño",
+    "es_laboratorio": false,
+    "grupo_practicas": ""
+  },
+  {
+    "grupo": "1D",
+    "cuatrimestre": "2C",
+    "dia": "Martes",
+    "hora_inicio": "18:30",
+    "hora_fin": "20:00",
+    "codigo": "Álgebra",
+    "asignatura": "Álgebra y Matemática Discreta",
+    "tipo": "teoría",
+    "aula": "Tim Berners-Lee - A1.2",
+    "profesor": "Eusebio Angulo",
+    "es_laboratorio": false,
+    "grupo_practicas": ""
+  },
+  {
+    "grupo": "1D",
+    "cuatrimestre": "2C",
+    "dia": "Miércoles",
+    "hora_inicio": "10:00",
+    "hora_fin": "11:30",
     "codigo": "FPII",
     "asignatura": "Fundamentos de la Programación II",
     "tipo": "laboratorio",
-    "aula": "John von Neumann - A1.1",
+    "aula": "Grace Murray Hopper - A2.2",
     "profesor": "",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-BD1"
@@ -940,13 +968,55 @@
   {
     "grupo": "1D",
     "cuatrimestre": "2C",
-    "dia": "Martes",
+    "dia": "Miércoles",
+    "hora_inicio": "15:30",
+    "hora_fin": "17:00",
+    "codigo": "Algebra",
+    "asignatura": "Álgebra y Matemática Discreta",
+    "tipo": "laboratorio",
+    "aula": "Dennis Ritchie - LD2",
+    "profesor": "José Luis Espinosa",
+    "es_laboratorio": true,
+    "grupo_practicas": "Lab-D1"
+  },
+  {
+    "grupo": "1D",
+    "cuatrimestre": "2C",
+    "dia": "Miércoles",
+    "hora_inicio": "15:30",
+    "hora_fin": "17:00",
+    "codigo": "FPII",
+    "asignatura": "Fundamentos de la Programación II",
+    "tipo": "laboratorio",
+    "aula": "Tim Berners-Lee - A1.2",
+    "profesor": "Aurora Vizcaino",
+    "es_laboratorio": true,
+    "grupo_practicas": "Lab-D1"
+  },
+  {
+    "grupo": "1D",
+    "cuatrimestre": "2C",
+    "dia": "Miércoles",
+    "hora_inicio": "17:00",
+    "hora_fin": "18:30",
+    "codigo": "Algebra",
+    "asignatura": "Álgebra y Matemática Discreta",
+    "tipo": "laboratorio",
+    "aula": "Tim Berners-Lee - A1.2",
+    "profesor": "José Luis Espinosa",
+    "es_laboratorio": true,
+    "grupo_practicas": "Lab-D2"
+  },
+  {
+    "grupo": "1D",
+    "cuatrimestre": "2C",
+    "dia": "Miércoles",
     "hora_inicio": "17:00",
     "hora_fin": "18:30",
     "codigo": "FPII",
     "asignatura": "Fundamentos de la Programación II",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "Vanesa Herrera",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-D2"
@@ -954,90 +1024,6 @@
   {
     "grupo": "1D",
     "cuatrimestre": "2C",
-    "dia": "Martes",
-    "hora_inicio": "18:30",
-    "hora_fin": "20:00",
-    "codigo": "Álgebra",
-    "asignatura": "Álgebra y Matemática Discreta",
-    "tipo": "teoría",
-    "aula": "Tim Berners-Lee - A1.2",
-    "profesor": "Eusebio Angulo",
-    "es_laboratorio": false,
-    "grupo_practicas": ""
-  },
-  {
-    "grupo": "1D",
-    "cuatrimestre": "2C",
-    "dia": "Martes",
-    "hora_inicio": "20:00",
-    "hora_fin": "21:30",
-    "codigo": "SistInf",
-    "asignatura": "Sistemas de Información",
-    "tipo": "teoría",
-    "aula": "Tim Berners-Lee - A1.2",
-    "profesor": "Carmen Ormeño",
-    "es_laboratorio": false,
-    "grupo_practicas": ""
-  },
-  {
-    "grupo": "1D",
-    "cuatrimestre": "2C",
-    "dia": "Miércoles",
-    "hora_inicio": "15:30",
-    "hora_fin": "17:00",
-    "codigo": "Algebra",
-    "asignatura": "Álgebra y Matemática Discreta",
-    "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
-    "profesor": "José Luis Espinosa",
-    "es_laboratorio": true,
-    "grupo_practicas": "Lab-D1"
-  },
-  {
-    "grupo": "1D",
-    "cuatrimestre": "2C",
-    "dia": "Miércoles",
-    "hora_inicio": "15:30",
-    "hora_fin": "17:00",
-    "codigo": "FPII",
-    "asignatura": "Fundamentos de la Programación II",
-    "tipo": "laboratorio",
-    "aula": "Tim Berners-Lee - A1.2",
-    "profesor": "Aurora Vizcaino",
-    "es_laboratorio": true,
-    "grupo_practicas": "Lab-D1"
-  },
-  {
-    "grupo": "1D",
-    "cuatrimestre": "2C",
-    "dia": "Miércoles",
-    "hora_inicio": "17:00",
-    "hora_fin": "18:30",
-    "codigo": "Algebra",
-    "asignatura": "Álgebra y Matemática Discreta",
-    "tipo": "laboratorio",
-    "aula": "Tim Berners-Lee - A1.2",
-    "profesor": "José Luis Espinosa",
-    "es_laboratorio": true,
-    "grupo_practicas": "Lab-D2"
-  },
-  {
-    "grupo": "1D",
-    "cuatrimestre": "2C",
-    "dia": "Miércoles",
-    "hora_inicio": "17:00",
-    "hora_fin": "18:30",
-    "codigo": "Eco",
-    "asignatura": "Estructura de Computadores",
-    "tipo": "laboratorio",
-    "aula": "John Carmack - LD4",
-    "profesor": "Santiago Sanchez",
-    "es_laboratorio": true,
-    "grupo_practicas": "Lab-D1"
-  },
-  {
-    "grupo": "1D",
-    "cuatrimestre": "2C",
     "dia": "Miércoles",
     "hora_inicio": "18:30",
     "hora_fin": "20:00",
@@ -1085,11 +1071,11 @@
     "hora_fin": "18:30",
     "codigo": "Redes I",
     "asignatura": "Redes I",
-    "tipo": "teoría",
-    "aula": "Tim Berners-Lee - A1.2",
+    "tipo": "laboratorio",
+    "aula": "John Carmack - LD4",
     "profesor": "Inocente Sanchez",
-    "es_laboratorio": false,
-    "grupo_practicas": ""
+    "es_laboratorio": true,
+    "grupo_practicas": "Lab-D1"
   },
   {
     "grupo": "1D",
@@ -1099,9 +1085,23 @@
     "hora_fin": "20:00",
     "codigo": "Redes I",
     "asignatura": "Redes I",
-    "tipo": "laboratorio",
-    "aula": "John Carmack - LD4",
+    "tipo": "teoría",
+    "aula": "Hedy Lamarr - 0.04",
     "profesor": "Inocente Sanchez",
+    "es_laboratorio": false,
+    "grupo_practicas": ""
+  },
+  {
+    "grupo": "1D",
+    "cuatrimestre": "2C",
+    "dia": "Jueves",
+    "hora_inicio": "20:00",
+    "hora_fin": "21:30",
+    "codigo": "Eco",
+    "asignatura": "Estructura de Computadores",
+    "tipo": "laboratorio",
+    "aula": "Dennis Ritchie - LD2",
+    "profesor": "Santiago Garcia",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-D1"
   },
@@ -1129,7 +1129,7 @@
     "asignatura": "Metodología de la Programación",
     "tipo": "laboratorio",
     "aula": "Edsger W. Dijkstra - 0.05+6",
-    "profesor": "Jesus Barba",
+    "profesor": "Jesus Fontecha",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-A1"
   },
@@ -1142,7 +1142,7 @@
     "codigo": "PCTR",
     "asignatura": "Programación Concurrente y Tiempo Real",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "David Vallejo",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-A1"
@@ -1310,7 +1310,7 @@
     "codigo": "PCTR",
     "asignatura": "Programación Concurrente y Tiempo Real",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "David Vallejo",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-A2"
@@ -1394,7 +1394,7 @@
     "codigo": "BBDD",
     "asignatura": "Bases de Datos",
     "tipo": "laboratorio",
-    "aula": "John Carmack - LD4",
+    "aula": "Claude Shannon - 0.07",
     "profesor": "Luis Rodriguez",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-B1"
@@ -1450,7 +1450,7 @@
     "codigo": "BBDD",
     "asignatura": "Bases de Datos",
     "tipo": "laboratorio",
-    "aula": "John Carmack - LD4",
+    "aula": "Claude Shannon - 0.07",
     "profesor": "",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-B2"
@@ -1534,7 +1534,7 @@
     "codigo": "MetodProg",
     "asignatura": "Metodología de la Programación",
     "tipo": "laboratorio",
-    "aula": "Dennis Ritchie - LD2",
+    "aula": "Charles Babbage - 0.02+3",
     "profesor": "Carmen Lacave",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-BD2"
@@ -1562,7 +1562,7 @@
     "codigo": "PCTR",
     "asignatura": "Programación Concurrente y Tiempo Real",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "Vanesa Herrera",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-BCD2"
@@ -1605,7 +1605,7 @@
     "asignatura": "Metodología de la Programación",
     "tipo": "laboratorio",
     "aula": "Hedy Lamarr - 0.04",
-    "profesor": "Sustituto",
+    "profesor": "Rubén Juárez Cádiz",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-BD3"
   },
@@ -1660,7 +1660,7 @@
     "codigo": "Estadística",
     "asignatura": "Estadística",
     "tipo": "laboratorio",
-    "aula": "John Carmack - LD4",
+    "aula": "Dennis Ritchie - LD2",
     "profesor": "Andrés Pérez Rodríguez",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-B1"
@@ -1688,7 +1688,7 @@
     "codigo": "Estadística",
     "asignatura": "Estadística",
     "tipo": "laboratorio",
-    "aula": "John Carmack - LD4",
+    "aula": "Dennis Ritchie - LD2",
     "profesor": "Andrés Pérez Rodríguez",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-B2"
@@ -1773,7 +1773,7 @@
     "asignatura": "Bases de Datos",
     "tipo": "laboratorio",
     "aula": "Dennis Ritchie - LD2",
-    "profesor": "Jose Luis Segura",
+    "profesor": "",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-C2"
   },
@@ -1801,7 +1801,7 @@
     "asignatura": "Bases de Datos",
     "tipo": "laboratorio",
     "aula": "Grace Murray Hopper - A2.2",
-    "profesor": "David Vallejo",
+    "profesor": "David Garcia Rosado",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-C1"
   },
@@ -1870,7 +1870,7 @@
     "codigo": "MetodProg",
     "asignatura": "Metodología de la Programación",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "Claude Shannon - 0.07",
     "profesor": "Julio Alberto Lopez",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-C1"
@@ -1954,7 +1954,7 @@
     "codigo": "PCTR",
     "asignatura": "Programación Concurrente y Tiempo Real",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "Vanesa Herrera",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-BCD2"
@@ -2010,7 +2010,7 @@
     "codigo": "PCTR",
     "asignatura": "Programación Concurrente y Tiempo Real",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "Tobias Diaz",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-C1"
@@ -2024,7 +2024,7 @@
     "codigo": "PCTR",
     "asignatura": "Programación Concurrente y Tiempo Real",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "Tobias Diaz",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-C2"
@@ -2066,7 +2066,7 @@
     "codigo": "BBDD",
     "asignatura": "Bases de Datos",
     "tipo": "laboratorio",
-    "aula": "Dennis Ritchie - LD2",
+    "aula": "Claude Shannon - 0.07",
     "profesor": "",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-D2"
@@ -2122,7 +2122,7 @@
     "codigo": "BBDD",
     "asignatura": "Bases de Datos",
     "tipo": "laboratorio",
-    "aula": "John Carmack - LD4",
+    "aula": "Claude Shannon - 0.07",
     "profesor": "",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-D1"
@@ -2206,7 +2206,7 @@
     "codigo": "MetodProg",
     "asignatura": "Metodología de la Programación",
     "tipo": "laboratorio",
-    "aula": "Dennis Ritchie - LD2",
+    "aula": "Charles Babbage - 0.02+3",
     "profesor": "Carmen Lacave",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-BD2"
@@ -2234,7 +2234,7 @@
     "codigo": "PCTR",
     "asignatura": "Programación Concurrente y Tiempo Real",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "John Carmack - LD4",
     "profesor": "Vanesa Herrera",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-BCD2"
@@ -2277,7 +2277,7 @@
     "asignatura": "Metodología de la Programación",
     "tipo": "laboratorio",
     "aula": "Hedy Lamarr - 0.04",
-    "profesor": "Sustituto",
+    "profesor": "Rubén Juárez Cádiz",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-BD3"
   },
@@ -2332,7 +2332,7 @@
     "codigo": "Estadística",
     "asignatura": "Estadística",
     "tipo": "laboratorio",
-    "aula": "John Carmack - LD4",
+    "aula": "Dennis Ritchie - LD2",
     "profesor": "Andrés Pérez Rodríguez",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-B1"
@@ -2360,7 +2360,7 @@
     "codigo": "Estadística",
     "asignatura": "Estadística",
     "tipo": "laboratorio",
-    "aula": "John Carmack - LD4",
+    "aula": "Dennis Ritchie - LD2",
     "profesor": "Andrés Pérez Rodríguez",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-B2"
@@ -2388,7 +2388,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -2486,7 +2486,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Maria Angeles Moraga",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-CO/IS2"
@@ -2542,7 +2542,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Jesus Ramon Oviedo",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-CO/IS1"
@@ -2626,7 +2626,7 @@
     "codigo": "DIR",
     "asignatura": "Diseño de Infraestructuras de Red",
     "tipo": "laboratorio",
-    "aula": "Bill Gates - LD3",
+    "aula": "Hedy Lamarr - 0.04",
     "profesor": "Soledad Escolar",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-IC"
@@ -2654,7 +2654,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Eduardo Fernandez",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -2668,7 +2668,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "laboratorio",
-    "aula": "Ángela Ruiz Robles - F1.1",
+    "aula": "John Carmack - LD4",
     "profesor": "Felix Oscar Garcia",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-IC/TI1"
@@ -2682,7 +2682,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "teoría",
-    "aula": "Ángela Ruiz Robles - F1.1",
+    "aula": "Edsger W. Dijkstra - 0.05+6",
     "profesor": "",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -2822,7 +2822,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Jesus Ramon Oviedo",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-IC/TI2"
@@ -2836,7 +2836,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -2934,7 +2934,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Maria Angeles Moraga",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-CO/IS2"
@@ -2990,7 +2990,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Jesus Ramon Oviedo",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-CO/IS1"
@@ -3102,7 +3102,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Eduardo Fernandez",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3116,7 +3116,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "laboratorio",
-    "aula": "Ángela Ruiz Robles - F1.1",
+    "aula": "John Carmack - LD4",
     "profesor": "Felix Oscar Garcia",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-IC/TI1"
@@ -3130,7 +3130,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "teoría",
-    "aula": "Ángela Ruiz Robles - F1.1",
+    "aula": "Edsger W. Dijkstra - 0.05+6",
     "profesor": "",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3227,11 +3227,11 @@
     "hora_fin": "17:00",
     "codigo": "DyGRedes",
     "asignatura": "Diseño y Gestión de Redes",
-    "tipo": "teoría",
+    "tipo": "laboratorio",
     "aula": "Edsger W. Dijkstra - 0.05+6",
     "profesor": "Sebastian Reyes",
-    "es_laboratorio": false,
-    "grupo_practicas": ""
+    "es_laboratorio": true,
+    "grupo_practicas": "Lab-TI"
   },
   {
     "grupo": "3TI",
@@ -3241,11 +3241,11 @@
     "hora_fin": "18:30",
     "codigo": "DyGRedes",
     "asignatura": "Diseño y Gestión de Redes",
-    "tipo": "laboratorio",
-    "aula": "John Carmack - LD4",
+    "tipo": "teoría",
+    "aula": "Edsger W. Dijkstra - 0.05+6",
     "profesor": "Sebastian Reyes",
-    "es_laboratorio": true,
-    "grupo_practicas": "Lab-TI"
+    "es_laboratorio": false,
+    "grupo_practicas": ""
   },
   {
     "grupo": "3TI",
@@ -3270,7 +3270,7 @@
     "codigo": "API",
     "asignatura": "Aspectos Profesionales de la Informática",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Jesus Ramon Oviedo",
     "es_laboratorio": true,
     "grupo_practicas": "Lab-IC/TI2"
@@ -3284,7 +3284,7 @@
     "codigo": "BBDDAvanzadas",
     "asignatura": "Bases de Datos Avanzadas",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3298,7 +3298,7 @@
     "codigo": "RySM",
     "asignatura": "Redes y Servicios Móviles",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Sustituto ATC",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3312,7 +3312,7 @@
     "codigo": "AFI",
     "asignatura": "Análisis Forense Informático",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "David Garcia Rosado",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3326,7 +3326,7 @@
     "codigo": "AuditoríaSI",
     "asignatura": "Auditoría de Sistemas de Información",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Ignacio Garcia Rodriguez",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3340,7 +3340,7 @@
     "codigo": "BBDDAvanzadas",
     "asignatura": "Bases de Datos Avanzadas",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3354,7 +3354,7 @@
     "codigo": "BBDDAvanzadas",
     "asignatura": "Bases de Datos Avanzadas",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "",
     "es_laboratorio": true,
     "grupo_practicas": "Lab"
@@ -3368,7 +3368,7 @@
     "codigo": "AuditoríaSI",
     "asignatura": "Auditoría de Sistemas de Información",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Ignacio Garcia Rodriguez",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3382,7 +3382,7 @@
     "codigo": "AuditoríaSI",
     "asignatura": "Auditoría de Sistemas de Información",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Ignacio Garcia Rodriguez",
     "es_laboratorio": true,
     "grupo_practicas": "Lab"
@@ -3396,7 +3396,7 @@
     "codigo": "DesSistWeb",
     "asignatura": "Desarrollo de Sistemas Web",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Manuel Angel Serrano",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3410,7 +3410,7 @@
     "codigo": "DesSistWeb",
     "asignatura": "Desarrollo de Sistemas Web",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Manuel Angel Serrano",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3424,7 +3424,7 @@
     "codigo": "DesSistWeb",
     "asignatura": "Desarrollo de Sistemas Web",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Manuel Angel Serrano",
     "es_laboratorio": true,
     "grupo_practicas": "Lab"
@@ -3438,7 +3438,7 @@
     "codigo": "AFI",
     "asignatura": "Análisis Forense Informático",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "David Garcia Rosado",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3452,7 +3452,7 @@
     "codigo": "AFI",
     "asignatura": "Análisis Forense Informático",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "David Garcia Rosado",
     "es_laboratorio": true,
     "grupo_practicas": "Lab"
@@ -3466,7 +3466,7 @@
     "codigo": "RySM",
     "asignatura": "Redes y Servicios Móviles",
     "tipo": "teoría",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Sustituto ATC",
     "es_laboratorio": false,
     "grupo_practicas": ""
@@ -3480,7 +3480,7 @@
     "codigo": "RySM",
     "asignatura": "Redes y Servicios Móviles",
     "tipo": "laboratorio",
-    "aula": "George Boole - A2.1",
+    "aula": "Aulario General - 1.11",
     "profesor": "Sustituto ATC",
     "es_laboratorio": true,
     "grupo_practicas": "Lab"
@@ -3508,7 +3508,7 @@
     "codigo": "Conferencias",
     "asignatura": "Conferencias",
     "tipo": "evento",
-    "aula": "Alan Turing - Salón de Actos",
+    "aula": "Sala de Conferencias - Aula Magna (Biblioteca)",
     "profesor": "",
     "es_laboratorio": false,
     "grupo_practicas": ""
