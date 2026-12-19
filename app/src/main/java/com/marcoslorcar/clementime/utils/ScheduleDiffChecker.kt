@@ -75,8 +75,7 @@ object ScheduleDiffChecker {
                     (if (asignaturaByCodeMatches != null) 1 else 0) +
                     (if (asignaturaByNameMatches != null) 1 else 0)
 
-            if (nonEmptyCount == 0) return emptyList()
-            if (nonEmptyCount == 1) {
+            if (nonEmptyCount <= 1) {
                 return codeMatches ?: asignaturaByCodeMatches ?: asignaturaByNameMatches.orEmpty()
             }
 
@@ -295,9 +294,8 @@ object ScheduleDiffChecker {
         var sameTimeMatch = -1
         var firstFallback = -1
         for (index in parsedRemoteSlots.indices) {
-            if (remoteMatched[index]) continue
             val remote = parsedRemoteSlots[index]
-            if (remote.isLab != localIsLab) continue
+            if (remoteMatched[index] || remote.isLab != localIsLab) continue
             if (remote.dayOfWeek == local.dayOfWeek) return index
             if (sameTimeMatch < 0 && remote.startTime == local.startTime && remote.endTime == local.endTime) {
                 sameTimeMatch = index
@@ -364,8 +362,7 @@ object ScheduleDiffChecker {
 
         val subjectCourseGroupBlank = subject.courseGroup.isNullOrBlank()
         val subjectGroupNorm = if (subjectCourseGroupBlank) "" else normalizeGroup(subject.courseGroup)
-        val selectedLabGroup = subject.selectedLabGroup
-        val hasSelectedLabGroup = !selectedLabGroup.isNullOrBlank()
+        val selectedLabGroup = subject.selectedLabGroup?.takeIf { it.isNotBlank() }
         val parsed = ArrayList<ParsedRemoteSlot>(candidates.size)
 
         for (entry in candidates) {
@@ -384,17 +381,17 @@ object ScheduleDiffChecker {
                 isLab = rSlot.isLab(),
                 labGroupName = rSlot.grupoPracticas.trim()
             )
-            if (
-                !parsedSlot.isLab ||
-                !hasSelectedLabGroup ||
-                parsedSlot.labGroupName.isBlank() ||
-                parsedSlot.labGroupName.equals(selectedLabGroup, ignoreCase = true)
-            ) {
+            if (parsedSlot.matchesLabGroup(selectedLabGroup)) {
                 parsed.add(parsedSlot)
             }
         }
 
         return parsed
+    }
+
+    private fun ParsedRemoteSlot.matchesLabGroup(selectedGroup: String?): Boolean {
+        if (!isLab || selectedGroup == null || labGroupName.isBlank()) return true
+        return labGroupName.equals(selectedGroup, ignoreCase = true)
     }
 
     private fun matchesNormalizedGroup(subjectGroupNorm: String, remoteGroupNorm: String): Boolean =
