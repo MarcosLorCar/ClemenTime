@@ -40,8 +40,8 @@
           "fcm_topic_prefix": "uclm_esii",
           "exams": {
             "path": "uclm/esii/exams.json",
-            "hash": "36d7bffb55281c315b93aa14084cbc020e4932df33e757fd9b06b30d4547e144",
-            "updatedTime": "2026-12-10"
+            "hash": "62c00306b2e88560b023ca31f429e75a743e8ad9df109ca2c5e48017d144dd66",
+            "updatedTime": "2026-12-21"
           },
           "terms": [
             {

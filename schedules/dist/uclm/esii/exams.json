@@ -153,6 +153,22 @@
     ]
   },
   {
+    "id": "ord-1c:PISS",
+    "periodo": "1C",
+    "convocatoria_id": "ord-1c",
+    "convocatoria": "Ordinaria",
+    "codigo": "PISS",
+    "codigos": [
+      "PISS"
+    ],
+    "asignatura": "Planificación e Integración de Sistemas y Servicios",
+    "fecha": "2027-01-13",
+    "hora": "16:30",
+    "aulas": [
+      "HW1"
+    ]
+  },
+  {
     "id": "ord-1c:PL",
     "periodo": "1C",
     "convocatoria_id": "ord-1c",
@@ -1264,6 +1280,22 @@
     "aulas": [
       "1.1",
       "1.3"
+    ]
+  },
+  {
+    "id": "extra-1c:PISS",
+    "periodo": "1C",
+    "convocatoria_id": "extra-1c",
+    "convocatoria": "Extraordinaria",
+    "codigo": "PISS",
+    "codigos": [
+      "PISS"
+    ],
+    "asignatura": "Planificación e Integración de Sistemas y Servicios",
+    "fecha": "2027-06-09",
+    "hora": "16:30",
+    "aulas": [
+      "HW1"
     ]
   },
   {
