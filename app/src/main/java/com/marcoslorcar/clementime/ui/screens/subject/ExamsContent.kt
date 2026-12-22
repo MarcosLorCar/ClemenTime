@@ -75,6 +75,7 @@ import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.SUBJECT_CARD_ALPHA
 import com.marcoslorcar.clementime.data.SUBJECT_HIGH_CONTRAST_ALPHA
+import com.marcoslorcar.clementime.ui.theme.contrastingTextColor
 import com.marcoslorcar.clementime.utils.fadingEdges
 import java.time.LocalDate
 
@@ -83,10 +84,6 @@ private const val PAST_SUBJECT_CARD_ALPHA = 0.14f
 private const val PAST_HIGH_CONTRAST_ALPHA = 0.28f
 private const val IMMINENT_DAYS_THRESHOLD = 3L
 private const val HIGH_CONTRAST_SECONDARY_ALPHA = 0.75f
-private const val LUMINANCE_RED = 0.299
-private const val LUMINANCE_GREEN = 0.587
-private const val LUMINANCE_BLUE = 0.114
-private const val LUMINANCE_THRESHOLD = 0.5
 
 /** Body of the Subjects screen in Exams mode: view switcher, filter chips, calendar/list views, empty states. */
 @Composable
@@ -542,12 +539,7 @@ private fun ExamCard(
         else -> subjectColor.copy(alpha = SUBJECT_CARD_ALPHA)
     }
     val contentColor = when {
-        highContrastEnabled && !muted -> {
-            val luminance = LUMINANCE_RED * subjectColor.red +
-                LUMINANCE_GREEN * subjectColor.green +
-                LUMINANCE_BLUE * subjectColor.blue
-            if (luminance > LUMINANCE_THRESHOLD) Color.Black else Color.White
-        }
+        highContrastEnabled && !muted -> subjectColor.contrastingTextColor()
         muted && !highContrastEnabled -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> MaterialTheme.colorScheme.onSurface
     }

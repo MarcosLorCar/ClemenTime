@@ -60,6 +60,7 @@ import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.cardColor
+import com.marcoslorcar.clementime.ui.theme.contrastingTextColor
 import com.marcoslorcar.clementime.utils.DAY_END_TIME
 import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.utils.TimelineCluster
@@ -427,9 +428,7 @@ fun ClassSlotRow(
         }
 
         val contentColor = if (highContrastEnabled) {
-            // Simple luminance check for text color
-            val luminance = 0.299 * baseColor.red + 0.587 * baseColor.green + 0.114 * baseColor.blue
-            if (luminance > 0.5) Color.Black else Color.White
+            baseColor.contrastingTextColor()
         } else {
             MaterialTheme.colorScheme.onSurface
         }
