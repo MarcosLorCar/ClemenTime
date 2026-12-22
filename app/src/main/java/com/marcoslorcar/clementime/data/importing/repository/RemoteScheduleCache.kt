@@ -37,7 +37,7 @@ internal class RemoteScheduleCache(private val json: Json) {
         const val MAX_CACHED_REMOTE_SCHEDULES = 12
     }
 
-    private fun getCacheDir(context: Context): File {
+    internal fun getCacheDir(context: Context): File {
         val dir = File(context.filesDir, "remote_cache")
         if (!dir.exists()) {
             dir.mkdirs()
@@ -155,11 +155,7 @@ internal class RemoteScheduleCache(private val json: Json) {
         }
     }
 
-    fun writeCacheMetadata(context: Context, entries: List<CacheMetadata>) {
-        writeCacheMetadataInDir(getCacheDir(context), entries)
-    }
-
-    private fun writeCacheMetadataInDir(cacheDir: File, entries: List<CacheMetadata>) {
+    internal fun writeCacheMetadataInDir(cacheDir: File, entries: List<CacheMetadata>) {
         val file = File(cacheDir, "metadata.json")
         try {
             val jsonString = json.encodeToString(RemoteCacheList(entries))
@@ -264,8 +260,8 @@ internal class RemoteScheduleCache(private val json: Json) {
         writeCacheMetadataInDir(cacheDir, metadataList)
     }
 
-    fun readCachedSchedule(context: Context, fileId: String): String? {
-        val file = cacheFile(getCacheDir(context), fileId)
+    internal fun readCachedScheduleInDir(cacheDir: File, fileId: String): String? {
+        val file = cacheFile(cacheDir, fileId)
         return if (file.exists()) file.readText() else null
     }
 }
