@@ -6,7 +6,6 @@ import com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.RemoteExamItem
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
-import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry
 import com.marcoslorcar.clementime.data.importing.repository.sha256
 import kotlinx.serialization.json.Json
@@ -59,9 +58,6 @@ class ExamFeed(exams: List<RemoteExamItem> = listOf(catalogExam)) : GitHubSchedu
 
     override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
         error("Unexpected legacy index request")
-
-    override suspend fun getScheduleSchema(url: String): Response<ScheduleJsonSchema> =
-        error("Expected raw bytes")
 
     override suspend fun getRawScheduleSchema(url: String): Response<ResponseBody> {
         requestedFiles.add(url)

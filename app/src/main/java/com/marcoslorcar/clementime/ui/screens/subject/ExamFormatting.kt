@@ -3,7 +3,7 @@ package com.marcoslorcar.clementime.ui.screens.subject
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.marcoslorcar.clementime.R
@@ -24,14 +24,14 @@ private fun formatLocalizedDate(date: LocalDate, skeleton: String, locale: Local
 /** Short date header, e.g. `Thu, 17 Dec`. */
 @Composable
 fun examShortDate(date: LocalDate): String {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = LocalLocale.current.platformLocale
     return remember(date, locale) { formatLocalizedDate(date, "EEEdMMM", locale) }
 }
 
 /** Full date, e.g. `Thursday, 17 December 2026`. */
 @Composable
 fun examFullDate(date: LocalDate): String {
-    val locale = LocalConfiguration.current.locales[0]
+    val locale = LocalLocale.current.platformLocale
     return remember(date, locale) { formatLocalizedDate(date, "EEEEdMMMMy", locale) }
 }
 

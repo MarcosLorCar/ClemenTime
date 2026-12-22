@@ -155,10 +155,6 @@ internal class RemoteScheduleCache(private val json: Json) {
         }
     }
 
-    fun writeCacheMetadata(context: Context, entries: List<CacheMetadata>) {
-        writeCacheMetadataInDir(getCacheDir(context), entries)
-    }
-
     internal fun writeCacheMetadataInDir(cacheDir: File, entries: List<CacheMetadata>) {
         val file = File(cacheDir, "metadata.json")
         try {
@@ -262,10 +258,6 @@ internal class RemoteScheduleCache(private val json: Json) {
         }
 
         writeCacheMetadataInDir(cacheDir, metadataList)
-    }
-
-    fun readCachedSchedule(context: Context, fileId: String): String? {
-        return readCachedScheduleInDir(getCacheDir(context), fileId)
     }
 
     internal fun readCachedScheduleInDir(cacheDir: File, fileId: String): String? {

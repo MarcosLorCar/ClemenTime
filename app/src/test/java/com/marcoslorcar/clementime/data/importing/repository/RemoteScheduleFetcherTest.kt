@@ -6,7 +6,6 @@ import com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
-import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
@@ -415,9 +414,6 @@ class RemoteScheduleFetcherTest {
         override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> = onCatalog(url)
 
         override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> = onIndex(url)
-
-        override suspend fun getScheduleSchema(url: String): Response<ScheduleJsonSchema> =
-            Response.error(404, "".toResponseBody())
 
         override suspend fun getRawScheduleSchema(url: String): Response<ResponseBody> = onRaw(url)
     }

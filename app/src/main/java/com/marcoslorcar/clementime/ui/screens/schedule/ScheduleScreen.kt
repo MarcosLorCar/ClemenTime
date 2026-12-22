@@ -46,8 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -300,7 +300,7 @@ fun ScheduleContent(
 
                 if (uiState.subjectsWithSlots.isEmpty()) return@Column
 
-                val locale = LocalConfiguration.current.locales[0]
+                val locale = LocalLocale.current.platformLocale
 
                 if (uiState.scrollableTabs) {
                     PrimaryScrollableTabRow(
