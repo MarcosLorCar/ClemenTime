@@ -49,5 +49,6 @@ Exam-related keys also live in DataStore:
 
 ## Feature discovery preferences
 
+- The add-slot tooltip was retired. Older stores may contain `has_seen_add_slot_tooltip`. Imports and tutorial resets ignore that key.
 - `seen_whats_new` stores the content identifier of the acknowledged announcement. Onboarding completion writes the current identifier in the same edit so fresh installs skip it. The debug update simulation removes only this key. Keep it independent of app versions and sync hashes.
 - `seen_exam_calendar_hint` records the first tap on a marked date. It respects `onboarding_tooltips_enabled` and is cleared by `resetOnboardingAndTooltips`.
