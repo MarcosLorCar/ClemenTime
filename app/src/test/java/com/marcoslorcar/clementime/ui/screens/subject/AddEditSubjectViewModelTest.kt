@@ -10,6 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -296,5 +297,24 @@ class AddEditSubjectViewModelTest {
         )
         testDispatcher.scheduler.advanceUntilIdle()
         assertTrue(viewModel.uiState.value.exams.isEmpty())
+    }
+
+    @Test
+    fun dayStartAndEndTime_observedFromSettings() = runTest {
+        val settings = FakeSettingsRepository()
+        val viewModel = AddEditSubjectViewModel(SavedStateHandle(), fakeDao, settings)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(LocalTime.of(9, 0), viewModel.uiState.value.dayStartTime)
+        assertEquals(LocalTime.of(20, 0), viewModel.uiState.value.dayEndTime)
+
+        settings.startHourFlow.value = 8
+        settings.startMinuteFlow.value = 15
+        settings.endHourFlow.value = 21
+        settings.endMinuteFlow.value = 45
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(LocalTime.of(8, 15), viewModel.uiState.value.dayStartTime)
+        assertEquals(LocalTime.of(21, 45), viewModel.uiState.value.dayEndTime)
     }
 }
