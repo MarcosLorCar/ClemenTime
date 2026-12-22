@@ -1,6 +1,5 @@
 package com.marcoslorcar.clementime.ui.components
 
-import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.marcoslorcar.clementime.R
@@ -69,48 +68,5 @@ fun periodConfigSummaryLabel(config: PeriodConfig): String {
         title
     } else {
         stringResource(R.string.period_config_summary_with_count, title, config.count)
-    }
-}
-
-fun Context.getPeriodLabel(
-    semester: Int,
-    type: PeriodType,
-    compact: Boolean = false
-): String {
-    return when (type) {
-        PeriodType.ANNUAL -> getString(
-            if (compact) R.string.period_annual_compact else R.string.period_annual_label
-        )
-        PeriodType.SEMESTERS -> when (semester) {
-            1 -> getString(if (compact) R.string.period_semester_compact_1 else R.string.semester_1_label)
-            2 -> getString(if (compact) R.string.period_semester_compact_2 else R.string.semester_2_label)
-            else -> getString(
-                if (compact) R.string.period_custom_compact else R.string.period_custom_label,
-                semester
-            )
-        }
-        PeriodType.TRIMESTERS -> when (semester) {
-            1 -> getString(if (compact) R.string.period_trimester_compact_1 else R.string.period_trimester_1)
-            2 -> getString(if (compact) R.string.period_trimester_compact_2 else R.string.period_trimester_2)
-            3 -> getString(if (compact) R.string.period_trimester_compact_3 else R.string.period_trimester_3)
-            else -> getString(
-                if (compact) R.string.period_custom_compact else R.string.period_custom_label,
-                semester
-            )
-        }
-        PeriodType.QUARTERS -> when (semester) {
-            1 -> getString(if (compact) R.string.period_quarter_compact_1 else R.string.period_quarter_1)
-            2 -> getString(if (compact) R.string.period_quarter_compact_2 else R.string.period_quarter_2)
-            3 -> getString(if (compact) R.string.period_quarter_compact_3 else R.string.period_quarter_3)
-            4 -> getString(if (compact) R.string.period_quarter_compact_4 else R.string.period_quarter_4)
-            else -> getString(
-                if (compact) R.string.period_custom_compact else R.string.period_custom_label,
-                semester
-            )
-        }
-        PeriodType.CUSTOM -> getString(
-            if (compact) R.string.period_custom_compact else R.string.period_custom_label,
-            semester
-        )
     }
 }

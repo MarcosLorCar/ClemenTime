@@ -5,7 +5,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -398,7 +397,6 @@ private fun NowLine(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ClassSlotRow(
     modifier: Modifier = Modifier,
