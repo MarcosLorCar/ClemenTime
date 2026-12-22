@@ -14,7 +14,6 @@ import com.marcoslorcar.clementime.data.importing.model.ExamsCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
-import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
@@ -323,9 +322,6 @@ class ScheduleUpdateWorkerSyncTest {
         }
 
         override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-            Response.error(404, "".toResponseBody())
-
-        override suspend fun getScheduleSchema(url: String): Response<ScheduleJsonSchema> =
             Response.error(404, "".toResponseBody())
 
         override suspend fun getRawScheduleSchema(url: String): Response<ResponseBody> {

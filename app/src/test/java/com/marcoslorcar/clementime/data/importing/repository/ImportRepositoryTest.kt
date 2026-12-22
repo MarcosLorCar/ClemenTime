@@ -11,7 +11,6 @@ import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
-import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
@@ -325,9 +324,6 @@ class ImportRepositoryTest {
                 }
             }
 
-            override suspend fun getScheduleSchema(url: String): Response<ScheduleJsonSchema> =
-                error("The catalog should not download a schedule")
-
             override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> =
                 error("The catalog should not download a schedule")
         }
@@ -394,9 +390,6 @@ class ImportRepositoryTest {
 
             override suspend fun getScheduleIndex(url: String) =
                 retrofit2.Response.success(emptyList<com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary>())
-
-            override suspend fun getScheduleSchema(url: String) =
-                retrofit2.Response.success(com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema())
 
             override suspend fun getRawScheduleSchema(url: String): retrofit2.Response<okhttp3.ResponseBody> {
                 rawFetchCount++
@@ -523,9 +516,6 @@ class ImportRepositoryTest {
             override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
                 error("Unused in direct download test")
 
-            override suspend fun getScheduleSchema(url: String): Response<ScheduleJsonSchema> =
-                error("Unused in direct download test")
-
             override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
                 requestedUrls.add(url)
                 val body = if (requestedUrls.size == 1) staleJson else freshJson
@@ -620,9 +610,6 @@ class ImportRepositoryTest {
 
             override suspend fun getScheduleIndex(url: String) =
                 Response.error<List<RemoteScheduleSummary>>(404, "".toResponseBody())
-
-            override suspend fun getScheduleSchema(url: String) =
-                Response.error<ScheduleJsonSchema>(404, "".toResponseBody())
 
             override suspend fun getRawScheduleSchema(url: String) =
                 Response.success(staleJson.toResponseBody())
