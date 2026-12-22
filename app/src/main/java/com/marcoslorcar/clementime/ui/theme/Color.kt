@@ -1,5 +1,3 @@
-@file:Suppress("unused")
-
 package com.marcoslorcar.clementime.ui.theme
 
 import androidx.compose.ui.graphics.Color
@@ -53,11 +51,6 @@ val ClementineOnSurfaceVariantDark = Color(0xFFD3C4B4)
 val ClementineOutlineDark = Color(0xFF9C8F80)
 
 // New Themes (Primary, Secondary, Tertiary, Container)
-val ClementinePrimary = Color(0xFFFF9800)
-val ClementineSecondary = Color(0xFFFB8C00)
-val ClementineTertiary = Color(0xFFFFB74D)
-val ClementineContainer = Color(0xFF4E2A00)
-
 val BlueberryPrimary = Color(0xFF5B8CFF)
 val BlueberrySecondary = Color(0xFF8CAEFF)
 val BlueberryTertiary = Color(0xFF3B6ACC)
