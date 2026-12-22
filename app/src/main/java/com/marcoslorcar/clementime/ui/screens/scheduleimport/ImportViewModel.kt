@@ -417,21 +417,8 @@ class ImportViewModel @Inject constructor(
                 isActive = true,
                 semester = semester
             )
-            val theorySlots = jsonSubject.theorySlots.map { 
-                with(parser) { it.toClassSlot(subjectId).copy(id = slotIdCounter++) }
-            }
-            val labSlots = jsonSubject.labVariants.flatMap { (groupName, variantSlots) ->
-                variantSlots.map { slot ->
-                    with(parser) {
-                        slot.toClassSlot(subjectId).copy(
-                            id = slotIdCounter++,
-                            labGroupName = groupName,
-                            entryType = EntryType.LAB
-                        )
-                    }
-                }
-            }
-            SubjectWithSlots(subject, theorySlots + labSlots)
+            val slots = with(parser) { jsonSubject.toClassSlots(subjectId) { slotIdCounter++ } }
+            SubjectWithSlots(subject, slots)
         }
 
         val mappedExisting = existing.map { sWithSlots ->

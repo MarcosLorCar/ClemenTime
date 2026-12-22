@@ -57,8 +57,8 @@ internal fun ImportPreviewDialog(
             }
         }
 
-        // 2. Selected subjects (from current import session)
-        selectedSubjects.filter { it != previewSubject }.forEach { sel ->
+        // 2. Selected subjects (from current import session) and long-pressed preview subject
+        (selectedSubjects.filter { it != previewSubject } + previewSubject).forEach { sel ->
             val subj = Subject(
                 id = sel.subject.code.hashCode().toLong(),
                 code = sel.subject.code,
@@ -66,45 +66,8 @@ internal fun ImportPreviewDialog(
                 color = sel.subject.color ?: Subject.PRESET_COLORS.indices.random(),
                 isActive = true
             )
-            // Theory slots
-            sel.subject.theorySlots.forEach { jsonSlot ->
-                slotsList.add(subj to with(parser) { jsonSlot.toClassSlot(subj.id).copy(id = slotIdCounter++) })
-            }
-            // Lab variants
-            sel.subject.labVariants.forEach { (group, variantSlots) ->
-                variantSlots.forEach { jsonSlot ->
-                    slotsList.add(subj to with(parser) {
-                        jsonSlot.toClassSlot(subj.id).copy(
-                            id = slotIdCounter++,
-                            labGroupName = group,
-                            entryType = EntryType.LAB
-                        )
-                    })
-                }
-            }
-        }
-
-        // 3. Long-pressed subject (Preview)
-        val previewSubjObj = Subject(
-            id = previewSubject.subject.code.hashCode().toLong(),
-            code = previewSubject.subject.code,
-            name = previewSubject.subject.name,
-            color = previewSubject.subject.color ?: Subject.PRESET_COLORS.indices.random(),
-            isActive = true
-        )
-        previewSubject.subject.theorySlots.forEach { jsonSlot ->
-            slotsList.add(previewSubjObj to with(parser) { jsonSlot.toClassSlot(previewSubjObj.id).copy(id = slotIdCounter++) })
-        }
-        previewSubject.subject.labVariants.forEach { (group, variantSlots) ->
-            variantSlots.forEach { jsonSlot ->
-                slotsList.add(previewSubjObj to with(parser) {
-                    jsonSlot.toClassSlot(previewSubjObj.id).copy(
-                        id = slotIdCounter++,
-                        labGroupName = group,
-                        entryType = EntryType.LAB
-                    )
-                })
-            }
+            val slots = with(parser) { sel.subject.toClassSlots(subj.id) { slotIdCounter++ } }
+            slots.forEach { slot -> slotsList.add(subj to slot) }
         }
 
         slotsList
