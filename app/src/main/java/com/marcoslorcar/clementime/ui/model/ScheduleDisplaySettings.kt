@@ -1,7 +1,6 @@
 package com.marcoslorcar.clementime.ui.model
 
 import com.marcoslorcar.clementime.data.ClassSlot
-import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import kotlinx.coroutines.flow.combine
@@ -56,13 +55,7 @@ internal fun SettingsRepository.scheduleHours() = combine(
 internal suspend fun SettingsRepository.fitScheduleHoursToSubjects(subjects: List<SubjectWithSlots>) {
     val activeSlots = subjects
         .filter { it.subject.isActive }
-        .flatMap { sws ->
-            sws.slots.filter { slot ->
-                slot.entryType == EntryType.THEORY ||
-                    sws.subject.selectedLabGroup == null ||
-                    slot.labGroupName == sws.subject.selectedLabGroup
-            }
-        }
+        .flatMap { it.visibleSlots() }
     val earliest = activeSlots.minOfOrNull { it.startTime } ?: return
     val latest = activeSlots.maxOfOrNull { it.endTime } ?: return
     if (!latest.isAfter(earliest)) return

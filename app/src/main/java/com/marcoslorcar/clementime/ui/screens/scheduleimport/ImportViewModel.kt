@@ -422,11 +422,7 @@ class ImportViewModel @Inject constructor(
         }
 
         val mappedExisting = existing.map { sWithSlots ->
-            val activeSlots = sWithSlots.slots.filter { slot ->
-                slot.entryType == EntryType.THEORY ||
-                sWithSlots.subject.selectedLabGroup == null ||
-                slot.labGroupName == sWithSlots.subject.selectedLabGroup
-            }.map { slot ->
+            val activeSlots = sWithSlots.visibleSlots().map { slot ->
                 slot.copy(id = slotIdCounter++)
             }
             sWithSlots.copy(slots = activeSlots)

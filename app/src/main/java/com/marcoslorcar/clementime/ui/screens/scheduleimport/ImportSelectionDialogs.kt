@@ -24,7 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.ClassSlot
-import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
@@ -47,13 +46,8 @@ internal fun ImportPreviewDialog(
 
         // 1. Existing subjects
         existingSubjects.forEach { sWithSlots ->
-            sWithSlots.slots.forEach { slot ->
-                if (slot.entryType == EntryType.THEORY ||
-                    sWithSlots.subject.selectedLabGroup == null ||
-                    slot.labGroupName == sWithSlots.subject.selectedLabGroup
-                ) {
-                    slotsList.add(sWithSlots.subject to slot.copy(id = slotIdCounter++))
-                }
+            sWithSlots.visibleSlots().forEach { slot ->
+                slotsList.add(sWithSlots.subject to slot.copy(id = slotIdCounter++))
             }
         }
 

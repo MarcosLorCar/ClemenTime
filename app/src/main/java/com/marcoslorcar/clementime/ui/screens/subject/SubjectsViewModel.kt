@@ -7,6 +7,7 @@ import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.PeriodConfig
 import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SubjectWithSlots
+import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -14,7 +15,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -160,15 +160,8 @@ class SubjectsViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            combine(
-                settingsRepository.dayStartHourFlow,
-                settingsRepository.dayStartMinuteFlow,
-                settingsRepository.dayEndHourFlow,
-                settingsRepository.dayEndMinuteFlow
-            ) { sh, sm, eh, em ->
-                LocalTime.of(sh, sm) to LocalTime.of(eh, em)
-            }.collect { (start, end) ->
-                _uiState.update { it.copy(dayStartTime = start, dayEndTime = end) }
+            settingsRepository.scheduleHours().collect { hours ->
+                _uiState.update { it.copy(dayStartTime = hours.start, dayEndTime = hours.end) }
             }
         }
     }
