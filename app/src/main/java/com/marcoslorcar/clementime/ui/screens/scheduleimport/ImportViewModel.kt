@@ -637,7 +637,6 @@ class ImportViewModel @Inject constructor(
                         }
                     }
                     
-                    settingsRepository.setHasSeenAddSlotTooltip(true)
                     ScheduleWidgetUtils.updateWidget(context)
                     _uiState.value = ImportUiState.Success
                 } catch (e: CancellationException) {

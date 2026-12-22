@@ -54,7 +54,6 @@ open class SettingsRepository private constructor(
     private val hasSeenOptimizerTooltipKey = booleanPreferencesKey("has_seen_optimizer_tooltip")
     private val hasSeenResolverPrioritiesTooltipKey = booleanPreferencesKey("has_seen_resolver_priorities_tooltip")
     private val hasSeenResolverApplyTooltipKey = booleanPreferencesKey("has_seen_resolver_apply_tooltip")
-    private val hasSeenAddSlotTooltipKey = booleanPreferencesKey("has_seen_add_slot_tooltip")
     private val hasSeenImportPreviewTooltipKey = booleanPreferencesKey("has_seen_import_preview_tooltip")
     private val hasSeenLabSelectionTooltipKey = booleanPreferencesKey("has_seen_lab_selection_tooltip")
     private val currentSemesterKey = intPreferencesKey("current_semester")
@@ -154,9 +153,6 @@ open class SettingsRepository private constructor(
 
     open val hasSeenResolverApplyTooltipFlow: Flow<Boolean>
         get() = readPreference(hasSeenResolverApplyTooltipKey, false)
-
-    open val hasSeenAddSlotTooltipFlow: Flow<Boolean>
-        get() = readPreference(hasSeenAddSlotTooltipKey, false)
 
     open val hasSeenImportPreviewTooltipFlow: Flow<Boolean>
         get() = readPreference(hasSeenImportPreviewTooltipKey, false)
@@ -261,9 +257,6 @@ open class SettingsRepository private constructor(
     open suspend fun setHasSeenResolverApplyTooltip(seen: Boolean) =
         writePreference(hasSeenResolverApplyTooltipKey, seen)
 
-    open suspend fun setHasSeenAddSlotTooltip(seen: Boolean) =
-        writePreference(hasSeenAddSlotTooltipKey, seen)
-
     open suspend fun setHasSeenImportPreviewTooltip(seen: Boolean) =
         writePreference(hasSeenImportPreviewTooltipKey, seen)
 
@@ -321,7 +314,6 @@ open class SettingsRepository private constructor(
         preferences.remove(hasSeenOptimizerTooltipKey)
         preferences.remove(hasSeenResolverPrioritiesTooltipKey)
         preferences.remove(hasSeenResolverApplyTooltipKey)
-        preferences.remove(hasSeenAddSlotTooltipKey)
         preferences.remove(hasSeenImportPreviewTooltipKey)
         preferences.remove(hasSeenLabSelectionTooltipKey)
     }
