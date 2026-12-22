@@ -37,6 +37,7 @@ import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.uiColor
 import com.marcoslorcar.clementime.ui.model.ScheduleHours
+import com.marcoslorcar.clementime.ui.theme.contrastingTextColor
 import com.marcoslorcar.clementime.utils.getNarrowLabel
 import com.marcoslorcar.clementime.utils.groupSlotsIntoClusters
 import java.time.DayOfWeek
@@ -198,8 +199,7 @@ fun ScheduleMiniPreview(
                                                         ),
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    val luminance = 0.299 * subject.uiColor.red + 0.587 * subject.uiColor.green + 0.114 * subject.uiColor.blue
-                                                    val textColor = if (luminance > 0.5f) Color.Black else Color.White
+                                                    val textColor = subject.uiColor.contrastingTextColor()
 
                                                     if (maxOf(itemHeight, clusterHeight) >= 8.dp) {
                                                         Text(

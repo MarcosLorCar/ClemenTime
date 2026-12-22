@@ -42,7 +42,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -59,6 +58,7 @@ import com.marcoslorcar.clementime.data.cardColor
 import com.marcoslorcar.clementime.data.uiColor
 import com.marcoslorcar.clementime.ui.components.ScheduleMiniPreview
 import com.marcoslorcar.clementime.ui.theme.ClemenTimeTheme
+import com.marcoslorcar.clementime.ui.theme.contrastingTextColor
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -89,9 +89,8 @@ fun SubjectItemCard(
         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     }
 
-    val luminance = 0.299 * baseColor.red + 0.587 * baseColor.green + 0.114 * baseColor.blue
     val contentColor = if (highContrastEnabled && subject.isActive) {
-        if (luminance > 0.5f) Color.Black else Color.White
+        baseColor.contrastingTextColor()
     } else if (subject.isActive) {
         MaterialTheme.colorScheme.onSurface
     } else {

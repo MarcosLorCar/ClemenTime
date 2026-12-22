@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.Subject
+import com.marcoslorcar.clementime.ui.theme.contrastingTextColor
 import com.marcoslorcar.clementime.ui.widget.BLOCK_HEIGHT
 import com.marcoslorcar.clementime.ui.widget.HALF_HOUR_MINUTES
 import com.marcoslorcar.clementime.ui.widget.WidgetTextLayout
@@ -447,9 +448,8 @@ private fun WidgetSlotPreviewCard(
 ) {
     val rawColor = Color(subject.color)
     val cardBgColor = if (highContrast) rawColor.copy(alpha = 0.95f) else rawColor.copy(alpha = 0.35f)
-    val luminance = 0.299 * rawColor.red + 0.587 * rawColor.green + 0.114 * rawColor.blue
     val titleTextColor = if (highContrast) {
-        if (luminance > 0.5f) Color(0xFF000000) else Color(0xFFFFFFFF)
+        rawColor.contrastingTextColor()
     } else {
         if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
     }

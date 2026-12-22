@@ -36,6 +36,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.SubjectWithSlots
+import com.marcoslorcar.clementime.ui.theme.contrastingTextColor
 import com.marcoslorcar.clementime.utils.TimelineCluster
 import java.time.Duration
 import java.time.LocalDate
@@ -420,9 +421,8 @@ private fun ClusterSegmentRow(
 
                         val rawColor = Color(subject.color)
                         val cardBgColor = if (highContrast) rawColor.copy(alpha = 0.95f) else rawColor.copy(alpha = 0.35f)
-                        val luminance = 0.299 * rawColor.red + 0.587 * rawColor.green + 0.114 * rawColor.blue
                         val titleTextColor = if (highContrast) {
-                            if (luminance > 0.5f) Color(0xFF000000) else Color(0xFFFFFFFF)
+                            rawColor.contrastingTextColor()
                         } else {
                             if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
                         }
