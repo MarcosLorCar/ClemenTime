@@ -241,22 +241,9 @@ class ImportRepository @Inject constructor(
                 isDummy = jsonSubject.isDummy
             )
 
-            val theorySlots = jsonSubject.theorySlots.map {
-                with(parser) { it.toClassSlot() }
-            }
+            val slots = with(parser) { jsonSubject.toClassSlots() }
 
-            val labSlots = jsonSubject.labVariants.flatMap { (groupName, variantSlots) ->
-                variantSlots.map { slot ->
-                    with(parser) {
-                        slot.toClassSlot().copy(
-                            labGroupName = groupName,
-                            entryType = EntryType.LAB
-                        )
-                    }
-                }
-            }
-
-            subject to (theorySlots + labSlots)
+            subject to slots
         }
         if (pendingUpserts.isNotEmpty()) {
             dao.upsertSubjectsWithSlots(pendingUpserts)

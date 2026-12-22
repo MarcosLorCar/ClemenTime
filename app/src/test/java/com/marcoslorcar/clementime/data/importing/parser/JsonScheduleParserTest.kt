@@ -5,6 +5,8 @@ import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
+import com.marcoslorcar.clementime.data.importing.model.JsonSubject
+import com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -393,5 +395,129 @@ class JsonScheduleParserTest {
         val year4 = schema.years.first { it.name == "4º" }
         assertEquals("Tec. Información", year4.groups.single().name)
         assertEquals("TSW", year4.groups.single().subjects.single().code)
+    }
+
+    @Test
+    fun toClassSlots_mapsTheoryThenLabVariantsWithOverridesAndSequentialIds() {
+        val subject = JsonSubject(
+            code = "SO",
+            name = "Sistemas Operativos",
+            theorySlots = listOf(
+                JsonTimeSlot(
+                    dayOfWeek = "MONDAY",
+                    startTime = "09:00",
+                    endTime = "10:30",
+                    classroom = "A1.1",
+                    entryType = "THEORY",
+                    professor = "Prof A"
+                ),
+                JsonTimeSlot(
+                    dayOfWeek = "WEDNESDAY",
+                    startTime = "11:00",
+                    endTime = "12:30",
+                    classroom = "A1.2",
+                    entryType = "THEORY",
+                    professor = "Prof B"
+                )
+            ),
+            labVariants = linkedMapOf(
+                "Lab-A1" to listOf(
+                    JsonTimeSlot(
+                        dayOfWeek = "TUESDAY",
+                        startTime = "15:00",
+                        endTime = "17:00",
+                        classroom = "L1",
+                        groupName = "IgnoredGroup",
+                        entryType = ""
+                    ),
+                    JsonTimeSlot(
+                        dayOfWeek = "THURSDAY",
+                        startTime = "15:00",
+                        endTime = "17:00",
+                        classroom = "L2",
+                        entryType = "THEORY"
+                    )
+                ),
+                "Lab-A2" to listOf(
+                    JsonTimeSlot(
+                        dayOfWeek = "FRIDAY",
+                        startTime = "10:00",
+                        endTime = "12:00",
+                        classroom = "L3",
+                        entryType = "LAB"
+                    )
+                )
+            )
+        )
+
+        var nextId = 10L
+        val slots = with(parser) { subject.toClassSlots(subjectId = 42L) { nextId++ } }
+
+        assertEquals(5, slots.size)
+        assertEquals(15L, nextId)
+        assertEquals(listOf(10L, 11L, 12L, 13L, 14L), slots.map { it.id })
+        assertTrue(slots.all { it.subjectId == 42L })
+
+        assertEquals(DayOfWeek.MONDAY, slots[0].dayOfWeek)
+        assertEquals(EntryType.THEORY, slots[0].entryType)
+        assertEquals(null, slots[0].labGroupName)
+        assertEquals("Prof A", slots[0].professor)
+
+        assertEquals(DayOfWeek.WEDNESDAY, slots[1].dayOfWeek)
+        assertEquals(EntryType.THEORY, slots[1].entryType)
+
+        assertEquals(DayOfWeek.TUESDAY, slots[2].dayOfWeek)
+        assertEquals(EntryType.LAB, slots[2].entryType)
+        assertEquals("Lab-A1", slots[2].labGroupName)
+
+        assertEquals(DayOfWeek.THURSDAY, slots[3].dayOfWeek)
+        assertEquals(EntryType.LAB, slots[3].entryType)
+        assertEquals("Lab-A1", slots[3].labGroupName)
+
+        assertEquals(DayOfWeek.FRIDAY, slots[4].dayOfWeek)
+        assertEquals(EntryType.LAB, slots[4].entryType)
+        assertEquals("Lab-A2", slots[4].labGroupName)
+    }
+
+    @Test
+    fun toClassSlots_defaultArguments_assignZeroIds() {
+        val subject = JsonSubject(
+            code = "BD",
+            name = "Bases de Datos",
+            theorySlots = listOf(
+                JsonTimeSlot(dayOfWeek = "MONDAY", startTime = "08:30", endTime = "10:00")
+            ),
+            labVariants = mapOf(
+                "Lab-1" to listOf(
+                    JsonTimeSlot(dayOfWeek = "TUESDAY", startTime = "10:30", endTime = "12:00")
+                )
+            )
+        )
+
+        val slots = with(parser) { subject.toClassSlots() }
+
+        assertEquals(2, slots.size)
+        assertTrue(slots.all { it.id == 0L && it.subjectId == 0L })
+        assertEquals(EntryType.THEORY, slots[0].entryType)
+        assertEquals(EntryType.LAB, slots[1].entryType)
+        assertEquals("Lab-1", slots[1].labGroupName)
+    }
+
+    @Test
+    fun toClassSlots_emptySlotsAndVariants_returnsEmptyWithoutAdvancingId() {
+        val emptySubject = JsonSubject(code = "EMPTY", name = "Empty Subject")
+        val emptyVariantSubject = JsonSubject(
+            code = "EMPTY_VAR",
+            name = "Empty Variant Subject",
+            labVariants = mapOf("Lab-1" to emptyList())
+        )
+
+        var counter = 1L
+        val emptyResult = with(parser) { emptySubject.toClassSlots(subjectId = 7L) { counter++ } }
+        val emptyVariantResult = with(parser) { emptyVariantSubject.toClassSlots(subjectId = 8L) { counter++ } }
+
+        assertTrue(emptyResult.isEmpty())
+        assertTrue(emptyVariantResult.isEmpty())
+        assertEquals(1L, counter)
     }
 }
