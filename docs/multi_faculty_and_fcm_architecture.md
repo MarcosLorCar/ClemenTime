@@ -240,6 +240,8 @@ These constants are **gated strictly behind the presence of pre-v1.5 schedule ha
 > [!IMPORTANT]
 > Fresh installs receive an empty string `""` (unlinked state) and do NOT default to UCLM/ESI.
 
+When a valid catalog lacks the requested faculty, `RemoteScheduleFetcher` stops the lookup. Other lookup failures can trigger one retry on a different fallback host. During import, a failed download can fall back to a cached schedule. If the downloaded hash differs from the catalog, the cached copy must match the expected hash.
+
 ### 5.2. Future Deprecation & Removal Roadmap (For Future AI Agents & Developers)
 Once pre-v1.5 adoption approaches zero (e.g., in a major release like v2.0), the legacy migration fallback logic can be safely removed to complete total decoupling:
 

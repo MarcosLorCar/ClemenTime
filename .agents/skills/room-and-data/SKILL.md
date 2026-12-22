@@ -34,6 +34,10 @@ Key fields:
 - Passing an empty slot list empties the subject.
 - Applying slot diffs must go through `ImportRepository.applySlotDiffs`, which passes the existing `Subject` row through untouched and batches slot updates and upstream-missing subject deactivations through `applySubjectSlotUpdates` (deactivating via `updateSubjectsActiveStatus(ids, false)` without wiping slots/notes/files when a diff explicitly marks it `isSubjectMissingUpstream` against a non-empty remote period).
 
+## Remote schedule cache
+
+`RemoteScheduleFetcher` retries a failed catalog request on a distinct fallback host. A valid catalog missing the requested faculty ends the lookup. On a download hash mismatch, `recoverCachedSchedule` may run only when the cached hash matches the expected revision. Preserve coroutine cancellation throughout retry and recovery.
+
 ## DataStore Hashes
 
 Three separate per-semester hash entries live in DataStore and have distinct meanings:
