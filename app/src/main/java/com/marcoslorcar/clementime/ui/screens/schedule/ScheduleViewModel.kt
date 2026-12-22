@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.marcoslorcar.clementime.data.ClassSlot
-import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.PeriodConfig
 import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SettingsRepository
@@ -136,12 +135,7 @@ class ScheduleViewModel @Inject constructor(
 
     private val filteredSemesterSchedule = activeSemesterSubjects.map { (semester, semesterSubjects) ->
         val filteredSubjects = semesterSubjects.map { sWithSlots ->
-            val filteredSlots = sWithSlots.slots.filter { slot ->
-                slot.entryType == EntryType.THEORY ||
-                    sWithSlots.subject.selectedLabGroup == null ||
-                    slot.labGroupName == sWithSlots.subject.selectedLabGroup
-            }
-            sWithSlots.copy(slots = filteredSlots)
+            sWithSlots.copy(slots = sWithSlots.visibleSlots())
         }
         FilteredSemesterSchedule(
             semester = semester,

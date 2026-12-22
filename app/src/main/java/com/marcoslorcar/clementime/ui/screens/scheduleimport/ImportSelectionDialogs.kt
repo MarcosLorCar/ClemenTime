@@ -47,13 +47,8 @@ internal fun ImportPreviewDialog(
 
         // 1. Existing subjects
         existingSubjects.forEach { sWithSlots ->
-            sWithSlots.slots.forEach { slot ->
-                if (slot.entryType == EntryType.THEORY ||
-                    sWithSlots.subject.selectedLabGroup == null ||
-                    slot.labGroupName == sWithSlots.subject.selectedLabGroup
-                ) {
-                    slotsList.add(sWithSlots.subject to slot.copy(id = slotIdCounter++))
-                }
+            sWithSlots.visibleSlots().forEach { slot ->
+                slotsList.add(sWithSlots.subject to slot.copy(id = slotIdCounter++))
             }
         }
 
