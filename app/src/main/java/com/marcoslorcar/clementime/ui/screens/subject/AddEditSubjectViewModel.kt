@@ -16,6 +16,7 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
 import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToSubjects
+import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.model.toUiModel
 import com.marcoslorcar.clementime.ui.navigation.AddEditSubjectRoute
@@ -31,7 +32,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
@@ -139,15 +139,8 @@ class AddEditSubjectViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            combine(
-                settingsRepository.dayStartHourFlow,
-                settingsRepository.dayStartMinuteFlow,
-                settingsRepository.dayEndHourFlow,
-                settingsRepository.dayEndMinuteFlow
-            ) { sh, sm, eh, em ->
-                LocalTime.of(sh, sm) to LocalTime.of(eh, em)
-            }.collect { (start, end) ->
-                _uiState.update { it.copy(dayStartTime = start, dayEndTime = end) }
+            settingsRepository.scheduleHours().collect { hours ->
+                _uiState.update { it.copy(dayStartTime = hours.start, dayEndTime = hours.end) }
             }
         }
     }
