@@ -67,7 +67,6 @@ data class AddEditSubjectUiState(
     val selectedLabGroup: String? = null,
     val isCodeManuallyEdited: Boolean = false,
     val onboardingTooltipsEnabled: Boolean = true,
-    val hasSeenAddSlotTooltip: Boolean = false,
     val hasSeenLabSelectionTooltip: Boolean = false,
     val isLoading: Boolean = false,
     val isSaved: Boolean = false,
@@ -105,11 +104,6 @@ class AddEditSubjectViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.onboardingTooltipsEnabledFlow.collect { enabled ->
                 _uiState.update { it.copy(onboardingTooltipsEnabled = enabled) }
-            }
-        }
-        viewModelScope.launch {
-            settingsRepository.hasSeenAddSlotTooltipFlow.collect { seen ->
-                _uiState.update { it.copy(hasSeenAddSlotTooltip = seen) }
             }
         }
         viewModelScope.launch {

@@ -121,7 +121,6 @@ internal object StoreScreenshotFixtures {
             slots = featured.slots.map { it.toUiModel() },
             selectedLabGroup = featured.subject.selectedLabGroup,
             onboardingTooltipsEnabled = false,
-            hasSeenAddSlotTooltip = true,
             hasSeenLabSelectionTooltip = true,
             dayStartTime = LocalTime.of(8, 30),
             dayEndTime = LocalTime.of(15, 30),
