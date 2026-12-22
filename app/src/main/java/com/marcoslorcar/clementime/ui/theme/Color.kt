@@ -87,3 +87,17 @@ val GrapePrimary = Color(0xFFBA68C8)
 val GrapeSecondary = Color(0xFFCE93D8)
 val GrapeTertiary = Color(0xFF9C27B0)
 val GrapeContainer = Color(0xFF3B1044)
+
+private const val BT601_RED_WEIGHT = 0.299
+private const val BT601_GREEN_WEIGHT = 0.587
+private const val BT601_BLUE_WEIGHT = 0.114
+private const val CONTRAST_LUMINANCE_THRESHOLD = 0.5
+
+/**
+ * Returns [Color.Black] or [Color.White] for foreground text over this color
+ * using BT.601 perceived luminance (ignoring alpha).
+ */
+fun Color.contrastingTextColor(): Color {
+    val luminance = BT601_RED_WEIGHT * red + BT601_GREEN_WEIGHT * green + BT601_BLUE_WEIGHT * blue
+    return if (luminance > CONTRAST_LUMINANCE_THRESHOLD) Color.Black else Color.White
+}
