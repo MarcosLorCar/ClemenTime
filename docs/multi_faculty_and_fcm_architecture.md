@@ -259,6 +259,7 @@ Once pre-v1.5 adoption approaches zero (e.g., in a major release like v2.0), the
 ## 6. Unified Onboarding & Settings Flow (Implemented)
 
 ### 6.1. Onboarding & On-Import Faculty Binding
+- The add-slot tooltip has been removed. Older installations may keep `has_seen_add_slot_tooltip` in DataStore. The app ignores it, so no migration is needed.
 - **Onboarding** asks the user to choose a synchronization mode (**Online Services** vs **Fully Offline**) without forcing a university/faculty picker upfront.
 - **Faculty binding happens implicitly on import**: when the user imports a remote schedule from the searchable 3-level catalog in `ImportScreen`, ClemenTime persists `(universityId, facultyId, universityName, facultyName, fcmTopicPrefix)`, resets stale hashes when switching faculties, and invokes `FcmTopicManager.syncRegistration()`.
 
