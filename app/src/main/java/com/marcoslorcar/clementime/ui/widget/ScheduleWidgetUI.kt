@@ -35,7 +35,6 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.marcoslorcar.clementime.R
-import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.utils.TimelineCluster
 import java.time.Duration
@@ -175,12 +174,8 @@ fun ScheduleWidgetContent(
             val subject = subjectWithSlots.subject
             if (!subject.isActive) emptyList()
             else {
-                subjectWithSlots.slots.filter { slot ->
-                    slot.dayOfWeek == targetDayOfWeek &&
-                            !slot.isIgnored &&
-                            (slot.entryType == EntryType.THEORY ||
-                                    subject.selectedLabGroup == null ||
-                                    slot.labGroupName == subject.selectedLabGroup)
+                subjectWithSlots.visibleSlots().filter { slot ->
+                    slot.dayOfWeek == targetDayOfWeek && !slot.isIgnored
                 }.map { slot -> Pair(subject, slot) }
             }
         }
