@@ -263,4 +263,23 @@ class JsonScheduleParser @Inject constructor() {
             professor = this.professor
         )
     }
+
+    fun JsonSubject.toClassSlots(
+        subjectId: Long = 0,
+        nextSlotId: () -> Long = { 0L }
+    ): List<ClassSlot> {
+        val theory = theorySlots.map { slot ->
+            slot.toClassSlot(subjectId).copy(id = nextSlotId())
+        }
+        val labs = labVariants.flatMap { (groupName, variantSlots) ->
+            variantSlots.map { slot ->
+                slot.toClassSlot(subjectId).copy(
+                    id = nextSlotId(),
+                    labGroupName = groupName,
+                    entryType = EntryType.LAB
+                )
+            }
+        }
+        return theory + labs
+    }
 }
