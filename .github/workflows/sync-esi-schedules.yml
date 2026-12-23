@@ -85,7 +85,7 @@ jobs:
             exit "$rc"
           fi
 
-          has_changes=$(python3 -c 'import json, sys; d = json.load(open(sys.argv[1], encoding="utf-8")); print("true" if d.get("changed_schedule_faculties") else "false")' "$REPORT_PATH")
+          has_changes=$(python3 -u schedules/script/workflow_report.py has-schedule-changes "$REPORT_PATH")
           echo "has_schedule_changes=$has_changes" >> "$GITHUB_OUTPUT"
 
       - name: Commit and Push
@@ -133,15 +133,5 @@ jobs:
       - name: Report Partial Faculty Failures
         if: success() && steps.sync.outputs.had_failures == 'true'
         run: |
-          python3 -c '
-          import json, sys
-          report = json.load(open(sys.argv[1], encoding="utf-8"))
-          failed = [f for f in report.get("faculties", []) if f.get("status") == "failed"]
-          print("One or more faculties failed during sync while valid faculties were published:", file=sys.stderr)
-          for item in failed:
-              faculty = item.get("faculty")
-              stage = item.get("stage")
-              diagnostic = item.get("diagnostic")
-              print(f"  - {faculty} ({stage}): {diagnostic}", file=sys.stderr)
-          sys.exit(1)
-          ' "$RUNNER_TEMP/sync-report.json"
+          python3 -u schedules/script/workflow_report.py report-failures "$RUNNER_TEMP/sync-report.json" \
+            --header "One or more faculties failed during sync while valid faculties were published:"
