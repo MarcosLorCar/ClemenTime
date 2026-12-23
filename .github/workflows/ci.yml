@@ -89,6 +89,10 @@ jobs:
         id: assemble_debug
         run: ./gradlew assembleDebug
 
+      - name: Compile Screenshot Tests
+        id: compile_screenshot_tests
+        run: ./gradlew :app:compileDebugScreenshotTestKotlin
+
       - name: Upload Failure Reports
         if: failure()
         uses: actions/upload-artifact@v7
@@ -111,6 +115,7 @@ jobs:
           ANDROID_LINT_OUTCOME: ${{ steps.android_lint.outcome }}
           DETEKT_OUTCOME: ${{ steps.detekt.outcome }}
           ASSEMBLE_DEBUG_OUTCOME: ${{ steps.assemble_debug.outcome }}
+          COMPILE_SCREENSHOT_TESTS_OUTCOME: ${{ steps.compile_screenshot_tests.outcome }}
           ARTIFACT_NAME: ci-failure-reports-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           {
@@ -124,6 +129,7 @@ jobs:
             echo "| Run Android Lint | \`${ANDROID_LINT_OUTCOME:-not run}\` |"
             echo "| Run Detekt Static Analysis | \`${DETEKT_OUTCOME:-not run}\` |"
             echo "| Build Debug APK | \`${ASSEMBLE_DEBUG_OUTCOME:-not run}\` |"
+            echo "| Compile Screenshot Tests | \`${COMPILE_SCREENSHOT_TESTS_OUTCOME:-not run}\` |"
             echo ""
             echo "### Available Reports (\`app/build/reports/\`)"
             found_reports=false
