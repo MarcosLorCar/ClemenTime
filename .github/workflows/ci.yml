@@ -11,12 +11,6 @@ on:
       - 'LICENSE'
   pull_request:
     branches: [ master ]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - '.gitignore'
-      - '.env.example'
-      - 'LICENSE'
   workflow_dispatch:
 
 permissions:
@@ -36,23 +30,64 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Check Changed Files
+        id: changes
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "run_ci=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! changed_files=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD); then
+            echo "Could not determine changed files; defaulting to run_ci=true"
+            echo "run_ci=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          run_ci=false
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              *.md|docs/*|.gitignore|.env.example|LICENSE)
+                ;;
+              *)
+                run_ci=true
+                break
+                ;;
+            esac
+          done <<< "$changed_files"
+
+          if [ "$run_ci" = "false" ]; then
+            echo "Docs-only pull request detected; skipping build and test steps."
+          fi
+          echo "run_ci=$run_ci" >> "$GITHUB_OUTPUT"
 
       - name: Set up Python
+        if: steps.changes.outputs.run_ci == 'true'
         uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
       - name: Lint Python Scripts (ruff)
+        if: steps.changes.outputs.run_ci == 'true'
         run: |
           python3 -m pip install --quiet ruff
           ruff check .
 
       - name: Validate Schedule Pipeline
+        if: steps.changes.outputs.run_ci == 'true'
         run: |
           python3 process_schedules.py --all --strict --dist-dir "$RUNNER_TEMP/dist-check"
           python3 -m unittest discover -s schedules/script -p "test_*.py"
 
       - name: Configure google-services.json
+        if: steps.changes.outputs.run_ci == 'true'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -62,6 +97,7 @@ jobs:
           fi
 
       - name: Set up JDK 21
+        if: steps.changes.outputs.run_ci == 'true'
         uses: actions/setup-java@v6
         with:
           java-version: '21'
@@ -69,16 +105,21 @@ jobs:
           cache: 'gradle'
 
       - name: Grant execute permission for gradlew
+        if: steps.changes.outputs.run_ci == 'true'
         run: chmod +x gradlew
 
       - name: Run Unit Tests
+        if: steps.changes.outputs.run_ci == 'true'
         run: ./gradlew test
 
       - name: Run Android Lint
+        if: steps.changes.outputs.run_ci == 'true'
         run: ./gradlew lint
 
       - name: Run Detekt Static Analysis
+        if: steps.changes.outputs.run_ci == 'true'
         run: ./gradlew detektMain detektTest detektDebugScreenshotTestSourceSet
 
       - name: Build Debug APK
+        if: steps.changes.outputs.run_ci == 'true'
         run: ./gradlew assembleDebug
