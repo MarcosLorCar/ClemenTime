@@ -35,7 +35,11 @@ Gradle (`./gradlew` on Linux/Bash, `.\gradlew` on PowerShell):
 ./gradlew assembleRelease                                                                 # minified release APK with R8 (CI; falls back to debug keystore locally)
 ./gradlew lint                                                                            # Android Lint (incl. UnusedResources)
 ./gradlew detektMain detektTest detektDebugScreenshotTestSourceSet                        # Kotlin static analysis with type resolution (CI)
+./gradlew :app:compileDebugScreenshotTestKotlin                                           # compile Compose preview screenshot tests (CI)
+./gradlew connectedDebugAndroidTest                                                       # instrumented tests on connected device/emulator
 ```
+
+Note: `.gitignore` excludes reference screenshot PNGs (`app/src/screenshotTestDefaultDebug/reference/`), so CI verifies screenshot test compilation rather than pixel diffs.
 
 Python schedule pipeline (stdlib-only, requires Python >= 3.11):
 
