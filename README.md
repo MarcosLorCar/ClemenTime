@@ -35,6 +35,13 @@ ClemenTime is available on Google Play and GitHub Releases:
 
 You can also download the latest APK directly from [GitHub Releases](https://github.com/marcoslorcar/ClemenTime/releases).
 
+To verify a downloaded APK's integrity and build provenance, download both the APK and `SHA256SUMS.txt` from the release page and run:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+gh attestation verify ClemenTime-<version>.apk -R MarcosLorCar/ClemenTime
+```
+
 ## Features
 
 * **Timetable Management & Flexible Periods:** Daily and weekly schedule views with professor names, customizable timetable hours, a live "Now" indicator, and flexible academic periods (annual, semesters, trimesters, quarters, or up to 8 custom periods).
