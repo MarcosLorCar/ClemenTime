@@ -32,6 +32,7 @@ Gradle (`./gradlew` on Linux/Bash, `.\gradlew` on PowerShell):
 ./gradlew testDebugUnitTest --tests "com.marcoslorcar.clementime.utils.ConflictSolverTest"  # single test
 ./gradlew testDebugUnitTest                                                               # debug unit tests (CI)
 ./gradlew assembleDebug                                                                   # debug APK (CI)
+./gradlew assembleRelease                                                                 # minified release APK with R8 (CI, debug keystore fallback)
 ./gradlew lintDebug                                                                       # Android Lint (incl. UnusedResources, CI)
 ./gradlew detektDebug detektTest detektDebugScreenshotTestSourceSet                       # Kotlin static analysis with type resolution (CI)
 ./gradlew :app:compileDebugScreenshotTestKotlin                                           # compile Compose preview screenshot tests (CI)
@@ -82,9 +83,9 @@ Unit tests use JUnit 4 + `kotlinx-coroutines-test` with a **shared hand-written 
 
 ### CI & Workflows
 
-All workflows trigger on **`master`** (the default branch). Check branch names before assuming a workflow is live.
+CI targets **`master`** (the default branch). Releases run on version tags or manual dispatch.
 - In `sync-esi-schedules.yml`, steps meant to run only on success must include `success()`.
-- `gradle/wrapper/gradle-wrapper.properties` pins `distributionSha256Sum` and both `ci.yml` and `release.yml` validate `gradle-wrapper.jar` via `gradle/actions/wrapper-validation`. When upgrading Gradle, fetch the official SHA-256 from `https://services.gradle.org/distributions/gradle-<version>-bin.zip.sha256` and refresh the wrapper with `./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <sha256>`.
+- `gradle/wrapper/gradle-wrapper.properties` pins `distributionSha256Sum` and both `ci.yml` and `release.yml` validate `gradle-wrapper.jar` via `gradle/actions/setup-gradle`. When upgrading Gradle, fetch the official SHA-256 from `https://services.gradle.org/distributions/gradle-<version>-bin.zip.sha256` and refresh the wrapper with `./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <sha256>`.
 
 ---
 

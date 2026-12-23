@@ -52,78 +52,25 @@ jobs:
           python3 process_schedules.py --all --strict --dist-dir "$RUNNER_TEMP/dist-check"
           python3 -m unittest discover -s schedules/script -p "test_*.py"
 
-  android-unit-tests:
+  android:
+    name: ${{ matrix.job }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: android-unit-tests
+            tasks: testDebugUnitTest
+          - job: android-static-analysis
+            tasks: lintDebug detektDebug detektTest detektDebugScreenshotTestSourceSet --continue
+          - job: android-build-debug
+            tasks: assembleDebug :app:compileDebugScreenshotTestKotlin :app:compileDebugAndroidTestKotlin
+          - job: release-build
+            tasks: assembleRelease
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v7
-
-      - name: Configure google-services.json
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            git update-index --assume-unchanged app/google-services.json
-          fi
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-          cache: 'gradle'
-
-      - name: Validate Gradle Wrapper
-        uses: gradle/actions/wrapper-validation@v6
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Run Debug Unit Tests
-        run: ./gradlew testDebugUnitTest
-
-  android-static-analysis:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v7
-
-      - name: Configure google-services.json
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            git update-index --assume-unchanged app/google-services.json
-          fi
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-cleanup: on-success
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-
-      - name: Run Android Lint and Detekt
-        run: ./gradlew lintDebug detektDebug detektTest detektDebugScreenshotTestSourceSet --continue
-
-  android-build-debug:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Configure google-services.json
         env:
@@ -139,42 +86,30 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: 'gradle'
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-cleanup: on-success
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
-
-      - name: Compile Screenshot Tests
-        run: ./gradlew :app:compileDebugScreenshotTestKotlin
+      - name: Run Gradle tasks
+        run: ./gradlew ${{ matrix.tasks }}
 
   test-and-build:
-    needs:
-      - python-checks
-      - android-unit-tests
-      - android-static-analysis
-      - android-build-debug
+    needs: [python-checks, android]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Verify all CI jobs succeeded
         env:
-          PYTHON_CHECKS_RESULT: ${{ needs.python-checks.result }}
-          ANDROID_UNIT_TESTS_RESULT: ${{ needs.android-unit-tests.result }}
-          ANDROID_STATIC_ANALYSIS_RESULT: ${{ needs.android-static-analysis.result }}
-          ANDROID_BUILD_DEBUG_RESULT: ${{ needs.android-build-debug.result }}
+          PYTHON_RESULT: ${{ needs.python-checks.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
         run: |
-          echo "python-checks: $PYTHON_CHECKS_RESULT"
-          echo "android-unit-tests: $ANDROID_UNIT_TESTS_RESULT"
-          echo "android-static-analysis: $ANDROID_STATIC_ANALYSIS_RESULT"
-          echo "android-build-debug: $ANDROID_BUILD_DEBUG_RESULT"
-          if [ "$PYTHON_CHECKS_RESULT" != "success" ] || \
-             [ "$ANDROID_UNIT_TESTS_RESULT" != "success" ] || \
-             [ "$ANDROID_STATIC_ANALYSIS_RESULT" != "success" ] || \
-             [ "$ANDROID_BUILD_DEBUG_RESULT" != "success" ]; then
+          echo "Python: $PYTHON_RESULT"
+          echo "Android: $ANDROID_RESULT"
+          if [ "$PYTHON_RESULT" != success ] || [ "$ANDROID_RESULT" != success ]; then
             echo "::error::One or more CI jobs did not succeed."
             exit 1
           fi
