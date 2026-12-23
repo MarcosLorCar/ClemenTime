@@ -30,10 +30,10 @@ Gradle (`./gradlew` on Linux/Bash, `.\gradlew` on PowerShell):
 
 ```bash
 ./gradlew testDebugUnitTest --tests "com.marcoslorcar.clementime.utils.ConflictSolverTest"  # single test
-./gradlew test                                                                            # all unit tests (CI)
-./gradlew assembleDebug                                                                   # debug APK
-./gradlew lint                                                                            # Android Lint (incl. UnusedResources)
-./gradlew detektMain detektTest detektDebugScreenshotTestSourceSet                        # Kotlin static analysis with type resolution (CI)
+./gradlew testDebugUnitTest                                                               # debug unit tests (CI)
+./gradlew assembleDebug                                                                   # debug APK (CI)
+./gradlew lintDebug                                                                       # Android Lint (incl. UnusedResources, CI)
+./gradlew detektDebug detektTest detektDebugScreenshotTestSourceSet                       # Kotlin static analysis with type resolution (CI)
 ```
 
 Python schedule pipeline (stdlib-only, requires Python >= 3.11):
