@@ -30,8 +30,9 @@ object ConflictSolver {
      */
     fun labVariantCount(subjectWithSlots: SubjectWithSlots): Int {
         val labGroups = subjectWithSlots.slots
-            .filter { it.entryType == EntryType.LAB && !it.labGroupName.isNullOrBlank() }
-            .groupBy { it.labGroupName!! }
+            .filter { it.entryType == EntryType.LAB }
+            .mapNotNull { slot -> slot.labGroupName?.takeIf(String::isNotBlank)?.let { it to slot } }
+            .groupBy({ it.first }, { it.second })
 
         return labGroups.values
             .map { slots -> slots.map { it.dayOfWeek to (it.startTime to it.endTime) }.sortedBy { it.first } }
@@ -92,25 +93,24 @@ object ConflictSolver {
         // 2. Generate Cartesian product of UNIQUE lab schedules for unpinned subjects
         val choices = subjectsWithChoices.map { s ->
             val labGroups = s.slots
-                .filter { it.entryType == EntryType.LAB && !it.labGroupName.isNullOrBlank() }
-                .groupBy { it.labGroupName!! }
+                .filter { it.entryType == EntryType.LAB }
+                .mapNotNull { slot -> slot.labGroupName?.takeIf(String::isNotBlank)?.let { it to slot } }
+                .groupBy({ it.first }, { it.second })
             
-            // Group lab group names by their schedule signature
-            val scheduleToGroupNames = labGroups.entries.groupBy(
-                keySelector = { entry -> 
-                    entry.value.map { it.dayOfWeek to (it.startTime to it.endTime) }.sortedBy { it.first } 
-                },
-                valueTransform = { it.key }
-            )
+            // Group lab group entries by their schedule signature
+            val scheduleToEntries = labGroups.entries.groupBy { entry ->
+                entry.value.map { it.dayOfWeek to (it.startTime to it.endTime) }.sortedBy { it.first }
+            }
 
-            scheduleToGroupNames.map { (_, groupNames) ->
-                val repGroupName = groupNames.first()
-                val slots = labGroups[repGroupName]!!
+            scheduleToEntries.values.map { equivalentEntries ->
+                val groupNames = equivalentEntries.map { it.key }
+                val slots = equivalentEntries.first().value
                 s.subject.id to (groupNames to slots)
             }
         }
 
         val allCombinations = cartesianProduct(choices)
+        val subjectsById = subjects.associateBy({ it.subject.id }, { it.subject })
 
         // 3. Evaluate each combination
         val solutions = allCombinations.map { combination ->
@@ -118,7 +118,7 @@ object ConflictSolver {
             val labSelections = pinnedLabSelections + combinationLabSelections
 
             val chosenLabSlots = combination.flatMap { comb ->
-                val subject = subjects.find { it.subject.id == comb.first }!!.subject
+                val subject = subjectsById[comb.first] ?: return@flatMap emptyList()
                 comb.second.second.map { slot -> subject to slot }
             }
             

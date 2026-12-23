@@ -8,41 +8,29 @@
     <ID>CyclomaticComplexMethod:AcademicPeriod.kt:PeriodConfig.Companion$fun inferFromCatalog: PeriodConfig?</ID>
     <ID>CyclomaticComplexMethod:ImportRepository.kt:ImportRepository$suspend fun applySlotDiffs: Int</ID>
     <ID>CyclomaticComplexMethod:ImportViewModel.kt:ImportViewModel$fun confirmImport</ID>
-    <ID>CyclomaticComplexMethod:ImportViewModel.kt:ImportViewModel$fun loadLibrary</ID>
     <ID>CyclomaticComplexMethod:JsonScheduleParser.kt:JsonScheduleParser$private fun flatSlotsToSchema: ScheduleJsonSchema</ID>
     <ID>CyclomaticComplexMethod:StoreScreenshotFixtures.kt:StoreScreenshotFixtures$private fun buildSubjects: List&lt;SubjectWithSlots&gt;</ID>
-    <ID>DoubleMutabilityForCollection:Utils.kt:var currentClusterItems = mutableListOf(sorted.first())</ID>
     <ID>InjectDispatcher:AddEditSubjectViewModel.kt:AddEditSubjectViewModel$IO</ID>
     <ID>InjectDispatcher:ClemenTimeFirebaseMessagingService.kt:ClemenTimeFirebaseMessagingService$IO</ID>
-    <ID>InjectDispatcher:ConflictResolverViewModel.kt:ConflictResolverViewModel$Default</ID>
     <ID>InjectDispatcher:FcmTopicManager.kt:FcmTopicManager$IO</ID>
     <ID>InjectDispatcher:ImportRepository.kt:ImportRepository$IO</ID>
-    <ID>InjectDispatcher:ImportRepositoryTest.kt:ImportRepositoryTest$Unconfined</ID>
     <ID>InjectDispatcher:ImportViewModel.kt:ImportViewModel$IO</ID>
     <ID>InjectDispatcher:MoreViewModel.kt:MoreViewModel$IO</ID>
     <ID>InjectDispatcher:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$IO</ID>
-    <ID>InjectDispatcher:ScheduleUpdateWorkerSyncTest.kt:ScheduleUpdateWorkerSyncTest$Default</ID>
-    <ID>LargeClass:ImportRepositoryTest.kt:ImportRepositoryTest</ID>
-    <ID>LongParameterList:ExamDao.kt:ExamDao$@Query( """ UPDATE exams SET subjectId = :subjectId, convocatoria = :convocatoria, date = :date, startTime = :startTime, rooms = :rooms, notes = :notes WHERE id = :examId AND isFromRemote = 0 """ ) suspend fun updateManualExam</ID>
-    <ID>LongParameterList:ExamModelsTest.kt:ExamModelsTest$private fun examItem</ID>
     <ID>LongParameterList:ExamsContent.kt:private fun LazyListScope.examGroupItems</ID>
     <ID>LongParameterList:FcmTopicManager.kt:FcmTopicManager$internal suspend fun syncRegistrationInternal</ID>
     <ID>LongParameterList:ImportRepository.kt:ImportRepository$fun cacheRemoteSlots</ID>
     <ID>LongParameterList:ImportRepository.kt:ImportRepository$internal suspend fun syncRemoteExams: Result&lt;List&lt;String&gt;&gt;</ID>
-    <ID>LongParameterList:ImportRepository.kt:ImportRepository$suspend fun applySlotDiffs: Int</ID>
     <ID>LongParameterList:RemoteScheduleCache.kt:RemoteScheduleCache$fun cacheRemoteSlots</ID>
     <ID>LongParameterList:RemoteScheduleCache.kt:RemoteScheduleCache$internal fun cacheRemoteSlotsInDir</ID>
     <ID>LongParameterList:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$internal suspend fun runBackgroundSync: Result</ID>
     <ID>LongParameterList:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$private suspend fun performSyncForSemester: SyncResult?</ID>
     <ID>LongParameterList:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$private suspend fun performTimetableSync: SyncResult</ID>
-    <ID>LongParameterList:ScheduleUpdateWorkerSyncTest.kt:ScheduleUpdateWorkerSyncTest.DelayedMultiSemesterApi</ID>
     <ID>LoopWithTooManyJumpStatements:ImportRepository.kt:ImportRepository$for</ID>
     <ID>MagicNumber:AcademicPeriod.kt:PeriodConfig$3</ID>
     <ID>MagicNumber:AcademicPeriod.kt:PeriodConfig$4</ID>
     <ID>MagicNumber:AcademicPeriod.kt:PeriodConfig.Companion$3</ID>
     <ID>MagicNumber:AcademicPeriod.kt:PeriodConfig.Companion$4</ID>
-    <ID>MagicNumber:AcademicPeriod.kt:PeriodType.QUARTERS$4</ID>
-    <ID>MagicNumber:AcademicPeriod.kt:PeriodType.TRIMESTERS$3</ID>
     <ID>MagicNumber:AddEditSubjectViewModel.kt:AddEditSubjectUiState$21</ID>
     <ID>MagicNumber:AddEditSubjectViewModel.kt:AddEditSubjectUiState$30</ID>
     <ID>MagicNumber:AddEditSubjectViewModel.kt:AddEditSubjectUiState$8</ID>
@@ -61,309 +49,23 @@
     <ID>MagicNumber:MoreViewModel.kt:MoreViewModel$30</ID>
     <ID>MagicNumber:MoreViewModel.kt:MoreViewModel$44</ID>
     <ID>MagicNumber:NetworkModule.kt:NetworkModule$30</ID>
-    <ID>MagicNumber:PeriodLabels.kt:3</ID>
-    <ID>MagicNumber:PeriodLabels.kt:4</ID>
     <ID>MagicNumber:ScheduleViewModel.kt:ScheduleUiState$21</ID>
     <ID>MagicNumber:ScheduleViewModel.kt:ScheduleUiState$30</ID>
     <ID>MagicNumber:ScheduleViewModel.kt:ScheduleUiState$8</ID>
-    <ID>MagicNumber:ScheduleWidgetModels.kt:WidgetTextLayout.COMPACT$12</ID>
-    <ID>MagicNumber:ScheduleWidgetModels.kt:WidgetTextLayout.COMPACT$13</ID>
-    <ID>MagicNumber:ScheduleWidgetModels.kt:WidgetTextLayout.INLINE$12</ID>
-    <ID>MagicNumber:ScheduleWidgetModels.kt:WidgetTextLayout.NORMAL$14</ID>
-    <ID>MagicNumber:ScheduleWidgetModels.kt:WidgetTextLayout.NORMAL$16</ID>
-    <ID>MagicNumber:ScheduleWidgetModels.kt:WidgetTextLayout.WRAPPED$14</ID>
-    <ID>MagicNumber:ScheduleWidgetModels.kt:WidgetTextLayout.WRAPPED$16</ID>
     <ID>MagicNumber:ScheduleWidgetUtils.kt:ScheduleWidgetUtils$1000L</ID>
     <ID>MagicNumber:SubjectsViewModel.kt:SubjectsUiState$21</ID>
     <ID>MagicNumber:SubjectsViewModel.kt:SubjectsUiState$30</ID>
     <ID>MagicNumber:SubjectsViewModel.kt:SubjectsUiState$8</ID>
-    <ID>MagicNumber:Theme.kt:0xFF000000</ID>
-    <ID>MagicNumber:Theme.kt:0xFF001B44</ID>
-    <ID>MagicNumber:Theme.kt:0xFF001D4A</ID>
-    <ID>MagicNumber:Theme.kt:0xFF002105</ID>
-    <ID>MagicNumber:Theme.kt:0xFF002966</ID>
-    <ID>MagicNumber:Theme.kt:0xFF0D3812</ID>
-    <ID>MagicNumber:Theme.kt:0xFF142716</ID>
-    <ID>MagicNumber:Theme.kt:0xFF1E56B7</ID>
-    <ID>MagicNumber:Theme.kt:0xFF260033</ID>
-    <ID>MagicNumber:Theme.kt:0xFF2C003B</ID>
-    <ID>MagicNumber:Theme.kt:0xFF2E7D32</ID>
-    <ID>MagicNumber:Theme.kt:0xFF3B1044</ID>
-    <ID>MagicNumber:Theme.kt:0xFF4CAF50</ID>
-    <ID>MagicNumber:Theme.kt:0xFF7B1FA2</ID>
-    <ID>MagicNumber:Theme.kt:0xFFC8E6C9</ID>
-    <ID>MagicNumber:Theme.kt:0xFFD6E3FF</ID>
-    <ID>MagicNumber:Theme.kt:0xFFEFEBE9</ID>
-    <ID>MagicNumber:Theme.kt:0xFFF3E5F5</ID>
-    <ID>MagicNumber:Theme.kt:0xFFFFFFFF</ID>
     <ID>MagicNumber:ToggleWidgetDayAction.kt:5</ID>
     <ID>MagicNumber:Utils.kt:3</ID>
-    <ID>MapGetWithNotNullAssertionOperator:ConflictSolver.kt:ConflictSolver$labGroups[repGroupName]!!</ID>
     <ID>MatchingDeclarationName:ExamSheets.kt:ExamSheetTarget</ID>
     <ID>MatchingDeclarationName:FlatScheduleSlot.kt:JsonFlatSlot</ID>
-    <ID>MaxLineLength:AcademicPeriod.kt:PeriodConfig.Companion$"SEMESTER", "SEMESTERS", "CUATRIMESTRE", "CUATRIMESTRES", "SEMESTRE", "SEMESTRES" -&gt; PeriodType.SEMESTERS</ID>
-    <ID>MaxLineLength:AcademicPeriod.kt:PeriodConfig.Companion$hasCOrS -&gt; if (maxIndex &lt;= 2) PeriodConfig(PeriodType.SEMESTERS, 2) else normalized(PeriodType.CUSTOM, maxIndex)</ID>
-    <ID>MaxLineLength:AcademicPeriod.kt:PeriodConfig.Companion$hasQ -&gt; if (maxIndex &lt;= 4) PeriodConfig(PeriodType.QUARTERS, 4) else normalized(PeriodType.CUSTOM, maxIndex)</ID>
-    <ID>MaxLineLength:AcademicPeriod.kt:PeriodConfig.Companion$hasT -&gt; if (maxIndex &lt;= 3) PeriodConfig(PeriodType.TRIMESTERS, 3) else normalized(PeriodType.CUSTOM, maxIndex)</ID>
-    <ID>MaxLineLength:AcademicPeriod.kt:PeriodConfig.Companion$val hasCOrS = tokens.any { it.endsWith("C") || it.endsWith("S") || it.startsWith("C") || it.startsWith("S") }</ID>
-    <ID>MaxLineLength:AcademicPeriod.kt:TermCodeParser$token.startsWith("1ER") || token.startsWith("1º") || token.startsWith("1ST") || token.startsWith("PRIMER") -&gt; 1</ID>
-    <ID>MaxLineLength:AcademicPeriod.kt:TermCodeParser$token.startsWith("3ER") || token.startsWith("3º") || token.startsWith("3RD") || token.startsWith("TERCER") -&gt; 3</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isActive) 1f else 0.6f)</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:color = if (isAccessible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:color = if (isAccessible) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:color = if (isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:imageVector = if (isAccessible) Icons.Default.AttachFile else Icons.Default.FilePresent</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:label = { Text(pluralStringResource(R.plurals.notes_and_files_summary_files, attachedFiles.size, attachedFiles.size)) }</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:label = { Text(stringResource(R.string.subject_notes_label) + if (notesList.size &gt; 1) " ${index + 1}" else "") }</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:leadingIcon = { Icon(Icons.AutoMirrored.Filled.Note, contentDescription = null, modifier = Modifier.size(14.dp)) }</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(14.dp)) }</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:text = if (isActive) stringResource(R.string.visible_in_schedule) else stringResource(R.string.hidden_from_schedule)</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:tint = if (isAccessible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error</ID>
-    <ID>MaxLineLength:AddEditSubjectComponents.kt:val targetIndex = if (!Subject.PRESET_COLORS.contains(selectedColor)) presetIndex + 2 else presetIndex + 1</ID>
-    <ID>MaxLineLength:AddEditSubjectScreen.kt:ClassSlotUiModel(dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(10, 0))</ID>
-    <ID>MaxLineLength:AddEditSubjectScreen.kt:color = if (uiState.canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)</ID>
-    <ID>MaxLineLength:AddEditSubjectScreen.kt:if</ID>
-    <ID>MaxLineLength:AddEditSubjectScreen.kt:show = (uiState.onboardingTooltipsEnabled &amp;&amp; !uiState.hasSeenLabSelectionTooltip) || showManualLabTooltip</ID>
-    <ID>MaxLineLength:AddEditSubjectScreen.kt:title = stringResource(if (uiState.isNewSubject) R.string.add_subject_title else if (uiState.isEditMode) R.string.edit_subject_title else R.string.view_subject_title)</ID>
-    <ID>MaxLineLength:AddEditSubjectScreen.kt:val</ID>
-    <ID>MaxLineLength:AddEditSubjectScreen.kt:}</ID>
-    <ID>MaxLineLength:AddEditSubjectViewModel.kt:AddEditSubjectUiState$val periodConfig: com.marcoslorcar.clementime.data.PeriodConfig = com.marcoslorcar.clementime.data.PeriodConfig.DEFAULT</ID>
-    <ID>MaxLineLength:AddEditSubjectViewModel.kt:AddEditSubjectViewModel$deleteOriginalPrompt = if (copyResult != null) DeleteOriginalPrompt(sourceUri, originalName) else null</ID>
-    <ID>MaxLineLength:AppDatabase.kt:AppDatabase.Companion.&lt;no name provided&gt;$"CREATE UNIQUE INDEX IF NOT EXISTS `index_exams_subjectId_remoteKey` ON `exams` (`subjectId`, `remoteKey`)"</ID>
-    <ID>MaxLineLength:ClassSlotItemCard.kt:color</ID>
-    <ID>MaxLineLength:ClassSlotItemCard.kt:text = if (slot.entryType == EntryType.LAB) stringResource(R.string.lab_label) else stringResource(R.string.theory_label)</ID>
-    <ID>MaxLineLength:ClassSlotItemCard.kt:val roomAndProf = listOfNotNull(slot.classroom?.let { stringResource(R.string.room_prefix_simple, it) }, slot.professor).joinToString(" • ")</ID>
-    <ID>MaxLineLength:ClemenTimeTopBar.kt:Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.content_description_back))</ID>
-    <ID>MaxLineLength:ClemenTimeTopBar.kt:Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.content_description_open_navigation))</ID>
-    <ID>MaxLineLength:ClemenTimeTopBar.kt:transitionSpec = { fadeIn(tween(TITLE_FADE_MILLIS)) togetherWith fadeOut(tween(TITLE_FADE_MILLIS)) }</ID>
-    <ID>MaxLineLength:ConflictResolverComponents.kt:"solution_${solution.labSelections.entries.sortedBy { it.key }.joinToString { "${it.key}:${it.value.joinToString(",")}" }}_${solution.totalSlots.size}"</ID>
-    <ID>MaxLineLength:ConflictResolverComponents.kt:color = if (hasOverlaps) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant</ID>
-    <ID>MaxLineLength:ConflictResolverComponents.kt:color = if (slot.isIgnored) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface</ID>
-    <ID>MaxLineLength:ConflictResolverComponents.kt:imageVector = if (isPinned || isOnlyOption) Icons.Default.Lock else Icons.Default.LockOpen</ID>
-    <ID>MaxLineLength:ConflictResolverScreen.kt:Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = stringResource(R.string.content_description_undo))</ID>
-    <ID>MaxLineLength:ConflictResolverViewModelTest.kt:ConflictResolverViewModelTest$val s1Lab1 = ClassSlot(id = 1L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(10, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L1")</ID>
-    <ID>MaxLineLength:ConflictResolverViewModelTest.kt:ConflictResolverViewModelTest$val s1Lab1 = ClassSlot(id = 2L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L1")</ID>
-    <ID>MaxLineLength:ConflictResolverViewModelTest.kt:ConflictResolverViewModelTest$val s1Lab2 = ClassSlot(id = 2L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(10, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L2")</ID>
-    <ID>MaxLineLength:ConflictResolverViewModelTest.kt:ConflictResolverViewModelTest$val s1Lab2 = ClassSlot(id = 3L, subjectId = 1L, dayOfWeek = DayOfWeek.TUESDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L2")</ID>
-    <ID>MaxLineLength:ConflictResolverViewModelTest.kt:ConflictResolverViewModelTest$val s1Theory = ClassSlot(id = 1L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictResolverViewModelTest.kt:ConflictResolverViewModelTest$val subject1 = Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = "L1")</ID>
-    <ID>MaxLineLength:ConflictResolverViewModelTest.kt:ConflictResolverViewModelTest$val subject1 = Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = "L2")</ID>
-    <ID>MaxLineLength:ConflictResolverViewModelTest.kt:ConflictResolverViewModelTest$val subject1 = Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = null)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$ClassSlot(id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$ClassSlot(id = 2, subjectId = 1, dayOfWeek = DayOfWeek.WEDNESDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$ClassSlot(id = 3, subjectId = 2, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$ClassSlot(id = 4, subjectId = 2, dayOfWeek = DayOfWeek.WEDNESDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$ClassSlot(id = 5, subjectId = 3, dayOfWeek = DayOfWeek.TUESDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$ClassSlot(id = 6, subjectId = 3, dayOfWeek = DayOfWeek.THURSDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$ClassSlot(id = 7, subjectId = 4, dayOfWeek = DayOfWeek.TUESDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$ClassSlot(id = 8, subjectId = 4, dayOfWeek = DayOfWeek.THURSDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val blankLab = ClassSlot(id = 4, subjectId = 1, dayOfWeek = DayOfWeek.FRIDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.LAB, labGroupName = " ")</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val econLecture = ClassSlot(id = 2, subjectId = 2, dayOfWeek = DayOfWeek.TUESDAY, startTime = LocalTime.of(8, 30), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val econSem1 = ClassSlot(id = 3, subjectId = 2, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30), entryType = EntryType.LAB, labGroupName = "Sem-1") // Overlaps with mathLecture</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val econSem2 = ClassSlot(id = 4, subjectId = 2, dayOfWeek = DayOfWeek.WEDNESDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30), entryType = EntryType.LAB, labGroupName = "Sem-2") // Free</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val lab = ClassSlot(id = 2, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(10, 0), endTime = LocalTime.of(11, 0), entryType = EntryType.LAB, labGroupName = "L1")</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val mathLecture = ClassSlot(id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(8, 30), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val nullLab = ClassSlot(id = 3, subjectId = 1, dayOfWeek = DayOfWeek.FRIDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.LAB, labGroupName = null)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val singleLab = ClassSlot(id = 2, subjectId = 1, dayOfWeek = DayOfWeek.FRIDAY, startTime = LocalTime.of(10, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "Lab-Group-A")</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val slot1 = ClassSlot(id = 101, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(10, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val slot2 = ClassSlot(id = 102, subjectId = 2, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(13, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val theory = ClassSlot(id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val theory = ClassSlot(id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val theory1 = ClassSlot(id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val theory2 = ClassSlot(id = 2, subjectId = 1, dayOfWeek = DayOfWeek.WEDNESDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverLabFreeTest.kt:ConflictSolverLabFreeTest$val validLab = ClassSlot(id = 5, subjectId = 1, dayOfWeek = DayOfWeek.FRIDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.LAB, labGroupName = "Seminar-A")</ID>
-    <ID>MaxLineLength:ConflictSolverTest.kt:ConflictSolverTest$val lab1 = ClassSlot(id = 2, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L1")</ID>
-    <ID>MaxLineLength:ConflictSolverTest.kt:ConflictSolverTest$val lab2 = ClassSlot(id = 3, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L2")</ID>
-    <ID>MaxLineLength:ConflictSolverTest.kt:ConflictSolverTest$val lab3 = ClassSlot(id = 4, subjectId = 1, dayOfWeek = DayOfWeek.TUESDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L3")</ID>
-    <ID>MaxLineLength:ConflictSolverTest.kt:ConflictSolverTest$val s1Theory = ClassSlot(id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ConflictSolverTest.kt:ConflictSolverTest$val s2Lab1 = ClassSlot(id = 2, subjectId = 2, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 30), endTime = LocalTime.of(10, 30), entryType = EntryType.LAB, labGroupName = "L1")</ID>
-    <ID>MaxLineLength:ConflictSolverTest.kt:ConflictSolverTest$val s2Lab2 = ClassSlot(id = 3, subjectId = 2, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L2")</ID>
-    <ID>MaxLineLength:ConflictSolverTest.kt:ConflictSolverTest$val s2Lab2 = ClassSlot(id = 3, subjectId = 2, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 30), endTime = LocalTime.of(10, 30), entryType = EntryType.LAB, labGroupName = "L2")</ID>
-    <ID>MaxLineLength:ConflictSolverTest.kt:ConflictSolverTest$val s2Lab3 = ClassSlot(id = 4, subjectId = 2, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L3")</ID>
-    <ID>MaxLineLength:ConflictSolverTest.kt:ConflictSolverTest$val s2Theory = ClassSlot(id = 2, subjectId = 2, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY, isIgnored = true)</ID>
-    <ID>MaxLineLength:ConflictSolverTest.kt:ConflictSolverTest$val theory = ClassSlot(id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:ExamCalendarModelsTest.kt:ExamCalendarModelsTest$listOf(pastDay, sameDayDifferentTime, sameTimeDay, crossConvSameTimeDay, crossConvSameDay, hiddenOnlyConflictDay)</ID>
-    <ID>MaxLineLength:ExamCellColorsTest.kt:ExamCellColorsTest$assertEquals(subject.copy(alpha = SUBJECT_HIGH_CONTRAST_ALPHA).compositeOver(scheme.surfaceContainerLow), cell.first)</ID>
-    <ID>MaxLineLength:ExamDao.kt:ExamDao$val reconciliation = ExamSyncReconciler.reconcile(getSubjectsForExamSync(), getRemoteExams(), remoteExams, today)</ID>
-    <ID>MaxLineLength:ExamSheets.kt:Icon(Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp))</ID>
-    <ID>MaxLineLength:ExamSheets.kt:pickerState.selectedDateMillis?.let { draft = draft.copy(date = datePickerMillisToLocalDate(it)) }</ID>
-    <ID>MaxLineLength:ExamSheets.kt:text = "${formatExamTime(exam.startTime)} · ${examRelativeLabel(examDayOffset(exam.date, today))}"</ID>
-    <ID>MaxLineLength:ExamSyncReconciler.kt:ExamSyncReconciler$(date != old.date || startTime != old.startTime || rooms.lineSequence().toSet() != old.rooms.lineSequence().toSet())</ID>
-    <ID>MaxLineLength:FcmTopicManager.kt:FcmTopicManager$onLogWarning("FCM topic subscription failed for $targetTopic; enabling periodic fallback", error)</ID>
-    <ID>MaxLineLength:IcsExporterTest.kt:IcsExporterTest$IcsExporter.SemesterExportData(listOf(SubjectWithSlots(s1Subject, listOf(s1Slot))), LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 1))</ID>
-    <ID>MaxLineLength:IcsExporterTest.kt:IcsExporterTest$IcsExporter.SemesterExportData(listOf(SubjectWithSlots(s2Subject, listOf(s2Slot))), LocalDate.of(2027, 2, 1), LocalDate.of(2027, 5, 1))</ID>
-    <ID>MaxLineLength:IcsExporterTest.kt:IcsExporterTest$val s1Slot = ClassSlot(id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0))</ID>
-    <ID>MaxLineLength:IcsExporterTest.kt:IcsExporterTest$val s2Slot = ClassSlot(id = 2, subjectId = 2, dayOfWeek = DayOfWeek.TUESDAY, startTime = LocalTime.of(14, 0), endTime = LocalTime.of(15, 0))</ID>
-    <ID>MaxLineLength:ImportLibraryComponents.kt:Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.content_description_clear_search))</ID>
-    <ID>MaxLineLength:ImportLibraryComponents.kt:contentDescription = if (isSearchVisible) stringResource(R.string.content_description_close_search) else stringResource(R.string.content_description_search_schedules)</ID>
-    <ID>MaxLineLength:ImportRepository.kt:ImportRepository$suspend</ID>
-    <ID>MaxLineLength:ImportRepository.kt:ImportRepository$val asigMatch = asig.equals(subject.code.trim(), ignoreCase = true) || asig.equals(subject.name.trim(), ignoreCase = true)</ID>
-    <ID>MaxLineLength:ImportRepositoryTest.kt:ImportRepositoryTest$"https://raw.githubusercontent.com/MarcosLorCar/ClemenTime/master/schedules/dist/schedules_catalog.json"</ID>
-    <ID>MaxLineLength:ImportRepositoryTest.kt:ImportRepositoryTest$// 2) Even if flagged missing upstream, a remote payload with zero slots for the target semester must NOT archive.</ID>
-    <ID>MaxLineLength:ImportRepositoryTest.kt:ImportRepositoryTest$assertTrue(RemoteScheduleCache.MAX_CACHED_REMOTE_SCHEDULES &gt; com.marcoslorcar.clementime.data.PeriodConfig.MAX_PERIOD_COUNT)</ID>
-    <ID>MaxLineLength:ImportRepositoryTest.kt:ImportRepositoryTest$val freshJson = """[{"cuatrimestre":"1C","dia":"Martes","hora_inicio":"10:00","hora_fin":"11:30","asignatura":"Fresh","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""</ID>
-    <ID>MaxLineLength:ImportRepositoryTest.kt:ImportRepositoryTest$val rawJson = """[{"cuatrimestre":"$termCode","dia":"Lunes","hora_inicio":"09:00","hora_fin":"10:00","asignatura":"Sub $i","codigo":"S$i","tipo":"teoría","grupo":"1A"}]"""</ID>
-    <ID>MaxLineLength:ImportRepositoryTest.kt:ImportRepositoryTest$val staleJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Old","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""</ID>
-    <ID>MaxLineLength:ImportRepositoryTest.kt:ImportRepositoryTest$val staleJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Sistemas Operativos","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""</ID>
-    <ID>MaxLineLength:ImportRepositoryTest.kt:ImportRepositoryTest$val trimesterJson = """[{"cuatrimestre":"3T","dia":"Miércoles","hora_inicio":"10:00","hora_fin":"11:30","asignatura":"Optativa III","codigo":"OPT3","tipo":"teoría","grupo":"1A"}]"""</ID>
-    <ID>MaxLineLength:ImportRepositoryTest.kt:ImportRepositoryTest.&lt;no name provided&gt;$retrofit2.Response.success(emptyList&lt;com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary&gt;())</ID>
-    <ID>MaxLineLength:ImportSelectionComponents.kt:Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.content_description_clear_search))</ID>
-    <ID>MaxLineLength:ImportSelectionComponents.kt:contentDescription = if (isSearchVisible) stringResource(R.string.content_description_close_search) else stringResource(R.string.content_description_search_subjects)</ID>
-    <ID>MaxLineLength:ImportSelectionComponents.kt:contentDescription = stringResource(R.string.content_description_conflicts_detected)</ID>
-    <ID>MaxLineLength:ImportSelectionDialogs.kt:slotsList.add(previewSubjObj to with(parser) { jsonSlot.toClassSlot(previewSubjObj.id).copy(id = slotIdCounter++) })</ID>
-    <ID>MaxLineLength:ImportSelectionDialogs.kt:text = stringResource(R.string.bullet_point_with_ampersand, overlap.subject1Name, overlap.subject2Name)</ID>
-    <ID>MaxLineLength:ImportViewModel.kt:ImportViewModel$(!entry.termId.isNullOrBlank() &amp;&amp; repository.hasCachedRemoteSchedule(context, entry.termId))</ID>
-    <ID>MaxLineLength:ImportViewModel.kt:ImportViewModel$(activeUniId.isBlank() || entry.universityId.isNullOrBlank() || entry.universityId.equals(activeUniId, ignoreCase = true))</ID>
-    <ID>MaxLineLength:ImportViewModel.kt:ImportViewModel$(it.facultyId.isNullOrBlank() || it.facultyId.equals(faculty.id, ignoreCase = true))</ID>
-    <ID>MaxLineLength:ImportViewModel.kt:ImportViewModel$)</ID>
-    <ID>MaxLineLength:ImportViewModel.kt:ImportViewModel$.</ID>
-    <ID>MaxLineLength:ImportViewModel.kt:ImportViewModel$// 2. Even if schema doesn't define it, if ALL imported subjects are for a different semester, switch</ID>
-    <ID>MaxLineLength:ImportViewModel.kt:ImportViewModel$if</ID>
-    <ID>MaxLineLength:ImportViewModel.kt:ImportViewModel$val prevFacId = if (targetFacultyId != null) settingsRepository.selectedFacultyIdFlow.first() else ""</ID>
-    <ID>MaxLineLength:ImportViewModel.kt:ImportViewModel$val prevUniId = if (targetFacultyId != null) settingsRepository.selectedUniversityIdFlow.first() else ""</ID>
-    <ID>MaxLineLength:ImportViewModelTest.kt:ImportViewModelTest$fun</ID>
-    <ID>MaxLineLength:JsonScheduleParser.kt:JsonScheduleParser$rawTerms.any { it == "ANUAL" || it == "ANNUAL" || it == "YEAR" || it == "1A" || it == "A1" } -&gt; "Anual"</ID>
-    <ID>MaxLineLength:JsonScheduleParserTest.kt:JsonScheduleParserTest$assertEquals("Expected exactly 1 slot for Conferencias in ${file.name}", 1, conferencias.theorySlots.size)</ID>
-    <ID>MaxLineLength:JsonScheduleParserTest.kt:JsonScheduleParserTest$assertEquals("Expected exactly 2 slots for Pruebas de Progreso in ${file.name}", 2, pruebas.theorySlots.size)</ID>
-    <ID>MaxLineLength:JsonScheduleParserTest.kt:JsonScheduleParserTest$val slot1 = ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:JsonScheduleParserTest.kt:JsonScheduleParserTest$val slot3 = ClassSlot(2L, 2L, DayOfWeek.FRIDAY, LocalTime.of(11, 0), LocalTime.of(12, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:JsonScheduleParserTest.kt:JsonScheduleParserTest$val slot5 = ClassSlot(5L, 5L, DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 30), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:MoreDialogs.kt:Text(stringResource(R.string.github_repository_url_description), style = MaterialTheme.typography.bodyMedium)</ID>
-    <ID>MaxLineLength:MoreDialogs.kt:stringResource(R.string.period_config_summary_with_count, periodTypeTitle(type), type.defaultCount)</ID>
-    <ID>MaxLineLength:MoreExportSettings.kt:(fadeIn() + slideInVertically { it }).togetherWith(fadeOut() + slideOutVertically { -it })</ID>
-    <ID>MaxLineLength:MoreExportSettings.kt:Text(if (icsExportStep &lt; totalIcsSteps) stringResource(R.string.onboarding_next) else stringResource(R.string.save_button))</ID>
-    <ID>MaxLineLength:MoreExportSettings.kt:text = stringResource(R.string.export_ics_step_indicator, step, totalIcsSteps).uppercase()</ID>
-    <ID>MaxLineLength:MoreSettingsSections.kt:DropdownMenuItem(text = { Text(stringResource(R.string.lang_en)) }, onClick = { actions.onLanguageChanged("en"); showLangMenu = false })</ID>
-    <ID>MaxLineLength:MoreSettingsSections.kt:DropdownMenuItem(text = { Text(stringResource(R.string.lang_es)) }, onClick = { actions.onLanguageChanged("es"); showLangMenu = false })</ID>
-    <ID>MaxLineLength:MoreSettingsSections.kt:DropdownMenuItem(text = { Text(stringResource(R.string.now_line_style_discrete)) }, onClick = { actions.onNowLineStyleChanged("discrete"); showStyleMenu = false })</ID>
-    <ID>MaxLineLength:MoreSettingsSections.kt:DropdownMenuItem(text = { Text(stringResource(R.string.now_line_style_obvious)) }, onClick = { actions.onNowLineStyleChanged("obvious"); showStyleMenu = false })</ID>
-    <ID>MaxLineLength:MoreSettingsSections.kt:subtitle = if (uiState.scrollableTabs) stringResource(R.string.tab_layout_weekdays) else stringResource(R.string.tab_layout_letters)</ID>
-    <ID>MaxLineLength:MoreSettingsSections.kt:val</ID>
-    <ID>MaxLineLength:MoreSettingsSections.kt:val selectedLangLabel = if (uiState.appLanguage == "es") stringResource(R.string.lang_es) else stringResource(R.string.lang_en)</ID>
-    <ID>MaxLineLength:MoreSettingsSections.kt:val styleLabel = if (uiState.nowLineStyle == "obvious") stringResource(R.string.now_line_style_obvious) else stringResource(R.string.now_line_style_discrete)</ID>
-    <ID>MaxLineLength:MoreViewModelTest.kt:MoreViewModelTest$val slot1 = ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:MoreViewModelTest.kt:MoreViewModelTest$val slot2 = ClassSlot(2L, 2L, DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:MoreViewModelTest.kt:MoreViewModelTest$val slot3 = ClassSlot(3L, 3L, DayOfWeek.WEDNESDAY, LocalTime.of(11, 0), LocalTime.of(12, 0), entryType = EntryType.THEORY)</ID>
-    <ID>MaxLineLength:OnboardingScreen.kt:text = if (currentPage == pageCount - 1) stringResource(R.string.onboarding_finish) else stringResource(R.string.onboarding_next)</ID>
-    <ID>MaxLineLength:OnboardingScreen.kt:tint = if (isOfflineSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant</ID>
-    <ID>MaxLineLength:OnboardingScreen.kt:tint = if (isOnlineSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant</ID>
-    <ID>MaxLineLength:OnboardingScreen.kt:val color = if (index == currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)</ID>
-    <ID>MaxLineLength:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$(universityId.isNullOrBlank() || universityId.equals(SettingsRepository.LEGACY_FALLBACK_UNIVERSITY_ID, ignoreCase = true))</ID>
-    <ID>MaxLineLength:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$fcmTopicPrefix = "${SettingsRepository.LEGACY_FALLBACK_UNIVERSITY_ID}_${SettingsRepository.LEGACY_FALLBACK_FACULTY_ID}"</ID>
-    <ID>MaxLineLength:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$val fallbackRequestUrl = if (expected != null) appendQueryParam(fallbackBase, "v", expected) else fallbackBase</ID>
-    <ID>MaxLineLength:ScheduleDiffBottomSheet.kt:var selectedTab by remember { mutableIntStateOf(1) } // 0 = Before, 1 = After (default to After to highlight changes)</ID>
-    <ID>MaxLineLength:ScheduleDiffChecker.kt:ScheduleDiffChecker$"${slot.dayOfWeek.value}|${slot.startTime}|${slot.endTime}|${slot.classroom}|${slot.professor}|${slot.isLab}|${slot.labGroupName}"</ID>
-    <ID>MaxLineLength:ScheduleJsonSchema.kt:JsonSubject$val labVariants: Map&lt;String, List&lt;JsonTimeSlot&gt;&gt; = emptyMap()</ID>
-    <ID>MaxLineLength:ScheduleJsonSchema.kt:RemoteImportFaculty$universityId.equals(other.universityId, ignoreCase = true) &amp;&amp; facultyId.equals(other.facultyId, ignoreCase = true)</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:(hSub.code == subject.code &amp;&amp; hSlot.dayOfWeek == slot.dayOfWeek &amp;&amp; hSlot.startTime == slot.startTime &amp;&amp; hSlot.endTime == slot.endTime)</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:val</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:val durationMinutes = Duration.between(cluster.startTime, cluster.endTime).toMinutes().toInt().coerceAtLeast(1)</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:val itemDuration = Duration.between(slot.startTime, slot.endTime).toMinutes().toInt().coerceAtLeast(1)</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:val itemHeight = clusterHeight * (itemDuration.toFloat() / durationMinutes)</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:val itemTopOffset = clusterHeight * (Duration.between(cluster.startTime, slot.startTime).toMinutes().toFloat() / durationMinutes)</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:val luminance = 0.299 * subject.uiColor.red + 0.587 * subject.uiColor.green + 0.114 * subject.uiColor.blue</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:val slot1 = ClassSlot(id = 101, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(11, 0))</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:val slot2 = ClassSlot(id = 102, subjectId = 2, dayOfWeek = DayOfWeek.TUESDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(13, 0))</ID>
-    <ID>MaxLineLength:ScheduleMiniPreview.kt:val startMinutes = Duration.between(effectiveStartTime, cluster.startTime).toMinutes().toInt()</ID>
-    <ID>MaxLineLength:ScheduleScreen.kt:(!isNearNow || pagerState.currentPage != (tabs.find { it.dayOfWeek == today }?.ordinal ?: -1))</ID>
-    <ID>MaxLineLength:ScheduleScreen.kt:contentDescription = stringResource(R.string.content_description_toggle_semester_switcher)</ID>
-    <ID>MaxLineLength:ScheduleScreen.kt:show = uiState.onboardingTooltipsEnabled &amp;&amp; !uiState.hasSeenOptimizerTooltip &amp;&amp; uiState.hasOverlaps</ID>
-    <ID>MaxLineLength:ScheduleScreen.kt:tint = if (uiState.isSemesterSwitcherVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface</ID>
-    <ID>MaxLineLength:ScheduleTimeline.kt:Pair(subject, ClassSlot(id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30)))</ID>
-    <ID>MaxLineLength:ScheduleTimeline.kt:Pair(subject, ClassSlot(id = 2, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30), entryType = EntryType.LAB, labGroupName = "L1"))</ID>
-    <ID>MaxLineLength:ScheduleTimeline.kt:Pair(subject, ClassSlot(id = 3, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(10, 30), endTime = LocalTime.of(12, 0)))</ID>
-    <ID>MaxLineLength:ScheduleTimeline.kt:Pair(subject, ClassSlot(id = 4, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(10, 30), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L2"))</ID>
-    <ID>MaxLineLength:ScheduleTimeline.kt:Pair(subject, ClassSlot(id = 5, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(12, 0), classroom = "Main Hall"))</ID>
-    <ID>MaxLineLength:ScheduleTimeline.kt:listOfNotNull(codeAndGroup.takeIf { it.isNotBlank() }, professor).joinToString(" • ")</ID>
-    <ID>MaxLineLength:ScheduleTimeline.kt:modifier = Modifier.padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 2.dp)</ID>
-    <ID>MaxLineLength:ScheduleTimeline.kt:val itemDurationMinutes = Duration.between(slot.startTime, slot.endTime).toMinutes().toInt()</ID>
-    <ID>MaxLineLength:ScheduleTimeline.kt:val itemStartMinutes = Duration.between(cluster.startTime, slot.startTime).toMinutes().toInt()</ID>
-    <ID>MaxLineLength:ScheduleTimeline.kt:val nowLinePosPx = with(density) { (MINUTE_HEIGHT * nowMinutes).toPx() + TOP_TIMELINE_PADDING.toPx() }</ID>
-    <ID>MaxLineLength:ScheduleUpdateWorkerSyncTest.kt:ScheduleUpdateWorkerSyncTest$assertTrue("Expected at most 4 concurrent schedule downloads, got $peakScheduleDownloads", peakScheduleDownloads &lt;= 4)</ID>
-    <ID>MaxLineLength:ScheduleUpdateWorkerSyncTest.kt:ScheduleUpdateWorkerSyncTest$assertTrue("Expected concurrent downloads, peak was ${api.maxConcurrentDownloads.get()}", api.maxConcurrentDownloads.get() &gt;= 2)</ID>
-    <ID>MaxLineLength:ScheduleUpdateWorkerSyncTest.kt:ScheduleUpdateWorkerSyncTest$fun</ID>
-    <ID>MaxLineLength:ScheduleWidget.kt:ScheduleWidget$(context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES</ID>
-    <ID>MaxLineLength:ScheduleWidgetUI.kt:.</ID>
-    <ID>MaxLineLength:ScheduleWidgetUI.kt:colorFilter = ColorFilter.tint(ColorProvider(day = textColorSecondary, night = textColorSecondary))</ID>
-    <ID>MaxLineLength:ScheduleWidgetUI.kt:val cardBgColor = if (highContrast) rawColor.copy(alpha = 0.95f) else rawColor.copy(alpha = 0.35f)</ID>
-    <ID>MaxLineLength:ScheduleWidgetUI.kt:val durationMinutes = Duration.between(cluster.startTime, cluster.endTime).toMinutes().coerceAtLeast(HALF_HOUR_MINUTES)</ID>
-    <ID>MaxLineLength:ScheduleWidgetUI.kt:val layout = widgetTextLayout(itemHeight.value, LocalContext.current.resources.configuration.fontScale)</ID>
-    <ID>MaxLineLength:SettingsRepository.kt:SettingsRepository$preferences[selectedFacultyIdKey]</ID>
-    <ID>MaxLineLength:SettingsRepository.kt:SettingsRepository$preferences[selectedUniversityIdKey]</ID>
-    <ID>MaxLineLength:SettingsRepository.kt:SettingsRepository$private fun lastNotifiedScheduleHashKey</ID>
-    <ID>MaxLineLength:SlotEditBottomSheet.kt:tint = if (editedSlot.isIgnored) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant</ID>
-    <ID>MaxLineLength:StoreWidgetPreview.kt:Spacer(modifier = Modifier.height(BLOCK_HEIGHT * (gapBeforeMinutes / HALF_HOUR_MINUTES.toFloat())))</ID>
-    <ID>MaxLineLength:SubjectItemComponents.kt:text = stringResource(if (subject.isActive) R.string.active else R.string.inactive)</ID>
-    <ID>MaxLineLength:SubjectItemComponents.kt:val slotCountText = pluralStringResource(R.plurals.slots_count, subjectWithSlots.slots.size, subjectWithSlots.slots.size)</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:Icon(Icons.Default.Add, contentDescription = stringResource(R.string.content_description_add_exam))</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:Icon(Icons.Default.Add, contentDescription = stringResource(R.string.content_description_add_subject))</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.content_description_clear_search))</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.content_description_delete_selected), tint = MaterialTheme.colorScheme.error)</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.content_description_nuke_all), tint = MaterialTheme.colorScheme.error)</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:contentDescription = if (isFabExpanded) stringResource(R.string.content_description_close_actions) else stringResource(R.string.content_description_open_actions)</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:contentDescription = stringResource(R.string.content_description_toggle_semester_switcher)</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:imageVector = if (anyActive) Icons.Default.VisibilityOff else Icons.Default.Visibility</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:onEvent(SubjectsUiEvent.ToggleGroupSelection(subjectsInGroup.map { it.subject.id }))</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:onNavigateBack = if (uiState.isInSelectionMode) { { onEvent(SubjectsUiEvent.ClearSelection) } } else null</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:onToggleActive = { onEvent(SubjectsUiEvent.ToggleSubjectActive(subjectWithSlots.subject.id, it)) }</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:onToggleSelection = { onEvent(SubjectsUiEvent.ToggleSubjectSelection(subjectWithSlots.subject.id)) }</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:scaleIn(initialScale = 0.85f, animationSpec = tween(MODE_TRANSITION_MS))</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:scaleOut(targetScale = 0.85f, animationSpec = tween(MODE_TRANSITION_MS))</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:tint = if (uiState.isSemesterSwitcherVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:tint = if (uiState.isToolsVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:val anyActive = uiState.subjects.filter { it.subject.id in uiState.selectedSubjectIds }.any { it.subject.isActive }</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:val groups = uiState.subjectsInSelectedSemester.mapNotNull { it.subject.courseGroup }.filter { it.isNotBlank() }.distinct().sorted()</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:val sectionToggleState = subjectsInGroup.calculateToggleState(uiState.selectedSubjectIds)</ID>
-    <ID>MaxLineLength:SubjectsScreen.kt:val selectedInGroup = subjectsInGroup.count { uiState.selectedSubjectIds.contains(it.subject.id) }</ID>
-    <ID>MaxLineLength:SubjectsViewModelTest.kt:SubjectsViewModelTest$// Switch to Semester 2 where "Parcial" does not exist -&gt; falls back to default (Ordinaria) without losing saved pref</ID>
-    <ID>MaxLineLength:SubjectsViewModelTest.kt:SubjectsViewModelTest$Exam(id = 10L, subjectId = 1L, convocatoria = "Ordinaria", date = LocalDate.of(2026, 12, 17), startTime = LocalTime.of(9, 0), rooms = "Aula 1")</ID>
-    <ID>MaxLineLength:SubjectsViewModelTest.kt:SubjectsViewModelTest$Exam(id = 11L, subjectId = 1L, convocatoria = "Extraordinaria", date = LocalDate.of(2027, 6, 10), startTime = LocalTime.of(9, 0), rooms = "Aula 2")</ID>
-    <ID>MaxLineLength:SubjectsViewModelTest.kt:SubjectsViewModelTest$Exam(id = 11L, subjectId = 1L, convocatoria = "Parcial", date = LocalDate.of(2026, 11, 10), startTime = LocalTime.of(10, 0), rooms = "Aula 2")</ID>
-    <ID>MaxLineLength:SubjectsViewModelTest.kt:SubjectsViewModelTest$Exam(id = 12L, subjectId = 2L, convocatoria = "Ordinaria", date = LocalDate.of(2026, 12, 18), startTime = LocalTime.of(9, 0), rooms = "Aula 3")</ID>
-    <ID>MaxLineLength:SubjectsViewModelTest.kt:SubjectsViewModelTest$Exam(id = 13L, subjectId = 3L, convocatoria = "Ordinaria", date = LocalDate.of(2027, 5, 20), startTime = LocalTime.of(12, 0), rooms = "Aula 4")</ID>
-    <ID>MaxLineLength:SubjectsViewModelTest.kt:SubjectsViewModelTest$val s1Active = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)</ID>
-    <ID>MaxLineLength:SubjectsViewModelTest.kt:SubjectsViewModelTest$val subject = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)</ID>
-    <ID>MaxLineLength:ThemePreviewComponents.kt:Box(modifier = Modifier.size(10.dp).background(MaterialTheme.colorScheme.onPrimaryContainer, CircleShape))</ID>
-    <ID>MaxLineLength:ThemePreviewComponents.kt:Box(modifier = Modifier.size(12.dp).background(MaterialTheme.colorScheme.primary, CircleShape))</ID>
-    <ID>MaxLineLength:ThemePreviewComponents.kt:Box(modifier = Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))</ID>
-    <ID>MaxLineLength:ThemePreviewComponents.kt:Box(modifier = Modifier.width(40.dp).height(8.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), RoundedCornerShape(4.dp)))</ID>
-    <ID>MaxLineLength:ThemePreviewComponents.kt:Row</ID>
-    <ID>MaxLineLength:ThemePreviewComponents.kt:color = if (i == 1) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer</ID>
-    <ID>MaxLineLength:ThemePreviewComponents.kt:color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant</ID>
-    <ID>MaxLineLength:ThemePreviewComponents.kt:else</ID>
-    <ID>MaxLineLength:ThemePreviewComponents.kt:if</ID>
-    <ID>MaxLineLength:WidgetTimelineTest.kt:WidgetTimelineTest$private val subject = Subject(id = 1, code = "IPO", name = "Interacción Persona-Ordenador", color = 0, isActive = true)</ID>
     <ID>NestedBlockDepth:ConflictSolver.kt:ConflictSolver$private fun evaluateSolution: ScheduleSolution</ID>
     <ID>NestedBlockDepth:IcsExporter.kt:IcsExporter$fun generateIcsContent: String</ID>
-    <ID>ReturnCount:AcademicPeriod.kt:PeriodConfig.Companion$fun inferFromCatalog: PeriodConfig?</ID>
-    <ID>ReturnCount:AcademicPeriod.kt:TermCodeParser$fun parseTermIndex: Int?</ID>
-    <ID>ReturnCount:AcademicPeriod.kt:TermCodeParser$private fun parseSingleToken: Int?</ID>
-    <ID>ReturnCount:ClassSlotUiModel.kt:fun ClassSlotUiModel.toEntity: ClassSlot?</ID>
-    <ID>ReturnCount:ExamModels.kt:ExamDraft$fun toExam: Exam?</ID>
-    <ID>ReturnCount:ExamsCalendarContent.kt:private fun findMonthHeaderItemIndex: Int?</ID>
-    <ID>ReturnCount:FcmTopicManager.kt:FcmTopicManager$fun topicFor: String?</ID>
-    <ID>ReturnCount:ImportRepository.kt:ImportRepository$internal suspend fun syncRemoteExams: Result&lt;List&lt;String&gt;&gt;</ID>
-    <ID>ReturnCount:ImportViewModel.kt:ImportViewModel$private fun calculateConflictStatus: ConflictStatus</ID>
-    <ID>ReturnCount:ImportViewModel.kt:ImportViewModel$private fun isSwitchingFaculty: Boolean</ID>
-    <ID>ReturnCount:JsonScheduleParser.kt:JsonScheduleParser$private fun parseYearAndGroup: Pair&lt;String?, String?&gt;</ID>
     <ID>ReturnCount:RemoteScheduleCache.kt:RemoteScheduleCache$internal fun getCachedRemoteSlotsForSemesterInDir: List&lt;JsonFlatSlot&gt;</ID>
-    <ID>ReturnCount:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$internal suspend fun downloadVerifiedRawSchedule: Result&lt;ByteArray&gt;</ID>
-    <ID>ReturnCount:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$suspend fun tryFetch: ByteArray?</ID>
-    <ID>ReturnCount:ScheduleDisplaySettings.kt:internal suspend fun SettingsRepository.fitScheduleHoursToSubjects</ID>
-    <ID>ReturnCount:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$private suspend fun performLinkedSync: SyncResult</ID>
-    <ID>ReturnCount:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$private suspend fun performSyncForSemester: SyncResult?</ID>
-    <ID>ReturnCount:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$private suspend fun performTimetableSync: SyncResult</ID>
-    <ID>ReturnCount:ScheduleUpdateWorkerSyncTest.kt:ScheduleUpdateWorkerSyncTest.DelayedMultiSemesterApi$override suspend fun getRawScheduleSchema: Response&lt;ResponseBody&gt;</ID>
-    <ID>ReturnCount:SubjectsScreen.kt:private fun Collection&lt;SubjectWithSlots&gt;.calculateToggleState: ToggleableState</ID>
-    <ID>SleepInsteadOfDelay:ConflictResolverViewModelTest.kt:ConflictResolverViewModelTest$sleep(50)</ID>
-    <ID>SuspendFunSwallowedCancellation:ImportViewModel.kt:ImportViewModel$catch (_: Exception) { SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL }</ID>
-    <ID>SuspendFunSwallowedCancellation:ImportViewModel.kt:ImportViewModel$runCatching</ID>
-    <ID>SuspendFunSwallowedCancellation:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$runCatching</ID>
     <ID>SwallowedException:ConflictResolverViewModel.kt:ConflictResolverViewModel$_: Exception</ID>
     <ID>SwallowedException:FileUtils.kt:_: Exception</ID>
     <ID>SwallowedException:ImportRepository.kt:ImportRepository$_: Exception</ID>
-    <ID>SwallowedException:ImportViewModel.kt:ImportViewModel$_: Exception</ID>
     <ID>SwallowedException:MoreViewModel.kt:MoreViewModel$_: Exception</ID>
     <ID>SwallowedException:RemoteScheduleCache.kt:RemoteScheduleCache$_: Exception</ID>
     <ID>SwallowedException:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$_: Exception</ID>
@@ -377,7 +79,6 @@
     <ID>TooGenericExceptionCaught:FileUtils.kt:_: Exception</ID>
     <ID>TooGenericExceptionCaught:ImportRepository.kt:ImportRepository$_: Exception</ID>
     <ID>TooGenericExceptionCaught:ImportRepository.kt:ImportRepository$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:ImportViewModel.kt:ImportViewModel$_: Exception</ID>
     <ID>TooGenericExceptionCaught:ImportViewModel.kt:ImportViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:MoreViewModel.kt:MoreViewModel$_: Exception</ID>
     <ID>TooGenericExceptionCaught:MoreViewModel.kt:MoreViewModel$e: Exception</ID>
@@ -388,21 +89,7 @@
     <ID>TooGenericExceptionCaught:ScheduleWidget.kt:ScheduleWidget$_: Throwable</ID>
     <ID>TooGenericExceptionCaught:ScheduleWidgetUI.kt:_: Exception</ID>
     <ID>TooGenericExceptionCaught:ScheduleWidgetUtils.kt:ScheduleWidgetUtils$e: Exception</ID>
-    <ID>TooGenericExceptionThrown:ImportRepository.kt:ImportRepository$throw Exception("Could not open file stream")</ID>
-    <ID>TooGenericExceptionThrown:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$throw Exception("Remote path is null")</ID>
     <ID>TooManyFunctions:SettingsRepository.kt:SettingsRepository</ID>
-    <ID>UnsafeCallOnNullableType:ConflictResolverScreen.kt:solutionToConfirm!!</ID>
-    <ID>UnsafeCallOnNullableType:ConflictSolver.kt:ConflictSolver$it.labGroupName!!</ID>
-    <ID>UnsafeCallOnNullableType:ConflictSolver.kt:ConflictSolver$labGroups[repGroupName]!!</ID>
-    <ID>UnsafeCallOnNullableType:ConflictSolver.kt:ConflictSolver$subjects.find { it.subject.id == comb.first }!!</ID>
-    <ID>UnsafeCallOnNullableType:CustomIcons.kt:_pageInfoFilled!!</ID>
-    <ID>UnsafeCallOnNullableType:CustomIcons.kt:_pageInfoOutlined!!</ID>
-    <ID>UnsafeCallOnNullableType:CustomIcons.kt:_viewWeekFilled!!</ID>
-    <ID>UnsafeCallOnNullableType:CustomIcons.kt:_viewWeekOutlined!!</ID>
-    <ID>UnsafeCallOnNullableType:ScheduleScreen.kt:selectedSlotForSheet!!</ID>
-    <ID>UnsafeCallOnNullableType:SlotEditBottomSheet.kt:editedSlot.endTime!!</ID>
-    <ID>UnsafeCallOnNullableType:SlotEditBottomSheet.kt:editedSlot.startTime!!</ID>
-    <ID>UnusedParameter:AddEditSubjectScreen.kt:onAddAttachedFile: (String, String, String) -&gt; Unit</ID>
     <ID>UseOrEmpty:AddEditSubjectScreen.kt:uiState.subjectId?.takeIf { !uiState.isNewSubject &amp;&amp; it &gt; 0L }?.let { id -&gt; listOf(ExamSubjectOption(id = id, name = uiState.name, color = uiState.color)) } ?: emptyList()</ID>
     <ID>UseOrEmpty:AddEditSubjectViewModel.kt:AddEditSubjectViewModel$ctx.contentResolver.getType(sourceUri) ?: ""</ID>
     <ID>UseOrEmpty:FileUtils.kt:uri.path ?: ""</ID>

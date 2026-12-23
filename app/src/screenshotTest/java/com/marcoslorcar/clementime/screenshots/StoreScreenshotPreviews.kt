@@ -268,7 +268,6 @@ private fun SubjectDetailsShot(
                 onUpdateSemester = {},
                 onUpdateNotesText = {},
                 onUpdateActive = {},
-                onAddAttachedFile = { _, _, _ -> },
                 onRemoveAttachedFile = {},
                 onDeleteSlot = {},
                 onAddSlot = {},

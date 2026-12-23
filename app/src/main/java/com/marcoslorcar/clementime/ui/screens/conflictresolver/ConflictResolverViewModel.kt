@@ -11,6 +11,8 @@ import com.marcoslorcar.clementime.utils.ConflictSolver
 import com.marcoslorcar.clementime.utils.ScheduleSolution
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,11 +45,19 @@ data class ConflictResolverUiState(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class ConflictResolverViewModel @Inject constructor(
+class ConflictResolverViewModel internal constructor(
     private val dao: ScheduleDao,
     private val settingsRepository: SettingsRepository,
-    @ApplicationContext private val context: Context? = null
+    @ApplicationContext private val context: Context? = null,
+    solverDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        dao: ScheduleDao,
+        settingsRepository: SettingsRepository,
+        @ApplicationContext context: Context?
+    ) : this(dao, settingsRepository, context, Dispatchers.Default)
 
     private val _preferenceMode = MutableStateFlow(PreferenceMode.FREE_DAYS)
     private var lastAppliedLabSelections: Map<Long, String?>? = null
@@ -108,6 +118,8 @@ class ConflictResolverViewModel @Inject constructor(
                 hasSeenApplyTooltip = seenApply,
                 ambiguousSubjectIds = ambiguousSubjectIds
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (_: Exception) {
             ConflictResolverUiState(
                 isLoading = false,
@@ -120,7 +132,7 @@ class ConflictResolverViewModel @Inject constructor(
             )
         }
     }
-    .flowOn(Dispatchers.Default)
+    .flowOn(solverDispatcher)
     .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
