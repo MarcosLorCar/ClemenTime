@@ -139,6 +139,9 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
+      - name: Compile Screenshot Tests
+        run: ./gradlew :app:compileDebugScreenshotTestKotlin
+
   test-and-build:
     needs:
       - python-checks
