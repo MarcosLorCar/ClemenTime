@@ -25,10 +25,10 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -49,7 +49,7 @@ jobs:
             exit "$rc"
           fi
 
-          has_changes=$(python3 -c 'import json, sys; d = json.load(open(sys.argv[1], encoding="utf-8")); print("true" if d.get("changed_schedule_faculties") else "false")' "$REPORT_PATH")
+          has_changes=$(python3 -u schedules/script/workflow_report.py has-schedule-changes "$REPORT_PATH")
           echo "has_schedule_changes=$has_changes" >> "$GITHUB_OUTPUT"
 
       - name: Commit and Push Changes
@@ -80,12 +80,5 @@ jobs:
       - name: Report Partial Index Failures
         if: success() && steps.index.outputs.had_failures == 'true'
         run: |
-          python3 -c '
-          import json, sys
-          report = json.load(open(sys.argv[1], encoding="utf-8"))
-          failed = [f for f in report.get("faculties", []) if f.get("status") == "failed"]
-          print("One or more faculties failed index validation while valid faculties were indexed:", file=sys.stderr)
-          for item in failed:
-              print(f"  - {item[\"faculty\"]} ({item.get(\"stage\")}): {item.get(\"diagnostic\")}", file=sys.stderr)
-          sys.exit(1)
-          ' "$RUNNER_TEMP/index-report.json"
+          python3 -u schedules/script/workflow_report.py report-failures "$RUNNER_TEMP/index-report.json" \
+            --header "One or more faculties failed index validation while valid faculties were indexed:"

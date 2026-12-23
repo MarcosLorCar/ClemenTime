@@ -24,12 +24,15 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test-and-build:
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      run_ci: ${{ steps.changes.outputs.run_ci }}
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
 
@@ -64,30 +67,68 @@ jobs:
           done <<< "$changed_files"
 
           if [ "$run_ci" = "false" ]; then
-            echo "Docs-only pull request detected; skipping build and test steps."
+            echo "Docs-only pull request detected; skipping build and test jobs."
           fi
           echo "run_ci=$run_ci" >> "$GITHUB_OUTPUT"
 
+  python-checks:
+    needs: changes
+    if: needs.changes.outputs.run_ci == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Set up Python
-        if: steps.changes.outputs.run_ci == 'true'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
       - name: Lint Python Scripts (ruff)
-        if: steps.changes.outputs.run_ci == 'true'
+        id: python_lint
         run: |
           python3 -m pip install --quiet ruff
           ruff check .
 
       - name: Validate Schedule Pipeline
-        if: steps.changes.outputs.run_ci == 'true'
+        id: schedule_pipeline
         run: |
           python3 process_schedules.py --all --strict --dist-dir "$RUNNER_TEMP/dist-check"
           python3 -m unittest discover -s schedules/script -p "test_*.py"
 
+      - name: Summarize Python failure
+        if: failure()
+        run: |
+          {
+            echo "## Python checks failed"
+            echo "- Ruff: ${{ steps.python_lint.outcome }}"
+            echo "- Schedule pipeline: ${{ steps.schedule_pipeline.outcome }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.run_ci == 'true'
+    name: ${{ matrix.job }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: android-unit-tests
+            tasks: testDebugUnitTest
+          - job: android-static-analysis
+            tasks: lintDebug detektDebug detektTest detektDebugScreenshotTestSourceSet --continue
+          - job: android-build-debug
+            tasks: assembleDebug :app:compileDebugScreenshotTestKotlin :app:compileDebugAndroidTestKotlin
+          - job: release-build
+            tasks: assembleRelease
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
       - name: Configure google-services.json
-        if: steps.changes.outputs.run_ci == 'true'
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
@@ -97,29 +138,74 @@ jobs:
           fi
 
       - name: Set up JDK 21
-        if: steps.changes.outputs.run_ci == 'true'
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: 'gradle'
 
-      - name: Grant execute permission for gradlew
-        if: steps.changes.outputs.run_ci == 'true'
-        run: chmod +x gradlew
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          cache-cleanup: on-success
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
-      - name: Run Unit Tests
-        if: steps.changes.outputs.run_ci == 'true'
-        run: ./gradlew test
+      - name: Run Gradle tasks
+        id: gradle
+        run: ./gradlew ${{ matrix.tasks }}
 
-      - name: Run Android Lint
-        if: steps.changes.outputs.run_ci == 'true'
-        run: ./gradlew lint
+      - name: Upload failure reports
+        id: reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-failure-reports-${{ matrix.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-*
+            app/build/reports/detekt/
+          retention-days: 14
+          if-no-files-found: ignore
 
-      - name: Run Detekt Static Analysis
-        if: steps.changes.outputs.run_ci == 'true'
-        run: ./gradlew detektMain detektTest detektDebugScreenshotTestSourceSet
+      - name: Summarize Android failure
+        if: failure()
+        env:
+          REPORT_URL: ${{ steps.reports.outputs.artifact-url }}
+        run: |
+          {
+            echo "## ${{ matrix.job }} failed"
+            echo "- Gradle: ${{ steps.gradle.outcome }}"
+            if [ -n "$REPORT_URL" ]; then
+              echo "- [Download reports]($REPORT_URL) (retained for 14 days)"
+            else
+              echo "- No reports were uploaded. See the job log for details."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build Debug APK
-        if: steps.changes.outputs.run_ci == 'true'
-        run: ./gradlew assembleDebug
+  test-and-build:
+    needs: [changes, python-checks, android]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify all CI jobs succeeded
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RUN_CI: ${{ needs.changes.outputs.run_ci }}
+          PYTHON_RESULT: ${{ needs.python-checks.result }}
+          ANDROID_RESULT: ${{ needs.android.result }}
+        run: |
+          echo "Changes: $CHANGES_RESULT (run_ci=$RUN_CI)"
+          echo "Python: $PYTHON_RESULT"
+          echo "Android: $ANDROID_RESULT"
+          if [ "$CHANGES_RESULT" != success ]; then
+            echo "::error::Changed-files detection job did not succeed."
+            exit 1
+          fi
+          if [ "$RUN_CI" = false ]; then
+            echo "Docs-only pull request detected; CI checks skipped."
+            exit 0
+          fi
+          if [ "$PYTHON_RESULT" != success ] || [ "$ANDROID_RESULT" != success ]; then
+            echo "::error::One or more CI jobs did not succeed."
+            exit 1
+          fi
