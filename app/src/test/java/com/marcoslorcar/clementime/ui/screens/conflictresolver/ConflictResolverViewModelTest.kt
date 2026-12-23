@@ -53,18 +53,17 @@ class ConflictResolverViewModelTest {
         )
         fakeDao.subjectsFlow.value = subjects
 
-        val viewModel = ConflictResolverViewModel(fakeDao, fakeSettingsRepository)
+        val viewModel = ConflictResolverViewModel(
+            dao = fakeDao,
+            settingsRepository = fakeSettingsRepository,
+            solverDispatcher = testDispatcher
+        )
         val collectJob = launch {
             viewModel.uiState.collect {}
         }
 
-        var state = viewModel.uiState.value
-        repeat(40) {
-            if (!state.isLoading) return@repeat
-            Thread.sleep(50)
-            testDispatcher.scheduler.advanceUntilIdle()
-            state = viewModel.uiState.value
-        }
+        testDispatcher.scheduler.advanceUntilIdle()
+        val state = viewModel.uiState.value
 
         assertFalse(state.isLoading)
         assertEquals(2, state.solutions.size)
@@ -80,15 +79,14 @@ class ConflictResolverViewModelTest {
 
         fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(subject1, listOf(s1Theory, s1Lab1, s1Lab2)))
 
-        val viewModel = ConflictResolverViewModel(fakeDao, fakeSettingsRepository)
+        val viewModel = ConflictResolverViewModel(
+            dao = fakeDao,
+            settingsRepository = fakeSettingsRepository,
+            solverDispatcher = testDispatcher
+        )
         val collectJob = launch { viewModel.uiState.collect {} }
-        var state = viewModel.uiState.value
-        repeat(40) {
-            if (!state.isLoading && state.solutions.isNotEmpty()) return@repeat
-            Thread.sleep(50)
-            testDispatcher.scheduler.advanceUntilIdle()
-            state = viewModel.uiState.value
-        }
+        testDispatcher.scheduler.advanceUntilIdle()
+        val state = viewModel.uiState.value
 
         val solutionToApply = state.solutions.first()
         viewModel.applySolution(solutionToApply)
@@ -112,15 +110,14 @@ class ConflictResolverViewModelTest {
 
         fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(subject1, listOf(s1Theory, s1Lab1, s1Lab2)))
 
-        val viewModel = ConflictResolverViewModel(fakeDao, fakeSettingsRepository)
+        val viewModel = ConflictResolverViewModel(
+            dao = fakeDao,
+            settingsRepository = fakeSettingsRepository,
+            solverDispatcher = testDispatcher
+        )
         val collectJob = launch { viewModel.uiState.collect {} }
-        var state = viewModel.uiState.value
-        repeat(40) {
-            if (!state.isLoading && state.solutions.isNotEmpty()) return@repeat
-            Thread.sleep(50)
-            testDispatcher.scheduler.advanceUntilIdle()
-            state = viewModel.uiState.value
-        }
+        testDispatcher.scheduler.advanceUntilIdle()
+        val state = viewModel.uiState.value
 
         assertEquals(1, state.solutions.size)
         assertEquals(listOf("L2"), state.solutions[0].labSelections[1L])
@@ -135,15 +132,14 @@ class ConflictResolverViewModelTest {
 
         fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(subject1, listOf(s1Lab1, s1Lab2)))
 
-        val viewModel = ConflictResolverViewModel(fakeDao, fakeSettingsRepository)
+        val viewModel = ConflictResolverViewModel(
+            dao = fakeDao,
+            settingsRepository = fakeSettingsRepository,
+            solverDispatcher = testDispatcher
+        )
         val collectJob = launch { viewModel.uiState.collect {} }
-        var state = viewModel.uiState.value
-        repeat(40) {
-            if (!state.isLoading && state.solutions.isNotEmpty()) return@repeat
-            Thread.sleep(50)
-            testDispatcher.scheduler.advanceUntilIdle()
-            state = viewModel.uiState.value
-        }
+        testDispatcher.scheduler.advanceUntilIdle()
+        val state = viewModel.uiState.value
 
         assertEquals(1, state.solutions.size)
         assertEquals(0, state.solutions[0].overlapsCount)

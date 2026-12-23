@@ -170,9 +170,9 @@ fun SlotEditBottomSheet(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = if (editedSlot.startTime != null) {
-                            stringResource(R.string.start_time_label, editedSlot.startTime!!.format(timeFormatter))
-                        } else stringResource(R.string.start_time_empty)
+                        text = editedSlot.startTime?.let {
+                            stringResource(R.string.start_time_label, it.format(timeFormatter))
+                        } ?: stringResource(R.string.start_time_empty)
                     )
                 }
 
@@ -188,9 +188,9 @@ fun SlotEditBottomSheet(
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = if (editedSlot.endTime != null) {
-                            stringResource(R.string.end_time_label, editedSlot.endTime!!.format(timeFormatter))
-                        } else stringResource(R.string.end_time_empty)
+                        text = editedSlot.endTime?.let {
+                            stringResource(R.string.end_time_label, it.format(timeFormatter))
+                        } ?: stringResource(R.string.end_time_empty)
                     )
                 }
             }

@@ -19,6 +19,7 @@ import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
@@ -230,6 +231,15 @@ internal class RemoteScheduleFetcher(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
+    private inline fun <T> fetchOrNull(block: () -> T): T? = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (ignore: Exception) {
+        null
+    }
+
     private suspend fun fetchFacultySchedulesFromBase(
         service: GitHubScheduleApiService,
         baseUrl: String,
@@ -239,10 +249,7 @@ internal class RemoteScheduleFetcher(
     ): Result<FacultySchedules> {
         // 1. Try fetching 3-level schedules_catalog.json first
         val catalogUrl = buildEndpointUrl(baseUrl, CATALOG_FILE_NAME, cacheBustToken)
-        val catalogResponse = runCatching { service.getScheduleCatalog(catalogUrl) }.getOrElse {
-            if (it is CancellationException) throw it
-            null
-        }
+        val catalogResponse = fetchOrNull { service.getScheduleCatalog(catalogUrl) }
         val catalog = catalogResponse?.body()
         if (catalog != null && catalogResponse.isSuccessful) {
             val targetFaculty = if (!facultyId.isNullOrBlank()) {
@@ -312,10 +319,7 @@ internal class RemoteScheduleFetcher(
         cacheBustToken: String?
     ): Result<Pair<String, ScheduleCatalog>> {
         val catalogUrl = buildEndpointUrl(baseUrl, CATALOG_FILE_NAME, cacheBustToken)
-        val response = runCatching { service.getScheduleCatalog(catalogUrl) }.getOrElse {
-            if (it is CancellationException) throw it
-            null
-        }
+        val response = fetchOrNull { service.getScheduleCatalog(catalogUrl) }
         val catalogBody = response?.body()
         if (response != null && response.isSuccessful && catalogBody != null) {
             return Result.success(Pair(baseUrl, catalogBody))
@@ -323,10 +327,7 @@ internal class RemoteScheduleFetcher(
 
         // Fall back to legacy schedules_index.json wrapped into a synthetic ScheduleCatalog
         val indexUrl = buildEndpointUrl(baseUrl, INDEX_FILE_NAME, cacheBustToken)
-        val indexResponse = runCatching { service.getScheduleIndex(indexUrl) }.getOrElse {
-            if (it is CancellationException) throw it
-            null
-        }
+        val indexResponse = fetchOrNull { service.getScheduleIndex(indexUrl) }
         val indexBody = indexResponse?.body()
         return if (indexResponse != null && indexResponse.isSuccessful && indexBody != null) {
             val terms = indexBody.map { summary ->
@@ -400,7 +401,13 @@ internal class RemoteScheduleFetcher(
             return@withContext Result.failure(error)
         }
         val rawJson = rawBytes.toString(Charsets.UTF_8)
-        val slots = runCatching { json.decodeFromString<List<JsonFlatSlot>>(rawJson) }.getOrDefault(emptyList())
+        val slots = try {
+            json.decodeFromString<List<JsonFlatSlot>>(rawJson)
+        } catch (e: SerializationException) {
+            return@withContext Result.failure(e)
+        } catch (e: IllegalArgumentException) {
+            return@withContext Result.failure(e)
+        }
         if (slots.isEmpty()) {
             Result.failure(IllegalStateException("Downloaded schedule contained no slots"))
         } else {
@@ -423,7 +430,7 @@ internal class RemoteScheduleFetcher(
         val existingEntry = metadataList.find { it.id == file.id }
 
         try {
-            val fullUrl = normalizeGitHubUrl(file.remotePath ?: throw Exception("Remote path is null"))
+            val fullUrl = normalizeGitHubUrl(requireNotNull(file.remotePath) { "Remote path is null" })
             val rawBytes = downloadVerifiedRawSchedule(
                 fullUrl = fullUrl,
                 expectedHash = file.remoteHash

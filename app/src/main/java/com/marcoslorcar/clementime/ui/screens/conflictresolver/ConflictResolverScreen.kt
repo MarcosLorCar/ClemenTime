@@ -117,17 +117,17 @@ fun ConflictResolverScreen(
         )
     }
 
-    if (solutionToConfirm != null) {
+    solutionToConfirm?.let { pendingSolution ->
         ModalBottomSheet(
             onDismissRequest = { solutionToConfirm = null },
             dragHandle = { BottomSheetDefaults.DragHandle() }
         ) {
             ConfirmationSheetContent(
-                solution = solutionToConfirm!!,
+                solution = pendingSolution,
                 subjects = uiState.subjects,
                 onConfirm = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    viewModel.applySolution(solutionToConfirm!!)
+                    viewModel.applySolution(pendingSolution)
                     solutionToConfirm = null
                     showSolutionsSheet = false
                     scope.launch {

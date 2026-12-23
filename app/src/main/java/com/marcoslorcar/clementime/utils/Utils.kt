@@ -66,7 +66,7 @@ fun groupSlotsIntoClusters(
     val sorted = slots.sortedBy { it.second.startTime }
     val clusters = mutableListOf<TimelineCluster>()
 
-    var currentClusterItems = mutableListOf(sorted.first())
+    val currentClusterItems = mutableListOf(sorted.first())
     var clusterStart = sorted.first().second.startTime
     var clusterEnd = sorted.first().second.endTime
 
@@ -82,14 +82,15 @@ fun groupSlotsIntoClusters(
             }
         } else {
             // No overlap: finalize current cluster and start a new one
-            clusters.add(packCluster(clusterStart, clusterEnd, currentClusterItems))
-            currentClusterItems = mutableListOf(item)
+            clusters.add(packCluster(clusterStart, clusterEnd, currentClusterItems.toList()))
+            currentClusterItems.clear()
+            currentClusterItems.add(item)
             clusterStart = slot.startTime
             clusterEnd = slot.endTime
         }
     }
 
-    clusters.add(packCluster(clusterStart, clusterEnd, currentClusterItems))
+    clusters.add(packCluster(clusterStart, clusterEnd, currentClusterItems.toList()))
     return clusters
 }
 

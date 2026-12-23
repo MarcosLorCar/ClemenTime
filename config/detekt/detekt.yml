@@ -6,6 +6,12 @@ coroutines:
   active: true
   SuspendFunSwallowedCancellation:
     active: true
+  InjectDispatcher:
+    active: true
+    # Test fakes legitimately pin Dispatchers.Unconfined / Default directly.
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
 
 empty-blocks:
   active: true
@@ -60,6 +66,10 @@ naming:
 
 style:
   active: true
+  # Detekt is used for static analysis, not line-wrapping/formatting; Compose UI and test fixtures
+  # frequently exceed 120 chars without hurting clarity.
+  MaxLineLength:
+    active: false
   MagicNumber:
     active: true
     excludes:
@@ -72,11 +82,17 @@ style:
       - '**/androidInstrumentedTest/**'
       - '**/jsTest/**'
       - '**/iosTest/**'
+      - '**/ui/theme/**'
       - '**/*.kts'
+    ignoreEnums: true
     ignoreAnnotated:
       - Composable
       - Preview
       - PreviewTest
+  ReturnCount:
+    active: true
+    max: 4
+    excludeGuardClauses: true
   UnusedPrivateFunction:
     active: true
     ignoreAnnotated:
@@ -98,11 +114,21 @@ complexity:
       - Composable
   LongParameterList:
     active: true
+    ignoreDefaultParameters: true
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/screenshotTest/**'
     ignoreAnnotated:
       - Composable
+      - Query
   LargeClass:
     active: true
     allowedLines: 750
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/screenshotTest/**'
   TooManyFunctions:
     active: true
     allowedFunctionsPerFile: 30
