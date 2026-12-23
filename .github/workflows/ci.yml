@@ -43,11 +43,13 @@ jobs:
           python-version: '3.12'
 
       - name: Lint Python Scripts (ruff)
+        id: python_lint
         run: |
           python3 -m pip install --quiet ruff
           ruff check .
 
       - name: Validate Schedule Pipeline
+        id: schedule_pipeline
         run: |
           python3 process_schedules.py --all --strict --dist-dir "$RUNNER_TEMP/dist-check"
           python3 -m unittest discover -s schedules/script -p "test_*.py"
@@ -72,13 +74,78 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run Unit Tests
+        id: unit_tests
         run: ./gradlew test
 
       - name: Run Android Lint
+        id: android_lint
         run: ./gradlew lint
 
       - name: Run Detekt Static Analysis
+        id: detekt
         run: ./gradlew detektMain detektTest detektDebugScreenshotTestSourceSet
 
       - name: Build Debug APK
+        id: assemble_debug
         run: ./gradlew assembleDebug
+
+      - name: Upload Failure Reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-failure-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-*.html
+            app/build/reports/lint-results-*.xml
+            app/build/reports/detekt/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Write Failure Summary
+        if: failure()
+        env:
+          PYTHON_LINT_OUTCOME: ${{ steps.python_lint.outcome }}
+          SCHEDULE_PIPELINE_OUTCOME: ${{ steps.schedule_pipeline.outcome }}
+          UNIT_TESTS_OUTCOME: ${{ steps.unit_tests.outcome }}
+          ANDROID_LINT_OUTCOME: ${{ steps.android_lint.outcome }}
+          DETEKT_OUTCOME: ${{ steps.detekt.outcome }}
+          ASSEMBLE_DEBUG_OUTCOME: ${{ steps.assemble_debug.outcome }}
+          ARTIFACT_NAME: ci-failure-reports-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          {
+            echo "## CI Failure Summary"
+            echo ""
+            echo "| Check | Outcome |"
+            echo "| --- | --- |"
+            echo "| Lint Python Scripts (ruff) | \`${PYTHON_LINT_OUTCOME:-not run}\` |"
+            echo "| Validate Schedule Pipeline | \`${SCHEDULE_PIPELINE_OUTCOME:-not run}\` |"
+            echo "| Run Unit Tests | \`${UNIT_TESTS_OUTCOME:-not run}\` |"
+            echo "| Run Android Lint | \`${ANDROID_LINT_OUTCOME:-not run}\` |"
+            echo "| Run Detekt Static Analysis | \`${DETEKT_OUTCOME:-not run}\` |"
+            echo "| Build Debug APK | \`${ASSEMBLE_DEBUG_OUTCOME:-not run}\` |"
+            echo ""
+            echo "### Available Reports (\`app/build/reports/\`)"
+            found_reports=false
+            if [ -d "app/build/reports/tests" ]; then
+              echo "- \`app/build/reports/tests/\`"
+              found_reports=true
+            fi
+            shopt -s nullglob
+            for report in app/build/reports/lint-results-*.html app/build/reports/lint-results-*.xml; do
+              echo "- \`${report}\`"
+              found_reports=true
+            done
+            if [ -d "app/build/reports/detekt" ]; then
+              echo "- \`app/build/reports/detekt/\`"
+              found_reports=true
+            fi
+            if [ "$found_reports" = false ]; then
+              echo "- None (no Gradle reports were generated)"
+              echo ""
+              echo "Artifact: \`${ARTIFACT_NAME}\` (not uploaded — no report files found)"
+            else
+              echo ""
+              echo "Uploaded artifact: \`${ARTIFACT_NAME}\` (retained for 14 days)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
