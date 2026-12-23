@@ -480,8 +480,7 @@ fun ScheduleContent(
         }
     }
 
-    if (selectedSlotForSheet != null) {
-        val (_, slot) = selectedSlotForSheet!!
+    selectedSlotForSheet?.let { (_, slot) ->
         SlotEditBottomSheet(
             initialSlot = slot,
             onDismiss = { selectedSlotForSheet = null },

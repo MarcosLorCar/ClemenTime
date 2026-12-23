@@ -11,10 +11,8 @@ import androidx.compose.ui.unit.dp
 
 val PageInfoFilled: ImageVector
     get() {
-        if (_pageInfoFilled != null) {
-            return _pageInfoFilled!!
-        }
-        _pageInfoFilled = ImageVector.Builder(
+        _pageInfoFilled?.let { return it }
+        return ImageVector.Builder(
             name = "PageInfoFilled",
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
@@ -65,18 +63,15 @@ val PageInfoFilled: ImageVector
                 horizontalLineTo(12f)
                 close()
             }
-        }.build()
-        return _pageInfoFilled!!
+        }.build().also { _pageInfoFilled = it }
     }
 
 private var _pageInfoFilled: ImageVector? = null
 
 val PageInfoOutlined: ImageVector
     get() {
-        if (_pageInfoOutlined != null) {
-            return _pageInfoOutlined!!
-        }
-        _pageInfoOutlined = ImageVector.Builder(
+        _pageInfoOutlined?.let { return it }
+        return ImageVector.Builder(
             name = "PageInfoOutlined",
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
@@ -151,18 +146,15 @@ val PageInfoOutlined: ImageVector
                 moveTo(6.25f, 7.5f)
                 close()
             }
-        }.build()
-        return _pageInfoOutlined!!
+        }.build().also { _pageInfoOutlined = it }
     }
 
 private var _pageInfoOutlined: ImageVector? = null
 
 val ViewWeekFilled: ImageVector
     get() {
-        if (_viewWeekFilled != null) {
-            return _viewWeekFilled!!
-        }
-        _viewWeekFilled = ImageVector.Builder(
+        _viewWeekFilled?.let { return it }
+        return ImageVector.Builder(
             name = "ViewWeekFilled",
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
@@ -223,18 +215,15 @@ val ViewWeekFilled: ImageVector
                 horizontalLineTo(18.68f)
                 close()
             }
-        }.build()
-        return _viewWeekFilled!!
+        }.build().also { _viewWeekFilled = it }
     }
 
 private var _viewWeekFilled: ImageVector? = null
 
 val ViewWeekOutlined: ImageVector
     get() {
-        if (_viewWeekOutlined != null) {
-            return _viewWeekOutlined!!
-        }
-        _viewWeekOutlined = ImageVector.Builder(
+        _viewWeekOutlined?.let { return it }
+        return ImageVector.Builder(
             name = "ViewWeekOutlined",
             defaultWidth = 24.dp,
             defaultHeight = 24.dp,
@@ -285,8 +274,7 @@ val ViewWeekOutlined: ImageVector
                 horizontalLineTo(4f)
                 close()
             }
-        }.build()
-        return _viewWeekOutlined!!
+        }.build().also { _viewWeekOutlined = it }
     }
 
 private var _viewWeekOutlined: ImageVector? = null

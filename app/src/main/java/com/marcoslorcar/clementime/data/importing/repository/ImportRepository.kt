@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -81,7 +82,7 @@ class ImportRepository @Inject constructor(
         try {
             val jsonString = context.contentResolver.openInputStream(uri)?.use { stream ->
                 stream.bufferedReader().readText()
-            } ?: throw Exception("Could not open file stream")
+            } ?: throw IOException("Could not open file stream")
 
             val schema = parser.parseJson(jsonString).getOrThrow()
             val title = schema.title ?: "Custom Import"

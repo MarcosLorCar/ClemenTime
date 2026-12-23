@@ -29,6 +29,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,23 +102,30 @@ class ImportViewModel @Inject constructor(
         }
     }
 
+    @Suppress("TooGenericExceptionCaught")
+    private suspend fun <T> Flow<T>.firstOrDefault(default: T): T = try {
+        first()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (ignore: Exception) {
+        default
+    }
+
     fun loadLibrary(context: Context) {
         viewModelScope.launch {
             _uiState.value = ImportUiState.LoadingLibrary
             try {
                 val localFiles = repository.listAvailableImportFiles(context)
-                val rawBaseUrl = try {
-                    settingsRepository.githubRepoBaseUrlFlow.first()
-                } catch (_: Exception) {
+                val rawBaseUrl = settingsRepository.githubRepoBaseUrlFlow.firstOrDefault(
                     SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL
-                }
+                )
 
                 val baseUrl = repository.normalizeGitHubUrl(rawBaseUrl)
 
                 val cacheMetadata = repository.getCachedRemoteSchedules(context)
 
-                val activeUniId = runCatching { settingsRepository.selectedUniversityIdFlow.first() }.getOrDefault("")
-                val activeFacId = runCatching { settingsRepository.selectedFacultyIdFlow.first() }.getOrDefault("")
+                val activeUniId = settingsRepository.selectedUniversityIdFlow.firstOrDefault("")
+                val activeFacId = settingsRepository.selectedFacultyIdFlow.firstOrDefault("")
 
                 val catalogResult = repository.fetchRemoteCatalog(baseUrl)
                 val remoteFiles = catalogResult.fold(
@@ -262,12 +270,11 @@ class ImportViewModel @Inject constructor(
                     }
                     else -> listOf(1)
                 }
-                val prevUniId = runCatching { settingsRepository.selectedUniversityIdFlow.first() }.getOrDefault("")
-                val prevFacId = runCatching { settingsRepository.selectedFacultyIdFlow.first() }.getOrDefault("")
+                val prevUniId = settingsRepository.selectedUniversityIdFlow.firstOrDefault("")
+                val prevFacId = settingsRepository.selectedFacultyIdFlow.firstOrDefault("")
                 val isSwitchingFaculty = isSwitchingFaculty(prevUniId, prevFacId, file)
                 val linkedFacultyToReplace = if (isSwitchingFaculty && repository.hasAnyStoredSubjects()) {
-                    runCatching { settingsRepository.selectedFacultyNameFlow.first() }
-                        .getOrDefault("")
+                    settingsRepository.selectedFacultyNameFlow.firstOrDefault("")
                         .ifBlank { prevFacId.uppercase() }
                 } else {
                     null
