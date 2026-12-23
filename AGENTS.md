@@ -80,6 +80,7 @@ Unit tests use JUnit 4 + `kotlinx-coroutines-test` with a **shared hand-written 
 
 All workflows trigger on **`master`** (the default branch). Check branch names before assuming a workflow is live.
 - In `sync-esi-schedules.yml`, steps meant to run only on success must include `success()`.
+- `gradle/wrapper/gradle-wrapper.properties` pins `distributionSha256Sum` and both `ci.yml` and `release.yml` validate `gradle-wrapper.jar` via `gradle/actions/wrapper-validation`. When upgrading Gradle, fetch the official SHA-256 from `https://services.gradle.org/distributions/gradle-<version>-bin.zip.sha256` and refresh the wrapper with `./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <sha256>`.
 
 ---
 
