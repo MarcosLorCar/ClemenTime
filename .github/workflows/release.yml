@@ -140,20 +140,6 @@ jobs:
           python3 -m unittest discover -s schedules/script -p "test_*.py"
           ./gradlew test
 
-      # Tag the commit only after tests pass (when manually dispatched with a new version)
-      - name: Create Git Tag (manual dispatch with version input)
-        if: github.event_name == 'workflow_dispatch' && github.event.inputs.version != ''
-        run: |
-          TAG_NAME="${{ steps.info.outputs.tag_name }}"
-          if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
-            echo "Tag $TAG_NAME already exists."
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag "$TAG_NAME"
-            git push origin "$TAG_NAME"
-          fi
-
       - name: Configure google-services.json
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -177,6 +163,20 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+      # Tag the commit only after tests and release build pass (when manually dispatched with a new version)
+      - name: Create Git Tag (manual dispatch with version input)
+        if: github.event_name == 'workflow_dispatch' && github.event.inputs.version != ''
+        run: |
+          TAG_NAME="${{ steps.info.outputs.tag_name }}"
+          if git rev-parse "$TAG_NAME" >/dev/null 2>&1; then
+            echo "Tag $TAG_NAME already exists."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag "$TAG_NAME"
+            git push origin "$TAG_NAME"
+          fi
 
       - name: Generate Release Notes
         run: |

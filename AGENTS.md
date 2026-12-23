@@ -32,6 +32,7 @@ Gradle (`./gradlew` on Linux/Bash, `.\gradlew` on PowerShell):
 ./gradlew testDebugUnitTest --tests "com.marcoslorcar.clementime.utils.ConflictSolverTest"  # single test
 ./gradlew test                                                                            # all unit tests (CI)
 ./gradlew assembleDebug                                                                   # debug APK
+./gradlew assembleRelease                                                                 # minified release APK with R8 (CI; falls back to debug keystore locally)
 ./gradlew lint                                                                            # Android Lint (incl. UnusedResources)
 ./gradlew detektMain detektTest detektDebugScreenshotTestSourceSet                        # Kotlin static analysis with type resolution (CI)
 ```
