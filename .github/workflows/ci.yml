@@ -43,14 +43,25 @@ jobs:
           python-version: '3.12'
 
       - name: Lint Python Scripts (ruff)
+        id: python_lint
         run: |
           python3 -m pip install --quiet ruff
           ruff check .
 
       - name: Validate Schedule Pipeline
+        id: schedule_pipeline
         run: |
           python3 process_schedules.py --all --strict --dist-dir "$RUNNER_TEMP/dist-check"
           python3 -m unittest discover -s schedules/script -p "test_*.py"
+
+      - name: Summarize Python failure
+        if: failure()
+        run: |
+          {
+            echo "## Python checks failed"
+            echo "- Ruff: ${{ steps.python_lint.outcome }}"
+            echo "- Schedule pipeline: ${{ steps.schedule_pipeline.outcome }}"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   android:
     name: ${{ matrix.job }}
@@ -94,7 +105,36 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Run Gradle tasks
+        id: gradle
         run: ./gradlew ${{ matrix.tasks }}
+
+      - name: Upload failure reports
+        id: reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-failure-reports-${{ matrix.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-*
+            app/build/reports/detekt/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Summarize Android failure
+        if: failure()
+        env:
+          REPORT_URL: ${{ steps.reports.outputs.artifact-url }}
+        run: |
+          {
+            echo "## ${{ matrix.job }} failed"
+            echo "- Gradle: ${{ steps.gradle.outcome }}"
+            if [ -n "$REPORT_URL" ]; then
+              echo "- [Download reports]($REPORT_URL) (retained for 14 days)"
+            else
+              echo "- No reports were uploaded. See the job log for details."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
   test-and-build:
     needs: [python-checks, android]
