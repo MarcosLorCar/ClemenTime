@@ -70,7 +70,9 @@ class EsiAdapter:
     def read_local_exams(self) -> Candidate[bytes] | SourceFailure:
         return source.read_local(self.cached_exams)
 
-    def normalize_exams(self, payload: bytes, spec: FacultySpec) -> FacultyExams | ParseFailure:
+    def normalize_exams(
+        self, payload: bytes, spec: FacultySpec, schedule: FacultySchedule | None = None
+    ) -> FacultyExams | ParseFailure:
         return normalize_exams(payload, spec, self.mappings_path)
 
     def acquire(self, *, force: bool) -> Candidate[bytes] | Unchanged | SourceFailure:
