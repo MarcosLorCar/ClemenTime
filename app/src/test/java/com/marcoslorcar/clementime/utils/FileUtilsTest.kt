@@ -2,10 +2,19 @@ package com.marcoslorcar.clementime.utils
 
 import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.Converters
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.coroutines.CoroutineContext
 
 class FileUtilsTest {
 
@@ -76,5 +85,134 @@ class FileUtilsTest {
         assertEquals(1, reDeserialized!!.size)
         assertEquals(2048L, reDeserialized[0].fileSizeBytes)
         assertEquals("copied.pdf", reDeserialized[0].name)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun openFileWithSteps_preparesOnIoDispatcherAndLaunchesOnMainDispatcher() = runTest {
+        val ioDispatcher = QueueingDispatcher()
+        val mainDispatcher = StandardTestDispatcher(testScheduler)
+        val events = mutableListOf<String>()
+
+        val job = launch(mainDispatcher) {
+            openFileWithSteps(
+                ioDispatcher = ioDispatcher,
+                mainDispatcher = mainDispatcher,
+                prepare = {
+                    events.add("prepare")
+                    "ready-intent"
+                },
+                launch = { prepared ->
+                    events.add("launch:$prepared")
+                }
+            )
+        }
+
+        // Advancing only Main must NOT run preparation (catches synchronous main-thread regressions).
+        testScheduler.advanceUntilIdle()
+        assertTrue(events.isEmpty())
+
+        // Running queued IO work executes preparation, while launch waits for Main dispatcher.
+        ioDispatcher.runPending()
+        assertEquals(listOf("prepare"), events)
+
+        // Advancing Main executes the launch step with the prepared result.
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf("prepare", "launch:ready-intent"), events)
+        job.join()
+    }
+
+    private class QueueingDispatcher : CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            queue.addLast(block)
+        }
+
+        fun runPending() {
+            while (queue.isNotEmpty()) {
+                queue.removeFirst().run()
+            }
+        }
+    }
+
+    @Test
+    fun resolveContentMimeType_fallsBackToExtensionWhenProviderTypeIsMissingOrGeneric() {
+        val lookup: (String) -> String? = { ext ->
+            when (ext) {
+                "pdf" -> "application/pdf"
+                "png" -> "image/png"
+                else -> null
+            }
+        }
+
+        assertEquals("application/pdf", resolveContentMimeType("application/pdf", "notes.bin", lookup))
+        assertEquals("application/pdf", resolveContentMimeType(null, "syllabus.pdf", lookup))
+        assertEquals("application/pdf", resolveContentMimeType("", "syllabus.pdf", lookup))
+        assertEquals("image/png", resolveContentMimeType("*/*", "diagram.PNG", lookup))
+        assertEquals("image/png", resolveContentMimeType("application/octet-stream", "diagram.png", lookup))
+        assertEquals("*/*", resolveContentMimeType("application/octet-stream", "archive.unknown", lookup))
+    }
+
+    @Test
+    fun isImageMimeOrExtension_detectsImagesAndRejectsNonImages() {
+        assertTrue(isImageMimeOrExtension("image/png", "content://media/1"))
+        assertTrue(isImageMimeOrExtension("image/jpeg", "content://media/2"))
+        assertTrue(isImageMimeOrExtension(null, "/attachments/photo.jpg"))
+        assertTrue(isImageMimeOrExtension(null, "/attachments/diagram.WEBP"))
+        assertTrue(isImageMimeOrExtension("application/octet-stream", "/attachments/vector.svg"))
+
+        assertFalse(isImageMimeOrExtension("application/pdf", "/attachments/syllabus.pdf"))
+        assertFalse(isImageMimeOrExtension(null, "/attachments/notes.txt"))
+        assertFalse(isImageMimeOrExtension("text/plain", "content://media/3"))
+    }
+
+    @Test
+    fun inspectAttachment_returnsEarlyWhenInaccessibleWithoutResolvingMime() {
+        var mimeLookupCalled = false
+        val metadata = inspectAttachment(
+            uriString = "content://revoked.provider/image.png",
+            isAccessibleCheck = { false },
+            resolveMimeType = {
+                mimeLookupCalled = true
+                throw SecurityException("Permission revoked")
+            }
+        )
+
+        assertFalse(mimeLookupCalled)
+        assertFalse(metadata.isAccessible)
+        assertFalse(metadata.isImage)
+        assertNull(metadata.resolvedMimeType)
+    }
+
+    @Test
+    fun inspectAttachment_catchesMimeResolutionSecurityExceptionAndDerivesImageFromExtension() {
+        val metadata = inspectAttachment(
+            uriString = "content://provider/photo.png",
+            isAccessibleCheck = { true },
+            resolveMimeType = { throw SecurityException("Provider error") }
+        )
+
+        assertTrue(metadata.isAccessible)
+        assertTrue(metadata.isImage)
+        assertNull(metadata.resolvedMimeType)
+    }
+
+    @Test
+    fun inspectAttachment_derivesIsImageFromSingleMimeResolution() {
+        var mimeLookupCount = 0
+        val metadata = inspectAttachment(
+            uriString = "content://media/external/images/42",
+            isAccessibleCheck = { true },
+            resolveMimeType = {
+                mimeLookupCount += 1
+                "image/webp"
+            }
+        )
+
+        assertEquals(1, mimeLookupCount)
+        assertTrue(metadata.isAccessible)
+        assertTrue(metadata.isImage)
+        assertEquals("image/webp", metadata.resolvedMimeType)
     }
 }

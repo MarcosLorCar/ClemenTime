@@ -21,6 +21,8 @@ import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.model.toUiModel
 import com.marcoslorcar.clementime.ui.navigation.AddEditSubjectRoute
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
+import com.marcoslorcar.clementime.utils.AttachmentInspector
+import com.marcoslorcar.clementime.utils.DefaultAttachmentInspector
 import com.marcoslorcar.clementime.utils.copyUriToInternalAttachments
 import com.marcoslorcar.clementime.utils.deleteInternalAttachment
 import com.marcoslorcar.clementime.utils.deleteOriginalDocument
@@ -29,6 +31,7 @@ import com.marcoslorcar.clementime.utils.resolveFileName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +46,12 @@ import javax.inject.Inject
 data class DeleteOriginalPrompt(
     val uri: Uri,
     val fileName: String
+)
+
+data class AttachmentMetadata(
+    val isAccessible: Boolean = true,
+    val isImage: Boolean = false,
+    val resolvedMimeType: String? = null
 )
 
 data class AddEditSubjectUiState(
@@ -63,6 +72,7 @@ data class AddEditSubjectUiState(
     val defaultDurationMinutes: Int = 90,
     val notesText: String = "",
     val attachedFiles: List<AttachedFileItem> = emptyList(),
+    val attachmentMetadata: Map<String, AttachmentMetadata> = emptyMap(),
     val slots: List<ClassSlotUiModel> = emptyList(),
     val selectedLabGroup: String? = null,
     val isCodeManuallyEdited: Boolean = false,
@@ -85,11 +95,13 @@ class AddEditSubjectViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val scheduleDao: ScheduleDao,
     private val settingsRepository: SettingsRepository,
-    @ApplicationContext private val context: Context? = null
+    @ApplicationContext private val context: Context? = null,
+    private val attachmentInspector: AttachmentInspector = DefaultAttachmentInspector(context)
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AddEditSubjectUiState())
     val uiState: StateFlow<AddEditSubjectUiState> = _uiState.asStateFlow()
+    private var refreshMetadataJob: Job? = null
 
     private var lastPersistedNotesText: String = ""
     internal var widgetUpdater: (Context?) -> Unit = ScheduleWidgetUtils::updateWidget
@@ -170,6 +182,7 @@ class AddEditSubjectViewModel @Inject constructor(
                         isLoading = false
                     )
                 }
+                refreshAttachmentMetadata()
             } else {
                 _uiState.update { it.copy(isLoading = false) }
             }
@@ -314,10 +327,13 @@ class AddEditSubjectViewModel @Inject constructor(
                 )
             }
 
+            val metadata = attachmentInspector.inspect(fileItem)
+
             withContext(Dispatchers.Main) {
                 _uiState.update {
                     it.copy(
                         attachedFiles = it.attachedFiles + fileItem,
+                        attachmentMetadata = it.attachmentMetadata + (fileItem.id to metadata),
                         deleteOriginalPrompt = if (copyResult != null) {
                             DeleteOriginalPrompt(sourceUri, originalName)
                         } else {
@@ -367,11 +383,36 @@ class AddEditSubjectViewModel @Inject constructor(
                 fileSizeBytes = fileSizeBytes
             )
             _uiState.update { it.copy(attachedFiles = it.attachedFiles + fileItem) }
+            viewModelScope.launch {
+                val metadata = attachmentInspector.inspect(fileItem)
+                _uiState.update { state ->
+                    if (state.attachedFiles.any { it.id == fileItem.id }) {
+                        state.copy(attachmentMetadata = state.attachmentMetadata + (fileItem.id to metadata))
+                    } else {
+                        state
+                    }
+                }
+            }
             _uiState.value.viewModePersistedSubjectId?.let { subjectId ->
                 val files = _uiState.value.attachedFiles
                 viewModelScope.launch {
                     scheduleDao.updateSubjectAttachedFiles(subjectId, files)
                 }
+            }
+        }
+    }
+
+    fun refreshAttachmentMetadata() {
+        val files = _uiState.value.attachedFiles
+        if (files.isEmpty()) return
+        refreshMetadataJob?.cancel()
+        refreshMetadataJob = viewModelScope.launch {
+            val resolved = attachmentInspector.inspectAll(files)
+            _uiState.update { state ->
+                val validIds = state.attachedFiles.map { it.id }.toSet()
+                val merged = state.attachmentMetadata.filterKeys { it in validIds } +
+                    resolved.filterKeys { it in validIds }
+                state.copy(attachmentMetadata = merged)
             }
         }
     }
@@ -385,7 +426,10 @@ class AddEditSubjectViewModel @Inject constructor(
             }
         }
         _uiState.update { state ->
-            state.copy(attachedFiles = state.attachedFiles.filter { it.id != id })
+            state.copy(
+                attachedFiles = state.attachedFiles.filter { it.id != id },
+                attachmentMetadata = state.attachmentMetadata - id
+            )
         }
         _uiState.value.viewModePersistedSubjectId?.let { subjectId ->
             val files = _uiState.value.attachedFiles

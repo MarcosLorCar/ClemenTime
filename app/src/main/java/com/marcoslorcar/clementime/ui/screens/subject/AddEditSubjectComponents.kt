@@ -64,6 +64,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,7 +72,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -86,9 +86,7 @@ import com.marcoslorcar.clementime.ui.components.SemesterSwitcher
 import com.marcoslorcar.clementime.ui.components.periodLabel
 import com.marcoslorcar.clementime.utils.fadingEdges
 import com.marcoslorcar.clementime.utils.formatFileSize
-import com.marcoslorcar.clementime.utils.isImageFile
-import com.marcoslorcar.clementime.utils.isUriAccessible
-import com.marcoslorcar.clementime.utils.openFile
+import kotlinx.coroutines.launch
 
 @Composable
 fun SubjectBasicDetailsCard(
@@ -447,7 +445,9 @@ fun NotesAndFilesBottomSheet(
     onRemoveAttachedFile: (String) -> Unit,
     onAddFileClick: () -> Unit,
     onDismiss: () -> Unit,
-    onRenameAttachedFile: (String, String) -> Unit = { _, _ -> }
+    onRenameAttachedFile: (String, String) -> Unit = { _, _ -> },
+    attachmentMetadata: Map<String, AttachmentMetadata> = emptyMap(),
+    onOpenAttachedFile: suspend (AttachedFileItem) -> Unit = {}
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -473,7 +473,9 @@ fun NotesAndFilesBottomSheet(
                 onUpdateNotesText = onUpdateNotesText,
                 onRemoveAttachedFile = onRemoveAttachedFile,
                 onAddFileClick = onAddFileClick,
-                onRenameAttachedFile = onRenameAttachedFile
+                onRenameAttachedFile = onRenameAttachedFile,
+                attachmentMetadata = attachmentMetadata,
+                onOpenAttachedFile = onOpenAttachedFile
             )
         }
     }
@@ -486,9 +488,12 @@ fun SubjectNotesAndLinksCard(
     onUpdateNotesText: (String) -> Unit,
     onRemoveAttachedFile: (String) -> Unit,
     onAddFileClick: () -> Unit,
-    onRenameAttachedFile: (String, String) -> Unit = { _, _ -> }
+    onRenameAttachedFile: (String, String) -> Unit = { _, _ -> },
+    attachmentMetadata: Map<String, AttachmentMetadata> = emptyMap(),
+    onOpenAttachedFile: suspend (AttachedFileItem) -> Unit = {}
 ) {
-    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var inFlightFileIds by remember { mutableStateOf(emptySet<String>()) }
     var renamingFile by remember { mutableStateOf<AttachedFileItem?>(null) }
     var renameNewName by remember { mutableStateOf("") }
     var notesList by remember(notesText) {
@@ -616,8 +621,10 @@ fun SubjectNotesAndLinksCard(
             if (attachedFiles.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     attachedFiles.forEach { file ->
-                        val isImage = remember(file.uriString) { isImageFile(context, file.uriString) }
-                        val isAccessible = remember(file.uriString) { isUriAccessible(context, file.uriString) }
+                        val metadata = attachmentMetadata[file.id] ?: AttachmentMetadata()
+                        val isImage = metadata.isImage
+                        val isAccessible = metadata.isAccessible
+                        val isOpening = file.id in inFlightFileIds
                         val sizeFormatted = remember(file.fileSizeBytes) { formatFileSize(file.fileSizeBytes) }
                         val subtitleText = if (isAccessible) {
                             listOfNotNull(file.fileType.ifBlank { null }, sizeFormatted).joinToString(" • ")
@@ -641,7 +648,18 @@ fun SubjectNotesAndLinksCard(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clickable { openFile(context, file) }
+                                        .clickable(enabled = !isOpening) {
+                                            if (file.id !in inFlightFileIds) {
+                                                inFlightFileIds = inFlightFileIds + file.id
+                                                coroutineScope.launch {
+                                                    try {
+                                                        onOpenAttachedFile(file)
+                                                    } finally {
+                                                        inFlightFileIds = inFlightFileIds - file.id
+                                                    }
+                                                }
+                                            }
+                                        }
                                 ) {
                                     if (isImage && isAccessible) {
                                         AsyncImage(
