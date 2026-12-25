@@ -18,6 +18,9 @@ import com.marcoslorcar.clementime.ui.screens.settings.MoreUiState
 import com.marcoslorcar.clementime.ui.screens.subject.AddEditSubjectUiState
 import com.marcoslorcar.clementime.ui.screens.subject.ExamViewMode
 import com.marcoslorcar.clementime.ui.screens.subject.SubjectsUiState
+import com.marcoslorcar.clementime.ui.screens.subject.examConvocatorias
+import com.marcoslorcar.clementime.ui.screens.subject.filterExamsByConvocatoria
+import com.marcoslorcar.clementime.ui.screens.subject.resolveConvocatoriaFilter
 import com.marcoslorcar.clementime.utils.ConflictSolver
 import com.marcoslorcar.clementime.utils.DiffSlotSnapshot
 import com.marcoslorcar.clementime.utils.DiffType
@@ -185,14 +188,24 @@ internal object StoreScreenshotFixtures {
         viewMode: ExamViewMode,
         highContrast: Boolean = true
     ): SubjectsUiState {
+        val semesterSubjects = fixtures.subjects.filter { it.subject.semester == 1 }
+        val convocatorias = examConvocatorias(fixtures.exams)
+        val convocatoriaFilter = resolveConvocatoriaFilter(null, convocatorias)
         return SubjectsUiState(
-            subjects = fixtures.subjects,
+            subjects = semesterSubjects,
+            activeSubjectsInSelectedSemester = semesterSubjects.filter { it.subject.isActive },
+            filteredSubjects = semesterSubjects,
+            hasAnySubjects = fixtures.subjects.isNotEmpty(),
+            hasMultipleSubjects = fixtures.subjects.size >= 2,
             selectedSemester = 1,
             periodConfig = PeriodConfig.DEFAULT,
             highContrast = highContrast,
             showExamCalendarHint = false,
             isExamsMode = true,
             exams = fixtures.exams,
+            examConvocatorias = convocatorias,
+            examConvocatoriaFilter = convocatoriaFilter,
+            filteredExams = filterExamsByConvocatoria(fixtures.exams, convocatoriaFilter),
             savedExamConvocatoria = null,
             isFacultyLinked = true,
             hasExamFeed = true,

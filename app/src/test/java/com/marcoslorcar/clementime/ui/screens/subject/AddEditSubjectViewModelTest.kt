@@ -325,6 +325,31 @@ class AddEditSubjectViewModelTest {
     }
 
     @Test
+    fun saveSubject_fitsScheduleHoursUsingTimeBoundsQuery() = runTest {
+        val settings = HoursTrackingSettingsForAddEdit()
+        val viewModel = AddEditSubjectViewModel(SavedStateHandle(), fakeDao, settings)
+
+        viewModel.updateCode("ALG")
+        viewModel.updateName("Algorithms")
+        viewModel.addSlot()
+        val slot = viewModel.uiState.value.slots.first().copy(
+            startTime = LocalTime.of(8, 0),
+            endTime = LocalTime.of(13, 30)
+        )
+        viewModel.updateSlot(0, slot)
+
+        viewModel.saveSubject()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
+        assertEquals(8, settings.dayStartHourFlow.value)
+        assertEquals(0, settings.dayStartMinuteFlow.value)
+        assertEquals(13, settings.dayEndHourFlow.value)
+        assertEquals(30, settings.dayEndMinuteFlow.value)
+    }
+
+    @Test
     fun loadSubject_resolvesAttachmentMetadataOffMainThread_forImageNonImageAndInaccessible() {
         val ioDispatcher = QueueingDispatcher()
         val imageFile = AttachedFileItem(
@@ -537,5 +562,22 @@ class AddEditSubjectViewModelTest {
                     file.id to (metadataById[file.id] ?: defaultProvider(file))
                 }
             }
+    }
+}
+
+private class HoursTrackingSettingsForAddEdit : com.marcoslorcar.clementime.data.SettingsRepository(context = null) {
+    override val dayStartHourFlow = kotlinx.coroutines.flow.MutableStateFlow(8)
+    override val dayStartMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(30)
+    override val dayEndHourFlow = kotlinx.coroutines.flow.MutableStateFlow(21)
+    override val dayEndMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(30)
+
+    override suspend fun setDayStartTime(hour: Int, minute: Int) {
+        dayStartHourFlow.value = hour
+        dayStartMinuteFlow.value = minute
+    }
+
+    override suspend fun setDayEndTime(hour: Int, minute: Int) {
+        dayEndHourFlow.value = hour
+        dayEndMinuteFlow.value = minute
     }
 }
