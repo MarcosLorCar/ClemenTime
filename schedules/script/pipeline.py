@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 
 from .contract import (
@@ -21,7 +21,7 @@ from .contract import (
     Unchanged,
 )
 from .notify_fcm import build_topic_name
-from .publication import INDEX_FILES, json_bytes, publish_batch
+from .publication import INDEX_FILES, json_bytes, publish_batch, safe_dist_target
 
 DAY_NAMES = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
 PERIOD_COUNTS = {"ANNUAL": 1, "SEMESTERS": 2, "TRIMESTERS": 3, "QUARTERS": 4, "CUSTOM": 2}
@@ -36,38 +36,20 @@ def term_index(term_id: str) -> int | None:
     return int(match[1] or match[2]) if match else None
 
 
-def _ensure_no_symlinks_under(dist_resolved: Path, relative: PurePosixPath, key: FacultyKey, raw_path: str) -> None:
-    cursor = dist_resolved
-    for part in relative.parts:
-        cursor = cursor / part
-        if cursor.is_symlink():
-            raise ValueError(f"Symlink path not allowed for {key}: {raw_path}")
-
-
 def _claim_output_path(
     dist_resolved: Path, key: FacultyKey, raw_path: str, paths: set[Path], paths_ci: set[str]
 ) -> None:
     """Validate one published output path and reserve it so no two outputs collide."""
-    if "\\" in raw_path:
-        raise ValueError(f"Invalid output path for {key}: {raw_path}")
-    path = PurePosixPath(raw_path)
-    if (
-        path.is_absolute()
-        or ".." in path.parts
-        or "." in path.parts
-        or raw_path != path.as_posix()
-        or path.suffix != ".json"
-        or not all(re.fullmatch(r"[a-zA-Z0-9_.-]+", part) for part in path.parts)
+    target = safe_dist_target(dist_resolved, raw_path)
+    if target is None:
+        raise ValueError(f"Conflicting or unsafe output path for {key}: {raw_path}")
+    if target.suffix != ".json" or not all(
+        re.fullmatch(r"[a-zA-Z0-9_.-]+", part) for part in target.relative_to(dist_resolved).parts
     ):
         raise ValueError(f"Invalid output path for {key}: {raw_path}")
-    _ensure_no_symlinks_under(dist_resolved, path, key, raw_path)
-    target = dist_resolved / path
-    resolved_target = target.resolve()
     target_ci = target.as_posix().lower()
     if (
-        resolved_target != target
-        or not resolved_target.is_relative_to(dist_resolved)
-        or target_ci in paths_ci
+        target_ci in paths_ci
         or any(target.is_relative_to(known) or known.is_relative_to(target) for known in paths)
     ):
         raise ValueError(f"Conflicting or unsafe output path for {key}: {raw_path}")
