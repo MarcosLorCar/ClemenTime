@@ -2,6 +2,7 @@ package com.marcoslorcar.clementime.ui.screens.scheduleimport
 
 import com.marcoslorcar.clementime.data.PeriodConfig
 import com.marcoslorcar.clementime.data.PeriodType
+import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.ImportSourceType
 import com.marcoslorcar.clementime.data.importing.model.JsonGroup
@@ -12,11 +13,13 @@ import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.InMemoryPreferences
+import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.ConflictStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -64,7 +67,7 @@ class ImportViewModelTest {
         )
     )
 
-    private val fakeSettingsRepository = object : com.marcoslorcar.clementime.data.SettingsRepository(context = null) {}
+    private val fakeSettingsRepository = inMemorySettingsRepository()
 
     @Before
     fun setUp() {
@@ -319,7 +322,7 @@ class ImportViewModelTest {
                 com.marcoslorcar.clementime.data.SubjectWithSlots(oldEsiSubject, emptyList())
             )
         )
-        val recordingSettings = RecordingSettingsRepositoryForImport(
+        val recordingSettings = recordingSettingsForImport(
             initialUniversityId = "uclm",
             initialFacultyId = "esi"
         )
@@ -377,7 +380,7 @@ class ImportViewModelTest {
                 com.marcoslorcar.clementime.data.SubjectWithSlots(existingEsi, emptyList())
             )
         )
-        val recordingSettings = RecordingSettingsRepositoryForImport(
+        val recordingSettings = recordingSettingsForImport(
             initialUniversityId = "uclm",
             initialFacultyId = "esi"
         )
@@ -444,8 +447,8 @@ class ImportViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value is ImportUiState.Success)
-        assertEquals(PeriodConfig(PeriodType.TRIMESTERS, 3), recordingSettings.periodConfigState.value)
-        assertEquals(3, recordingSettings.currentSemesterState.value)
+        assertEquals(PeriodConfig(PeriodType.TRIMESTERS, 3), recordingSettings.periodConfigFlow.first())
+        assertEquals(3, recordingSettings.currentSemesterFlow.first())
         val periodIdx = recordingSettings.events.indexOf("setPeriodConfig:TRIMESTERS:3")
         val semIdx = recordingSettings.events.indexOf("setCurrentSemester:3")
         assertTrue(periodIdx >= 0)
@@ -477,15 +480,25 @@ class ImportViewModelTest {
         advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value is ImportUiState.Success)
-        assertEquals(PeriodConfig(PeriodType.CUSTOM, 5), recordingSettings.periodConfigState.value)
-        assertEquals(5, recordingSettings.currentSemesterState.value)
+        assertEquals(PeriodConfig(PeriodType.CUSTOM, 5), recordingSettings.periodConfigFlow.first())
+        assertEquals(5, recordingSettings.currentSemesterFlow.first())
     }
 }
 
-private class RecordingSettingsRepositoryForImport(
+private suspend fun recordingSettingsForImport(
     initialUniversityId: String = "",
     initialFacultyId: String = ""
-) : com.marcoslorcar.clementime.data.SettingsRepository(context = null) {
+): RecordingSettingsRepositoryForImport {
+    val store = InMemoryPreferences()
+    if (initialUniversityId.isNotEmpty() || initialFacultyId.isNotEmpty()) {
+        SettingsRepository(store).setSelectedFaculty(initialUniversityId, initialFacultyId)
+    }
+    return RecordingSettingsRepositoryForImport(store)
+}
+
+private class RecordingSettingsRepositoryForImport(
+    store: InMemoryPreferences = InMemoryPreferences()
+) : SettingsRepository(store) {
     data class FacultyCall(
         val universityId: String,
         val facultyId: String,
@@ -494,35 +507,23 @@ private class RecordingSettingsRepositoryForImport(
         val fcmTopicPrefix: String?
     )
 
-    private val uniIdFlow = MutableStateFlow(initialUniversityId)
-    private val facIdFlow = MutableStateFlow(initialFacultyId)
-    val periodConfigState = MutableStateFlow(PeriodConfig.DEFAULT)
-    val currentSemesterState = MutableStateFlow(1)
-
-    override val selectedUniversityIdFlow: Flow<String> = uniIdFlow
-    override val selectedFacultyIdFlow: Flow<String> = facIdFlow
-    override val periodConfigFlow: Flow<PeriodConfig> = periodConfigState
-    override val currentSemesterFlow: Flow<Int> = currentSemesterState
-
     val events = mutableListOf<String>()
     val setFacultyCalls = mutableListOf<FacultyCall>()
     var resetHashesCount = 0
 
     override suspend fun setPeriodConfig(config: PeriodConfig) {
-        val normalized = PeriodConfig.normalized(config.type, config.count)
-        periodConfigState.value = normalized
-        if (currentSemesterState.value > normalized.count) {
-            currentSemesterState.value = normalized.count
-        }
-        events.add("setPeriodConfig:${normalized.type.name}:${normalized.count}")
+        super.setPeriodConfig(config)
+        val saved = periodConfigFlow.first()
+        events.add("setPeriodConfig:${saved.type.name}:${saved.count}")
     }
 
     override suspend fun setCurrentSemester(semester: Int) {
-        currentSemesterState.value = semester
+        super.setCurrentSemester(semester)
         events.add("setCurrentSemester:$semester")
     }
 
     override suspend fun resetScheduleHashes() {
+        super.resetScheduleHashes()
         resetHashesCount++
         events.add("resetHashes")
     }
@@ -534,13 +535,13 @@ private class RecordingSettingsRepositoryForImport(
         facultyName: String?,
         fcmTopicPrefix: String?
     ) {
-        uniIdFlow.value = universityId
-        facIdFlow.value = facultyId
+        super.setSelectedFaculty(universityId, facultyId, universityName, facultyName, fcmTopicPrefix)
         setFacultyCalls.add(FacultyCall(universityId, facultyId, universityName, facultyName, fcmTopicPrefix))
         events.add("setFaculty:$universityId:$facultyId")
     }
 
     override suspend fun setLastKnownScheduleHash(semester: Int, hash: String) {
+        super.setLastKnownScheduleHash(semester, hash)
         events.add("setHash:$semester:$hash")
     }
 }

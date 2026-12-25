@@ -3,9 +3,11 @@ package com.marcoslorcar.clementime.ui.screens.subject
 import androidx.lifecycle.SavedStateHandle
 import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.Exam
+import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -27,13 +29,13 @@ class AddEditSubjectViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var fakeDao: FakeScheduleDao
-    private lateinit var fakeSettingsRepository: com.marcoslorcar.clementime.data.SettingsRepository
+    private lateinit var fakeSettingsRepository: SettingsRepository
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         fakeDao = FakeScheduleDao()
-        fakeSettingsRepository = com.marcoslorcar.clementime.data.SettingsRepository(context = null)
+        fakeSettingsRepository = inMemorySettingsRepository()
     }
 
     @After
@@ -301,17 +303,18 @@ class AddEditSubjectViewModelTest {
 
     @Test
     fun dayStartAndEndTime_observedFromSettings() = runTest {
-        val settings = FakeSettingsRepository()
+        val settings = inMemorySettingsRepository {
+            setDayStartTime(9, 0)
+            setDayEndTime(20, 0)
+        }
         val viewModel = AddEditSubjectViewModel(SavedStateHandle(), fakeDao, settings)
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(LocalTime.of(9, 0), viewModel.uiState.value.dayStartTime)
         assertEquals(LocalTime.of(20, 0), viewModel.uiState.value.dayEndTime)
 
-        settings.startHourFlow.value = 8
-        settings.startMinuteFlow.value = 15
-        settings.endHourFlow.value = 21
-        settings.endMinuteFlow.value = 45
+        settings.setDayStartTime(8, 15)
+        settings.setDayEndTime(21, 45)
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(LocalTime.of(8, 15), viewModel.uiState.value.dayStartTime)

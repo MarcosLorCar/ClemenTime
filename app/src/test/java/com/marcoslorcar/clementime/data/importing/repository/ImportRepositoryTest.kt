@@ -13,8 +13,10 @@ import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -565,21 +567,11 @@ class ImportRepositoryTest {
         )
         val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(existingSubject, listOf(existingSlot))))
 
-        val recordedHashes = mutableMapOf<Int, String>()
-        var syncTimestampSaved = false
-        val fakeSettings = object : SettingsRepository(null) {
-            override val selectedUniversityIdFlow = kotlinx.coroutines.flow.flowOf("uclm")
-            override val selectedFacultyIdFlow = kotlinx.coroutines.flow.flowOf("esii")
-            override val githubRepoBaseUrlFlow = kotlinx.coroutines.flow.flowOf("https://example.test/dist")
-            override val currentSemesterFlow = kotlinx.coroutines.flow.flowOf(1)
-            override fun getLastKnownScheduleHashFlow(semester: Int) =
-                kotlinx.coroutines.flow.flowOf(recordedHashes[semester] ?: "old-hash")
-            override suspend fun setLastKnownScheduleHash(semester: Int, hash: String) {
-                recordedHashes[semester] = hash
-            }
-            override suspend fun setLastScheduleSyncTimestamp(timestamp: Long) {
-                syncTimestampSaved = true
-            }
+        val fakeSettings = inMemorySettingsRepository {
+            setSelectedFaculty("uclm", "esii")
+            setGithubRepoBaseUrl("https://example.test/dist")
+            setCurrentSemester(1)
+            setLastKnownScheduleHash(1, "old-hash")
         }
 
         val fakeApi = object : GitHubScheduleApiService {
@@ -625,8 +617,12 @@ class ImportRepositoryTest {
 
         assertTrue(syncResult.hasTransientMismatch)
         assertTrue(syncResult.diffs.isEmpty())
-        assertTrue("lastKnownScheduleHash must not advance on hash mismatch", recordedHashes.isEmpty())
-        assertEquals(false, syncTimestampSaved)
+        assertEquals(
+            "lastKnownScheduleHash must not advance on hash mismatch",
+            "old-hash",
+            fakeSettings.getLastKnownScheduleHashFlow(1).first()
+        )
+        assertEquals(0L, fakeSettings.lastScheduleSyncTimestampFlow.first())
     }
 
     @Test
@@ -750,7 +746,10 @@ class ImportRepositoryTest {
     @Test
     fun importSubjects_fitsScheduleHoursToMinAndMaxOfActiveSlots() = runTest {
         val fakeDao = FakeScheduleDao()
-        val settings = HoursTrackingSettingsFake(startHour = 8, startMinute = 30, endHour = 21, endMinute = 30)
+        val settings = inMemorySettingsRepository {
+            setDayStartTime(8, 30)
+            setDayEndTime(21, 30)
+        }
         val repository = ImportRepository(dao = fakeDao, settingsRepository = settings)
 
         val albaceteSubject = JsonSubject(
@@ -773,10 +772,10 @@ class ImportRepositoryTest {
 
         repository.importSubjects(listOf(SelectedSubject(albaceteSubject, "1º A")))
 
-        assertEquals(8, settings.dayStartHourFlow.value)
-        assertEquals(15, settings.dayStartMinuteFlow.value)
-        assertEquals(19, settings.dayEndHourFlow.value)
-        assertEquals(0, settings.dayEndMinuteFlow.value)
+        assertEquals(8, settings.dayStartHourFlow.first())
+        assertEquals(15, settings.dayStartMinuteFlow.first())
+        assertEquals(19, settings.dayEndHourFlow.first())
+        assertEquals(0, settings.dayEndMinuteFlow.first())
 
         // Importing a later evening class expands endTime to 22:00 while keeping 08:15 startTime.
         val eveningSubject = JsonSubject(
@@ -793,10 +792,10 @@ class ImportRepositoryTest {
         )
         repository.importSubjects(listOf(SelectedSubject(eveningSubject, "1º A")))
 
-        assertEquals(8, settings.dayStartHourFlow.value)
-        assertEquals(15, settings.dayStartMinuteFlow.value)
-        assertEquals(22, settings.dayEndHourFlow.value)
-        assertEquals(0, settings.dayEndMinuteFlow.value)
+        assertEquals(8, settings.dayStartHourFlow.first())
+        assertEquals(15, settings.dayStartMinuteFlow.first())
+        assertEquals(22, settings.dayEndHourFlow.first())
+        assertEquals(0, settings.dayEndMinuteFlow.first())
     }
 
     @Test
@@ -811,7 +810,10 @@ class ImportRepositoryTest {
             semester = 1
         )
         val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(existingSubject, emptyList())))
-        val settings = HoursTrackingSettingsFake(startHour = 8, startMinute = 30, endHour = 21, endMinute = 30)
+        val settings = inMemorySettingsRepository {
+            setDayStartTime(8, 30)
+            setDayEndTime(21, 30)
+        }
         val repository = ImportRepository(dao = fakeDao, settingsRepository = settings)
 
         val diff = listOf(
@@ -836,10 +838,10 @@ class ImportRepositoryTest {
         )
 
         assertEquals(1, repository.applySlotDiffs(diff, remoteSlots, semester = 1))
-        assertEquals(8, settings.dayStartHourFlow.value)
-        assertEquals(0, settings.dayStartMinuteFlow.value)
-        assertEquals(9, settings.dayEndHourFlow.value)
-        assertEquals(30, settings.dayEndMinuteFlow.value)
+        assertEquals(8, settings.dayStartHourFlow.first())
+        assertEquals(0, settings.dayStartMinuteFlow.first())
+        assertEquals(9, settings.dayEndHourFlow.first())
+        assertEquals(30, settings.dayEndMinuteFlow.first())
     }
 
     @Test
@@ -1105,27 +1107,5 @@ class ImportRepositoryTest {
         assertEquals(listOf(activeSem1), grouped[1]?.map { it.subject })
         assertEquals(listOf(activeSem2), grouped[2]?.map { it.subject })
         assertEquals(1, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
-    }
-}
-
-private class HoursTrackingSettingsFake(
-    startHour: Int,
-    startMinute: Int,
-    endHour: Int,
-    endMinute: Int
-) : SettingsRepository(context = null) {
-    override val dayStartHourFlow = kotlinx.coroutines.flow.MutableStateFlow(startHour)
-    override val dayStartMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(startMinute)
-    override val dayEndHourFlow = kotlinx.coroutines.flow.MutableStateFlow(endHour)
-    override val dayEndMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(endMinute)
-
-    override suspend fun setDayStartTime(hour: Int, minute: Int) {
-        dayStartHourFlow.value = hour
-        dayStartMinuteFlow.value = minute
-    }
-
-    override suspend fun setDayEndTime(hour: Int, minute: Int) {
-        dayEndHourFlow.value = hour
-        dayEndMinuteFlow.value = minute
     }
 }

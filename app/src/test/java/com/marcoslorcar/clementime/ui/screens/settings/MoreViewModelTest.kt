@@ -10,14 +10,14 @@ import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.utils.IcsExporter
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -36,14 +36,14 @@ import org.junit.Test
 class MoreViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
-    private lateinit var fakeSettings: FakeSettingsRepositoryForMore
+    private lateinit var fakeSettings: SettingsRepository
     private lateinit var fakeDao: FakeScheduleDao
     private lateinit var importRepository: ImportRepository
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        fakeSettings = FakeSettingsRepositoryForMore()
+        fakeSettings = inMemorySettingsRepository()
         fakeDao = FakeScheduleDao()
         importRepository = ImportRepository(dao = fakeDao)
     }
@@ -72,10 +72,12 @@ class MoreViewModelTest {
         assertEquals("", viewModel.uiState.value.selectedFacultyId)
         assertEquals("", viewModel.uiState.value.linkedFacultyLabel)
 
-        fakeSettings.uniIdFlow.value = "uclm"
-        fakeSettings.facIdFlow.value = "esi"
-        fakeSettings.uniNameFlow.value = "UCLM"
-        fakeSettings.facNameFlow.value = "Escuela Superior de Informática (ESI)"
+        fakeSettings.setSelectedFaculty(
+            universityId = "uclm",
+            facultyId = "esi",
+            universityName = "UCLM",
+            facultyName = "Escuela Superior de Informática (ESI)"
+        )
 
         advanceUntilIdle()
         assertEquals("uclm", viewModel.uiState.value.selectedUniversityId)
@@ -140,10 +142,10 @@ class MoreViewModelTest {
         assertEquals(PeriodConfig(PeriodType.TRIMESTERS, 3), viewModel.uiState.value.periodConfig)
 
         // Lowering back to 2 clamps currentSemester without deleting period 3 subjects
-        fakeSettings.semesterFlow.value = 3
+        fakeSettings.setCurrentSemester(3)
         viewModel.setPeriodConfig(PeriodConfig(PeriodType.SEMESTERS, 2))
         advanceUntilIdle()
-        assertEquals(2, fakeSettings.semesterFlow.value)
+        assertEquals(2, fakeSettings.currentSemesterFlow.first())
         assertEquals(2, viewModel.uiState.value.subjectCountsBySemester[3])
 
         collectJob.cancel()
@@ -194,31 +196,5 @@ class MoreViewModelTest {
         assertTrue(ics.contains("SUMMARY:Period 1"))
         assertTrue(ics.contains("SUMMARY:Period 2"))
         assertTrue(ics.contains("SUMMARY:Period 3"))
-    }
-}
-
-private class FakeSettingsRepositoryForMore : SettingsRepository(context = null) {
-    val uniIdFlow = MutableStateFlow("")
-    val facIdFlow = MutableStateFlow("")
-    val uniNameFlow = MutableStateFlow("")
-    val facNameFlow = MutableStateFlow("")
-    val topicPrefixFlow = MutableStateFlow("")
-    val periodFlow = MutableStateFlow(PeriodConfig.DEFAULT)
-    val semesterFlow = MutableStateFlow(1)
-
-    override val selectedUniversityIdFlow: Flow<String> = uniIdFlow
-    override val selectedFacultyIdFlow: Flow<String> = facIdFlow
-    override val selectedUniversityNameFlow: Flow<String> = uniNameFlow
-    override val selectedFacultyNameFlow: Flow<String> = facNameFlow
-    override val selectedFcmTopicPrefixFlow: Flow<String> = topicPrefixFlow
-    override val periodConfigFlow: Flow<PeriodConfig> = periodFlow
-    override val currentSemesterFlow: Flow<Int> = semesterFlow
-
-    override suspend fun setPeriodConfig(config: PeriodConfig) {
-        val normalized = PeriodConfig.normalized(config.type, config.count)
-        periodFlow.value = normalized
-        if (semesterFlow.value > normalized.count) {
-            semesterFlow.value = normalized.count
-        }
     }
 }
