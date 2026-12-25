@@ -363,4 +363,81 @@ class ConflictSolverTest {
         assertEquals(8, solutions.first().labSelections.size)
         assertEquals(28, solutions.first().overlapsCount)
     }
+
+    @Test
+    fun `test prunes tied lower-bound subtrees to reach strictly better branch`() {
+        // S1 has 2 variants (explored first: L0 conflicts with all 3 variants of S2; L1 is conflict-free).
+        // S3..S7 have 10 disjoint non-overlapping variants each (100,000 leaves per S2 variant).
+        // Once 1,000 tied (2-slot, 1-pair) leaves fill the heap under S1.L0, tied subtrees must be pruned
+        // so the node budget is not exhausted before reaching S1.L1's zero-overlap solutions.
+        val s1 = Subject(id = 1L, code = "S1", name = "Sub 1", color = 0, isActive = true)
+        val s1Slots = listOf(
+            ClassSlot(
+                id = 101L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L0"
+            ),
+            ClassSlot(
+                id = 102L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(10, 0),
+                endTime = LocalTime.of(11, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1"
+            )
+        )
+
+        val s2 = Subject(id = 2L, code = "S2", name = "Sub 2", color = 0, isActive = true)
+        val s2Slots = (0 until 3).map { idx ->
+            ClassSlot(
+                id = 200L + idx,
+                subjectId = 2L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, idx * 5),
+                endTime = LocalTime.of(9, 45 + idx * 5),
+                entryType = EntryType.LAB,
+                labGroupName = "M$idx"
+            )
+        }
+
+        val fillerSubjects = (3..7).map { subIdx ->
+            val subject = Subject(
+                id = subIdx.toLong(),
+                code = "F$subIdx",
+                name = "Filler $subIdx",
+                color = 0,
+                isActive = true
+            )
+            val day = DayOfWeek.of(subIdx - 1) // TUESDAY..SATURDAY
+            val slots = (0 until 10).map { v ->
+                ClassSlot(
+                    id = subIdx * 100L + v,
+                    subjectId = subject.id,
+                    dayOfWeek = day,
+                    startTime = LocalTime.of(8 + v, 0),
+                    endTime = LocalTime.of(8 + v, 45),
+                    entryType = EntryType.LAB,
+                    labGroupName = "G$v"
+                )
+            }
+            SubjectWithSlots(subject, slots)
+        }
+
+        val data = listOf(
+            SubjectWithSlots(s1, s1Slots),
+            SubjectWithSlots(s2, s2Slots)
+        ) + fillerSubjects
+
+        val solutions = ConflictSolver.findSolutions(data)
+
+        assertEquals(1000, solutions.size)
+        assertEquals(0, solutions.first().overlapsCount)
+        assertEquals(emptySet<Long>(), solutions.first().overlappingSlotIds)
+        assertEquals(listOf("L1"), solutions.first().labSelections[1L])
+    }
 }

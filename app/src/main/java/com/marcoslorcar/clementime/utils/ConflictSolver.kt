@@ -555,7 +555,7 @@ object ConflictSolver {
                     val v = order[i]
                     val lbSlots = depthSlotScores[v]
                     val lbPairs = depthPairScores[v] + remainingMin
-                    if (heap.size >= maxSolutions && isWorseThanWorst(lbSlots, lbPairs)) {
+                    if (heap.size >= maxSolutions && !isStrictlyBetterThanWorst(lbSlots, lbPairs)) {
                         continue
                     }
                     chosenVariants[depth] = v
@@ -612,12 +612,6 @@ object ConflictSolver {
                     sortVariantOrder(order, vCount, depthSlotScores, depthPairScores)
                 }
                 return vCount
-            }
-
-            private fun isWorseThanWorst(slotCount: Int, pairCount: Int): Boolean {
-                val worst = heap.peek() ?: return false
-                return slotCount > worst.overlappingSlotCount ||
-                    (slotCount == worst.overlappingSlotCount && pairCount > worst.overlapsCount)
             }
 
             private fun isStrictlyBetterThanWorst(slotCount: Int, pairCount: Int): Boolean {
