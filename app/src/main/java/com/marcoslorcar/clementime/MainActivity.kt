@@ -25,7 +25,6 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -37,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -97,9 +97,9 @@ class MainActivity : AppCompatActivity() {
         intent?.removeExtra(EXTRA_SHOW_SCHEDULE_DIFF)
 
         setContent {
-            val themeMode by settingsRepository.themeFlow.collectAsState(initial = "system")
-            val selectedTheme by settingsRepository.selectedThemeFlow.collectAsState(initial = "clementine")
-            val isOnboardingCompleted by settingsRepository.isOnboardingCompletedFlow.collectAsState(initial = null)
+            val themeMode by settingsRepository.themeFlow.collectAsStateWithLifecycle(initialValue = "system")
+            val selectedTheme by settingsRepository.selectedThemeFlow.collectAsStateWithLifecycle(initialValue = "clementine")
+            val isOnboardingCompleted by settingsRepository.isOnboardingCompletedFlow.collectAsStateWithLifecycle(initialValue = null)
 
             val darkTheme = when (themeMode) {
                 "light" -> false
