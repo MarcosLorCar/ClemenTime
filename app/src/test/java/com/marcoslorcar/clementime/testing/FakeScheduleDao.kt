@@ -53,6 +53,7 @@ class FakeScheduleDao(
     var hasAnySubjectsCalls = 0
     var getActiveVisibleSlotTimeBoundsCalls = 0
     val activeSubjectsBySemesterCalls = mutableListOf<Int>()
+    val allSubjectsBySemesterCalls = mutableListOf<Int>()
 
     init {
         initialSubjects.forEach { (subject, subjectSlots) ->
@@ -157,6 +158,7 @@ class FakeScheduleDao(
 
     override fun getAllSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
         getAllSubjectsWithSlotsBySemesterCallCount++
+        allSubjectsBySemesterCalls.add(semester)
         return subjectsFlow.map { list -> list.filter { it.subject.semester == semester } }
     }
 
