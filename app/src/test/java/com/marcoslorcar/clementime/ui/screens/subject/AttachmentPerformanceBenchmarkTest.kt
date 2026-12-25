@@ -11,20 +11,25 @@ import com.marcoslorcar.clementime.utils.openFileWithSteps
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AttachmentPerformanceBenchmarkTest {
@@ -41,21 +46,8 @@ class AttachmentPerformanceBenchmarkTest {
         Dispatchers.resetMain()
     }
 
-    private fun simulateBlockingProviderCall(
-        mainThreadId: Long,
-        latencyMs: Long,
-        violationCounter: AtomicInteger
-    ) {
-        if (Thread.currentThread().id == mainThreadId) {
-            violationCounter.incrementAndGet()
-        }
-        Thread.sleep(latencyMs)
-    }
-
     @Test
-    fun benchmarkTwentyAttachments_eliminatesMainThreadIoAndDropsLatencyToSubMillisecond() {
-        val mainThreadId = Thread.currentThread().id
-        val providerLatencyMs = 15L
+    fun twentyAttachments_preReservesMetadataAndTapPreparationOffMainDispatcher() = runTest(mainDispatcher.scheduler) {
         val attachmentCount = 20
         val attachments = List(attachmentCount) { index ->
             val isImage = index % 2 == 0
@@ -69,96 +61,115 @@ class AttachmentPerformanceBenchmarkTest {
             )
         }
 
-        val baselineViolations = AtomicInteger(0)
+        val ioDispatcher = QueueingDispatcher()
+        val ioInspectionCalls = AtomicInteger(0)
 
-        // Baseline: synchronous isImageFile + isUriAccessible per row during composition + synchronous openFile on tap.
-        val baselineStartNs = System.nanoTime()
-        attachments.forEach { _ ->
-            simulateBlockingProviderCall(mainThreadId, providerLatencyMs, baselineViolations)
-            simulateBlockingProviderCall(mainThreadId, providerLatencyMs, baselineViolations)
-        }
-        // Simulate tapping one attachment row synchronously (accessibility check + MIME query).
-        simulateBlockingProviderCall(mainThreadId, providerLatencyMs, baselineViolations)
-        simulateBlockingProviderCall(mainThreadId, providerLatencyMs, baselineViolations)
-        val baselineMainThreadMs = (System.nanoTime() - baselineStartNs) / 1_000_000.0
+        val asyncInspector = object : AttachmentInspector {
+            override suspend fun inspect(fileItem: AttachedFileItem): AttachmentMetadata =
+                withContext(ioDispatcher) {
+                    ioInspectionCalls.incrementAndGet()
+                    val isImage = fileItem.uriString.endsWith(".png")
+                    AttachmentMetadata(
+                        isAccessible = true,
+                        isImage = isImage,
+                        resolvedMimeType = if (isImage) "image/png" else "application/pdf"
+                    )
+                }
 
-        // Post-fix: AttachmentInspector runs on background IO thread; composition reads pre-resolved map;
-        // row tap dispatches intent preparation to IO thread and launches on Main.
-        val postFixMainThreadViolations = AtomicInteger(0)
-        val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "benchmark-io-thread")
-        }
-        val ioDispatcher: CoroutineDispatcher = ioExecutor.asCoroutineDispatcher()
-
-        try {
-            val slowAsyncInspector = object : AttachmentInspector {
-                override suspend fun inspect(fileItem: AttachedFileItem): AttachmentMetadata =
-                    withContext(ioDispatcher) {
-                        simulateBlockingProviderCall(mainThreadId, providerLatencyMs, postFixMainThreadViolations)
-                        val isImage = fileItem.uriString.endsWith(".png")
-                        AttachmentMetadata(
+            override suspend fun inspectAll(files: List<AttachedFileItem>): Map<String, AttachmentMetadata> =
+                withContext(ioDispatcher) {
+                    files.associate { file ->
+                        ioInspectionCalls.incrementAndGet()
+                        val isImage = file.uriString.endsWith(".png")
+                        file.id to AttachmentMetadata(
                             isAccessible = true,
                             isImage = isImage,
                             resolvedMimeType = if (isImage) "image/png" else "application/pdf"
                         )
                     }
+                }
+        }
 
-                override suspend fun inspectAll(files: List<AttachedFileItem>): Map<String, AttachmentMetadata> =
-                    withContext(ioDispatcher) {
-                        files.associate { file ->
-                            simulateBlockingProviderCall(mainThreadId, providerLatencyMs, postFixMainThreadViolations)
-                            val isImage = file.uriString.endsWith(".png")
-                            file.id to AttachmentMetadata(
-                                isAccessible = true,
-                                isImage = isImage,
-                                resolvedMimeType = if (isImage) "image/png" else "application/pdf"
-                            )
-                        }
-                    }
-            }
+        val subject = Subject(
+            id = 1L,
+            code = "BENCH",
+            name = "Benchmark Subject",
+            color = 0,
+            isActive = true,
+            attachedFiles = attachments
+        )
+        val dao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(subject, emptyList())))
+        val viewModel = AddEditSubjectViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("subjectId" to 1L)),
+            scheduleDao = dao,
+            settingsRepository = SettingsRepository(context = null),
+            attachmentInspector = asyncInspector
+        )
 
-            val subject = Subject(
-                id = 1L,
-                code = "BENCH",
-                name = "Benchmark Subject",
-                color = 0,
-                isActive = true,
-                attachedFiles = attachments
+        // Advancing only Main must NOT run inspector work synchronously.
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, ioInspectionCalls.get())
+        assertTrue(viewModel.uiState.value.attachmentMetadata.isEmpty())
+
+        // Running queued IO work and delivering results on Main populates all 20 metadata entries.
+        ioDispatcher.runPending()
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(attachmentCount, ioInspectionCalls.get())
+        assertEquals(attachmentCount, viewModel.uiState.value.attachmentMetadata.size)
+
+        // Reading pre-resolved metadata during composition performs zero additional I/O calls.
+        val state = viewModel.uiState.value
+        val renderedRows = state.attachedFiles.map { file ->
+            val metadata = state.attachmentMetadata[file.id] ?: AttachmentMetadata()
+            metadata.isImage to metadata.isAccessible
+        }
+        assertEquals(attachmentCount, renderedRows.size)
+        assertEquals(attachmentCount, ioInspectionCalls.get())
+
+        // Tapping an attachment dispatches preparation to IO and launches on Main.
+        val tapEvents = mutableListOf<String>()
+        val tapJob = launch(mainDispatcher) {
+            openFileWithSteps(
+                ioDispatcher = ioDispatcher,
+                mainDispatcher = mainDispatcher,
+                prepare = {
+                    tapEvents.add("prepare-io")
+                    "prepared-intent"
+                },
+                launch = {
+                    tapEvents.add("launch-main:$it")
+                }
             )
-            val dao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(subject, emptyList())))
-            val viewModel = AddEditSubjectViewModel(
-                savedStateHandle = SavedStateHandle(mapOf("subjectId" to 1L)),
-                scheduleDao = dao,
-                settingsRepository = SettingsRepository(context = null),
-                attachmentInspector = slowAsyncInspector
-            )
+        }
 
-            // Wait for background pre-resolution to finish.
-            val deadlineNs = System.nanoTime() + 10_000_000_000L
-            while (viewModel.uiState.value.attachmentMetadata.size < attachmentCount && System.nanoTime() < deadlineNs) {
-                mainDispatcher.scheduler.runCurrent()
-                Thread.sleep(5L)
-            }
-            mainDispatcher.scheduler.advanceUntilIdle()
-            assertEquals(attachmentCount, viewModel.uiState.value.attachmentMetadata.size)
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(tapEvents.isEmpty())
 
-            // Measure post-fix main-thread composition lookup across 20 rows + async tap dispatch.
-            val postFixStartNs = System.nanoTime()
-            val state = viewModel.uiState.value
-            val renderedRows = state.attachedFiles.map { file ->
-                val metadata = state.attachmentMetadata[file.id] ?: AttachmentMetadata()
-                metadata.isImage to metadata.isAccessible
-            }
-            val postFixCompositionMainThreadMs = (System.nanoTime() - postFixStartNs) / 1_000_000.0
+        ioDispatcher.runPending()
+        assertEquals(listOf("prepare-io"), tapEvents)
 
-            // Verify async tap preparation executes off the main thread.
+        mainDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(listOf("prepare-io", "launch-main:prepared-intent"), tapEvents)
+        tapJob.join()
+    }
+
+    @Test
+    fun openFileWithSteps_executesPreparationOffCallerThread() {
+        val callerThreadId = Thread.currentThread().id
+        val prepareThreadId = AtomicLong(-1L)
+        val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "attachment-io-test-thread")
+        }
+        val ioDispatcher = ioExecutor.asCoroutineDispatcher()
+
+        try {
             var launchExecuted = false
             runBlocking {
                 openFileWithSteps(
                     ioDispatcher = ioDispatcher,
                     mainDispatcher = Dispatchers.Unconfined,
                     prepare = {
-                        simulateBlockingProviderCall(mainThreadId, providerLatencyMs, postFixMainThreadViolations)
+                        prepareThreadId.set(Thread.currentThread().id)
                         "prepared-intent"
                     },
                     launch = {
@@ -167,25 +178,24 @@ class AttachmentPerformanceBenchmarkTest {
                 )
             }
 
-            println(
-                "BENCHMARK [20 attachments, ${providerLatencyMs}ms/op]: " +
-                    "baseline_main_ms=${String.format(Locale.US, "%.2f", baselineMainThreadMs)} " +
-                    "(violations=${baselineViolations.get()}) -> " +
-                    "postfix_composition_main_ms=${String.format(Locale.US, "%.4f", postFixCompositionMainThreadMs)} " +
-                    "(violations=${postFixMainThreadViolations.get()})"
-            )
-
-            assertEquals(attachmentCount, renderedRows.size)
-            assertTrue("Expected baseline main-thread violations", baselineViolations.get() == attachmentCount * 2 + 2)
-            assertEquals("Post-fix must have zero main-thread I/O violations", 0, postFixMainThreadViolations.get())
-            assertTrue("Expected async launch step to execute", launchExecuted)
-            assertTrue(
-                "Expected post-fix main-thread composition work to be sub-millisecond or drastically below baseline " +
-                    "(baseline=${baselineMainThreadMs}ms, postFix=${postFixCompositionMainThreadMs}ms)",
-                postFixCompositionMainThreadMs < 5.0 && postFixCompositionMainThreadMs * 50 < baselineMainThreadMs
-            )
+            assertTrue("Expected launch step to execute", launchExecuted)
+            assertNotEquals("Preparation must run off the caller thread", callerThreadId, prepareThreadId.get())
         } finally {
             ioExecutor.shutdownNow()
+        }
+    }
+
+    private class QueueingDispatcher : CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            queue.addLast(block)
+        }
+
+        fun runPending() {
+            while (queue.isNotEmpty()) {
+                queue.removeFirst().run()
+            }
         }
     }
 }

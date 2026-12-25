@@ -110,20 +110,12 @@ sealed interface OpenFilePreparationResult {
     data object FileNotFound : OpenFilePreparationResult
 }
 
-suspend fun prepareOpenFileIntent(
-    context: Context,
-    fileItem: AttachedFileItem,
-    ioDispatcher: CoroutineDispatcher = Dispatchers.IO
-): OpenFilePreparationResult = withContext(ioDispatcher) {
-    prepareOpenFileIntentBlocking(context, fileItem)
-}
-
 internal fun prepareOpenFileIntentBlocking(
     context: Context,
     fileItem: AttachedFileItem
-): OpenFilePreparationResult {
+): OpenFilePreparationResult = runCatching {
     if (!isUriAccessible(context, fileItem.uriString)) {
-        return OpenFilePreparationResult.FileNotFound
+        return@runCatching OpenFilePreparationResult.FileNotFound
     }
 
     val uri = fileItem.uriString.toUri()
@@ -133,7 +125,7 @@ internal fun prepareOpenFileIntentBlocking(
     if (uri.scheme == "file" || uri.scheme.isNullOrEmpty()) {
         val file = if (uri.scheme == "file") File(uri.path.orEmpty()) else File(fileItem.uriString)
         if (!file.exists()) {
-            return OpenFilePreparationResult.FileNotFound
+            return@runCatching OpenFilePreparationResult.FileNotFound
         }
         val authority = "${context.packageName}.fileprovider"
         viewUri = FileProvider.getUriForFile(context, authority, file)
@@ -153,8 +145,8 @@ internal fun prepareOpenFileIntentBlocking(
         clipData = ClipData.newRawUri("", viewUri)
     }
 
-    return OpenFilePreparationResult.Ready(intent)
-}
+    OpenFilePreparationResult.Ready(intent)
+}.getOrDefault(OpenFilePreparationResult.FileNotFound)
 
 fun launchPreparedOpenFile(
     context: Context,

@@ -5,6 +5,8 @@ import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.ui.screens.subject.AttachmentMetadata
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 interface AttachmentInspector {
@@ -30,25 +32,38 @@ class DefaultAttachmentInspector(
         if (files.isEmpty()) return emptyMap()
         val ctx = context ?: return files.associate { it.id to AttachmentMetadata() }
         return withContext(ioDispatcher) {
-            files.associate { file -> file.id to inspectAction(ctx, file) }
+            buildMap(files.size) {
+                for (file in files) {
+                    currentCoroutineContext().ensureActive()
+                    put(file.id, inspectAction(ctx, file))
+                }
+            }
         }
     }
+}
+
+internal fun inspectAttachment(
+    uriString: String,
+    isAccessibleCheck: () -> Boolean,
+    resolveMimeType: () -> String?
+): AttachmentMetadata {
+    if (!isAccessibleCheck()) {
+        return AttachmentMetadata(isAccessible = false)
+    }
+    val resolvedMimeType = runCatching { resolveMimeType() }.getOrNull()
+    val image = isImageMimeOrExtension(resolvedMimeType, uriString)
+    return AttachmentMetadata(
+        isAccessible = true,
+        isImage = image,
+        resolvedMimeType = resolvedMimeType
+    )
 }
 
 internal fun inspectAttachmentWithContext(
     context: Context,
     fileItem: AttachedFileItem
-): AttachmentMetadata {
-    val accessible = isUriAccessible(context, fileItem.uriString)
-    val resolvedMimeType = if (accessible) {
-        resolveAttachmentMimeType(context, fileItem)
-    } else {
-        null
-    }
-    val image = isImageFile(context, fileItem.uriString)
-    return AttachmentMetadata(
-        isAccessible = accessible,
-        isImage = image,
-        resolvedMimeType = resolvedMimeType
-    )
-}
+): AttachmentMetadata = inspectAttachment(
+    uriString = fileItem.uriString,
+    isAccessibleCheck = { isUriAccessible(context, fileItem.uriString) },
+    resolveMimeType = { resolveAttachmentMimeType(context, fileItem) }
+)

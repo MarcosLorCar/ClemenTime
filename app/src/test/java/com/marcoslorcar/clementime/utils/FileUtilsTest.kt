@@ -166,4 +166,53 @@ class FileUtilsTest {
         assertFalse(isImageMimeOrExtension(null, "/attachments/notes.txt"))
         assertFalse(isImageMimeOrExtension("text/plain", "content://media/3"))
     }
+
+    @Test
+    fun inspectAttachment_returnsEarlyWhenInaccessibleWithoutResolvingMime() {
+        var mimeLookupCalled = false
+        val metadata = inspectAttachment(
+            uriString = "content://revoked.provider/image.png",
+            isAccessibleCheck = { false },
+            resolveMimeType = {
+                mimeLookupCalled = true
+                throw SecurityException("Permission revoked")
+            }
+        )
+
+        assertFalse(mimeLookupCalled)
+        assertFalse(metadata.isAccessible)
+        assertFalse(metadata.isImage)
+        assertNull(metadata.resolvedMimeType)
+    }
+
+    @Test
+    fun inspectAttachment_catchesMimeResolutionSecurityExceptionAndDerivesImageFromExtension() {
+        val metadata = inspectAttachment(
+            uriString = "content://provider/photo.png",
+            isAccessibleCheck = { true },
+            resolveMimeType = { throw SecurityException("Provider error") }
+        )
+
+        assertTrue(metadata.isAccessible)
+        assertTrue(metadata.isImage)
+        assertNull(metadata.resolvedMimeType)
+    }
+
+    @Test
+    fun inspectAttachment_derivesIsImageFromSingleMimeResolution() {
+        var mimeLookupCount = 0
+        val metadata = inspectAttachment(
+            uriString = "content://media/external/images/42",
+            isAccessibleCheck = { true },
+            resolveMimeType = {
+                mimeLookupCount += 1
+                "image/webp"
+            }
+        )
+
+        assertEquals(1, mimeLookupCount)
+        assertTrue(metadata.isAccessible)
+        assertTrue(metadata.isImage)
+        assertEquals("image/webp", metadata.resolvedMimeType)
+    }
 }
