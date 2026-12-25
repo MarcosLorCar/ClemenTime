@@ -19,6 +19,7 @@ import org.junit.Before
 import org.junit.Test
 import java.time.LocalDate
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
@@ -72,7 +73,11 @@ class ScheduleWidgetUtilsTest {
             assertNotEquals(callingThread, updateThread.get())
         } finally {
             backgroundDispatcher.close()
-            executor.shutdownNow()
+            val terminated = executor.awaitTermination(5, TimeUnit.SECONDS)
+            if (!terminated) {
+                executor.shutdownNow()
+            }
+            assertTrue("Expected test worker executor to terminate cleanly", terminated)
         }
     }
 
