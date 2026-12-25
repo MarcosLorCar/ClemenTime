@@ -165,7 +165,8 @@ jobs:
           ./gradlew assembleRelease bundleRelease -PversionName="${{ steps.info.outputs.version_name }}"
           mkdir -p build/release_assets
           cp app/build/outputs/apk/release/app-release.apk "build/release_assets/ClemenTime-${{ steps.info.outputs.tag_name }}.apk"
-          (cd build/release_assets && sha256sum "ClemenTime-${{ steps.info.outputs.tag_name }}.apk" > SHA256SUMS.txt)
+          cp app/build/outputs/bundle/release/app-release.aab "build/release_assets/ClemenTime-${{ steps.info.outputs.tag_name }}.aab"
+          (cd build/release_assets && sha256sum "ClemenTime-${{ steps.info.outputs.tag_name }}.apk" "ClemenTime-${{ steps.info.outputs.tag_name }}.aab" > SHA256SUMS.txt)
         env:
           KEYSTORE_PATH: ../release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -219,7 +220,7 @@ jobs:
           path: |
             build/release_assets/*.apk
             build/release_assets/SHA256SUMS.txt
-            app/build/outputs/bundle/release/*.aab
+            build/release_assets/ClemenTime-*.aab
             app/build/outputs/mapping/release/mapping.txt
             build/release_notes/**
           retention-days: 7
@@ -227,7 +228,9 @@ jobs:
       - name: Attest Build Provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: build/release_assets/ClemenTime-*.apk
+          subject-path: |
+            build/release_assets/ClemenTime-*.apk
+            build/release_assets/ClemenTime-*.aab
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
