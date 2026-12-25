@@ -275,7 +275,7 @@ fun isUriAccessible(context: Context, uriString: String): Boolean {
                 it.moveToFirst()
             } ?: false
         } else {
-            val file = if (uri.scheme == "file") File(uri.path ?: "") else File(uriString)
+            val file = if (uri.scheme == "file") File(uri.path.orEmpty()) else File(uriString)
             file.exists()
         }
     }.getOrDefault(false)

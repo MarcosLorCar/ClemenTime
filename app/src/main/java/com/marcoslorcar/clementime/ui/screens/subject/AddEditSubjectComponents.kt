@@ -378,7 +378,6 @@ fun SubjectBasicDetailsCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SubjectNotesAndFilesSummary(
     notesText: String,

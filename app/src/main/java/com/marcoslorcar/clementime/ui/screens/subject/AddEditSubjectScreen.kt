@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -37,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.Subject
@@ -74,7 +73,7 @@ fun AddEditSubjectScreen(
     onNavigateToSchedule: (DayOfWeek, Long?) -> Unit,
     viewModel: AddEditSubjectViewModel = hiltViewModel()
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.isSaved) {
         if (uiState.isSaved) {
@@ -115,7 +114,6 @@ fun AddEditSubjectScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddEditSubjectContent(
     uiState: AddEditSubjectUiState,
@@ -476,7 +474,7 @@ fun AddEditSubjectContent(
     val savedSubjectOption = remember(uiState.subjectId, uiState.isNewSubject, uiState.name, uiState.color) {
         uiState.subjectId?.takeIf { !uiState.isNewSubject && it > 0L }?.let { id ->
             listOf(ExamSubjectOption(id = id, name = uiState.name, color = uiState.color))
-        } ?: emptyList()
+        }.orEmpty()
     }
 
     if (savedSubjectOption.isNotEmpty()) {

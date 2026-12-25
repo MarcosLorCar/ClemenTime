@@ -90,23 +90,5 @@
     <ID>TooGenericExceptionCaught:ScheduleWidgetUI.kt:_: Exception</ID>
     <ID>TooGenericExceptionCaught:ScheduleWidgetUtils.kt:ScheduleWidgetUtils$e: Exception</ID>
     <ID>TooManyFunctions:SettingsRepository.kt:SettingsRepository</ID>
-    <ID>UseOrEmpty:AddEditSubjectScreen.kt:uiState.subjectId?.takeIf { !uiState.isNewSubject &amp;&amp; it &gt; 0L }?.let { id -&gt; listOf(ExamSubjectOption(id = id, name = uiState.name, color = uiState.color)) } ?: emptyList()</ID>
-    <ID>UseOrEmpty:AddEditSubjectViewModel.kt:AddEditSubjectViewModel$ctx.contentResolver.getType(sourceUri) ?: ""</ID>
-    <ID>UseOrEmpty:FileUtils.kt:uri.path ?: ""</ID>
-    <ID>UseOrEmpty:ImportRepository.kt:ImportRepository$existing?.attachedFiles ?: emptyList()</ID>
-    <ID>UseOrEmpty:ImportRepository.kt:ImportRepository$existing?.notes ?: ""</ID>
-    <ID>UseOrEmpty:ImportViewModel.kt:ImportViewModel$selectedFile.universityId ?: ""</ID>
-    <ID>UseOrEmpty:JsonScheduleParser.kt:JsonScheduleParser$slot.classroom ?: ""</ID>
-    <ID>UseOrEmpty:JsonScheduleParser.kt:JsonScheduleParser$slot.labGroupName ?: ""</ID>
-    <ID>UseOrEmpty:JsonScheduleParser.kt:JsonScheduleParser$slot.professor ?: ""</ID>
-    <ID>UseOrEmpty:JsonScheduleParser.kt:JsonScheduleParser$subject.courseGroup?.trim() ?: ""</ID>
-    <ID>UseOrEmpty:MoreDebugSection.kt:debugStatusDialogText ?: ""</ID>
-    <ID>UseOrEmpty:ScheduleTimeline.kt:dayOfWeek?.getDisplayName(TextStyle.FULL, Locale.getDefault()) ?: ""</ID>
-    <ID>UseOrEmpty:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion.SemesterSyncCandidate$summary?.hash ?: ""</ID>
-    <ID>UseOrEmpty:SettingsRepository.kt:SettingsRepository$preferences[key]?.let { raw -&gt; runCatching { Json.decodeFromString&lt;Map&lt;String, String&gt;&gt;(raw) }.getOrDefault(emptyMap()) } ?: emptyMap()</ID>
-    <ID>UseOrEmpty:SettingsRepository.kt:SettingsRepository$storedName ?: ""</ID>
-    <ID>UseOrEmpty:SlotEditBottomSheet.kt:editedSlot.classroom ?: ""</ID>
-    <ID>UseOrEmpty:SlotEditBottomSheet.kt:editedSlot.labGroupName ?: ""</ID>
-    <ID>UseOrEmpty:SlotEditBottomSheet.kt:editedSlot.professor ?: ""</ID>
   </CurrentIssues>
 </SmellBaseline>
