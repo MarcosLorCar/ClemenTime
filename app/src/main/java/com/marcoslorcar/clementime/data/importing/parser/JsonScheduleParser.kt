@@ -42,7 +42,7 @@ class JsonScheduleParser @Inject constructor() {
 
         subjectsWithSlots.forEach { subjectWithSlots ->
             val (subject, slots) = subjectWithSlots
-            val fullGroup = subject.courseGroup?.trim() ?: ""
+            val fullGroup = subject.courseGroup?.trim().orEmpty()
             val cuatrimestreStr = TermCodeParser.formatTermCode(subject.semester, periodType)
             val asignaturaStr = subject.name
             val codigoStr = subject.code
@@ -58,10 +58,10 @@ class JsonScheduleParser @Inject constructor() {
                     codigo = codigoStr,
                     asignatura = asignaturaStr,
                     tipo = if (isLab) "laboratorio" else "teoría",
-                    aula = slot.classroom ?: "",
-                    profesor = slot.professor ?: "",
+                    aula = slot.classroom.orEmpty(),
+                    profesor = slot.professor.orEmpty(),
                     esLaboratorio = isLab,
-                    grupoPracticas = slot.labGroupName ?: ""
+                    grupoPracticas = slot.labGroupName.orEmpty()
                 )
                 flatSlots.add(flatSlot)
             }

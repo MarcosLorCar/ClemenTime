@@ -201,7 +201,7 @@ fun SlotEditBottomSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedTextField(
-                    value = editedSlot.classroom ?: "",
+                    value = editedSlot.classroom.orEmpty(),
                     onValueChange = { editedSlot = editedSlot.copy(classroom = it.ifBlank { null }) },
                     label = { Text(stringResource(R.string.room_label)) },
                     placeholder = { Text(stringResource(R.string.room_placeholder)) },
@@ -210,7 +210,7 @@ fun SlotEditBottomSheet(
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
-                    value = editedSlot.professor ?: "",
+                    value = editedSlot.professor.orEmpty(),
                     onValueChange = { editedSlot = editedSlot.copy(professor = it.ifBlank { null }) },
                     label = { Text(stringResource(R.string.professor_label)) },
                     placeholder = { Text(stringResource(R.string.professor_placeholder)) },
@@ -223,7 +223,7 @@ fun SlotEditBottomSheet(
             // Lab Group TextField (if LAB)
             if (editedSlot.entryType == EntryType.LAB) {
                 OutlinedTextField(
-                    value = editedSlot.labGroupName ?: "",
+                    value = editedSlot.labGroupName.orEmpty(),
                     onValueChange = { editedSlot = editedSlot.copy(labGroupName = it.ifBlank { null }) },
                     label = { Text(stringResource(R.string.lab_group_label)) },
                     placeholder = { Text(stringResource(R.string.lab_group_placeholder)) },

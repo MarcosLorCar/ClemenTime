@@ -45,7 +45,7 @@ internal fun MoreDebugSection(actions: MoreActions) {
         AlertDialog(
             onDismissRequest = { debugStatusDialogText = null },
             title = { Text(stringResource(R.string.debug_fcm_status_title)) },
-            text = { Text(debugStatusDialogText ?: "") },
+            text = { Text(debugStatusDialogText.orEmpty()) },
             confirmButton = {
                 TextButton(onClick = { debugStatusDialogText = null }) {
                     Text(stringResource(R.string.close))

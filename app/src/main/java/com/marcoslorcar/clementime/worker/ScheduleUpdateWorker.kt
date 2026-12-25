@@ -116,7 +116,7 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             val existingActiveSubjects: List<SubjectWithSlots>,
             val lastKnownHash: String
         ) {
-            val remoteHash: String get() = summary?.hash ?: ""
+            val remoteHash: String get() = summary?.hash.orEmpty()
             val needsDownload: Boolean
                 get() = summary != null &&
                     existingActiveSubjects.isNotEmpty() &&
