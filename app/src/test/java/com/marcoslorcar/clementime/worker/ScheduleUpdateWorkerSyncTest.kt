@@ -20,7 +20,9 @@ import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
 import com.marcoslorcar.clementime.data.importing.repository.sha256
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
+import com.marcoslorcar.clementime.testing.TrackingDispatcher
 import com.marcoslorcar.clementime.testing.catalogExam
+import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -228,6 +230,63 @@ class ScheduleUpdateWorkerSyncTest {
 
         assertEquals(Result.retry(), workResult)
         assertEquals("old-hash-2", settings.getLastKnownScheduleHashFlow(2).first())
+    }
+
+    @Test
+    fun performSync_dispatchesDiffEvaluationOffMainThread() {
+        val mainDispatcher = newNamedSingleThreadDispatcher("test-main-sync")
+        val ioDelegate = newNamedSingleThreadDispatcher("test-io-sync")
+        val defaultDelegate = newNamedSingleThreadDispatcher("test-default-sync")
+        val ioTracker = TrackingDispatcher(ioDelegate)
+        val defaultTracker = TrackingDispatcher(defaultDelegate)
+        try {
+            runBlocking(mainDispatcher) {
+                val subjects = listOf(activeSubject(1), activeSubject(2))
+                val dao = FakeScheduleDao(subjects)
+                val settings = SettingsRepository(InMemoryPreferences()).apply {
+                    setSelectedFaculty("uclm", "esii")
+                    setPeriodConfig(PeriodConfig(PeriodType.SEMESTERS, 2))
+                    setCurrentSemester(1)
+                    setLastKnownScheduleHash(1, "old-hash-1")
+                    setLastKnownScheduleHash(2, "old-hash-2")
+                }
+                val api = DelayedMultiSemesterApi(
+                    termPayloads = mapOf(1 to unchangedTermJson(1), 2 to changedTermJson(2)),
+                    examsJson = null,
+                    requestDelayMs = 0L
+                )
+                val repository = ImportRepository(
+                    dao = dao,
+                    apiService = api,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+
+                val result = ScheduleUpdateWorker.performSync(
+                    context = null,
+                    settingsRepository = settings,
+                    importRepository = repository,
+                    apiService = api,
+                    defaultDispatcher = defaultTracker
+                )
+
+                assertEquals(2, result.semester)
+                assertTrue(result.diffs.isNotEmpty())
+                assertTrue(
+                    "Expected diff evaluation to dispatch onto defaultDispatcher",
+                    defaultTracker.dispatchCount.get() >= 2
+                )
+                assertTrue(
+                    "Expected repository reads to dispatch onto ioDispatcher",
+                    ioTracker.dispatchCount.get() >= 1
+                )
+                assertTrue(Thread.currentThread().name.startsWith("test-main-sync"))
+            }
+        } finally {
+            mainDispatcher.close()
+            ioDelegate.close()
+            defaultDelegate.close()
+        }
     }
 
     private fun activeSubject(semester: Int): SubjectWithSlots {

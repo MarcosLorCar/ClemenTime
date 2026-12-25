@@ -13,6 +13,7 @@ import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.ImportSourceType
+import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
 import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
@@ -28,6 +29,7 @@ import com.marcoslorcar.clementime.worker.FcmTopicManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,12 +68,22 @@ sealed interface ImportUiState {
 }
 
 @HiltViewModel
-class ImportViewModel @Inject constructor(
+class ImportViewModel internal constructor(
     private val repository: ImportRepository,
     private val parser: JsonScheduleParser,
     @ApplicationContext private val context: Context? = null,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        repository: ImportRepository,
+        parser: JsonScheduleParser,
+        @ApplicationContext context: Context?,
+        settingsRepository: SettingsRepository
+    ) : this(repository, parser, context, settingsRepository, Dispatchers.IO, Dispatchers.Default)
 
     private val _uiState = MutableStateFlow<ImportUiState>(ImportUiState.LoadingLibrary)
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
@@ -123,6 +135,7 @@ class ImportViewModel @Inject constructor(
                 val baseUrl = repository.normalizeGitHubUrl(rawBaseUrl)
 
                 val cacheMetadata = repository.getCachedRemoteSchedules(context)
+                val cachedScheduleIds = repository.getCachedRemoteScheduleIds(context)
 
                 val activeUniId = settingsRepository.selectedUniversityIdFlow.firstOrDefault("")
                 val activeFacId = settingsRepository.selectedFacultyIdFlow.firstOrDefault("")
@@ -150,7 +163,7 @@ class ImportViewModel @Inject constructor(
                                                 (it.facultyId.isNullOrBlank() || it.facultyId.equals(faculty.id, ignoreCase = true))
                                         }
                                     val cacheId = cachedEntry?.id ?: scopedId
-                                    val cacheExists = repository.hasCachedRemoteSchedule(context, cacheId)
+                                    val cacheExists = cacheId in cachedScheduleIds
                                     val isCached = cachedEntry != null &&
                                         cachedEntry.hash == term.hash &&
                                         cacheExists
@@ -185,8 +198,8 @@ class ImportViewModel @Inject constructor(
                     },
                     onFailure = { _ ->
                         cacheMetadata.filter { entry ->
-                            repository.hasCachedRemoteSchedule(context, entry.id) ||
-                                (!entry.termId.isNullOrBlank() && repository.hasCachedRemoteSchedule(context, entry.termId))
+                            entry.id in cachedScheduleIds ||
+                                (!entry.termId.isNullOrBlank() && entry.termId in cachedScheduleIds)
                         }.map { entry ->
                             val isLinked = activeFacId.isNotBlank() &&
                                 entry.facultyId.equals(activeFacId, ignoreCase = true) &&
@@ -248,10 +261,7 @@ class ImportViewModel @Inject constructor(
                         if (filePath.isNullOrBlank()) {
                             Result.failure(IllegalArgumentException(context.getString(R.string.file_not_found_message)))
                         } else {
-                            val jsonString = withContext(Dispatchers.IO) {
-                                File(filePath).readText()
-                            }
-                            repository.parseJsonString(jsonString)
+                            parseCustomScheduleFile(filePath)
                         }
                     }
                 }
@@ -315,6 +325,27 @@ class ImportViewModel @Inject constructor(
                     context.getString(R.string.import_error_load_schedule, e.localizedMessage.orEmpty())
                 )
             }
+        }
+    }
+
+    internal suspend fun parseCustomScheduleFile(filePath: String): Result<ScheduleJsonSchema> {
+        val jsonString = withContext(ioDispatcher) {
+            File(filePath).readText()
+        }
+        return repository.parseJsonString(jsonString)
+    }
+
+    internal suspend fun computeRemoteSubjectHashesForSemester(
+        semester: Int,
+        cachedSlots: List<JsonFlatSlot>
+    ): Map<String, String> {
+        val activeInSem = repository.getExistingActiveSubjects(semester)
+        return withContext(defaultDispatcher) {
+            ScheduleDiffChecker.computeRemoteSubjectHashes(
+                existingSubjects = activeInSem,
+                remoteSlots = cachedSlots,
+                currentSemester = semester
+            )
         }
     }
 
@@ -615,12 +646,7 @@ class ImportViewModel @Inject constructor(
                                     )
                                 }
                                 if (cachedSlots.isNotEmpty()) {
-                                    val activeInSem = repository.getExistingActiveSubjects(sem)
-                                    val subjectHashes = ScheduleDiffChecker.computeRemoteSubjectHashes(
-                                        existingSubjects = activeInSem,
-                                        remoteSlots = cachedSlots,
-                                        currentSemester = sem
-                                    )
+                                    val subjectHashes = computeRemoteSubjectHashesForSemester(sem, cachedSlots)
                                     settingsRepository.setLastRemoteSubjectHashes(sem, subjectHashes)
                                 }
                             }
