@@ -148,8 +148,8 @@ class MoreViewModel @Inject constructor(
         )
     }
 
-    private val subjectCountsBySemesterFlow = scheduleDao.getAllSubjectsWithSlots().map { subjects ->
-        subjects.groupingBy { it.subject.semester }.eachCount()
+    internal val subjectCountsBySemesterFlow = scheduleDao.observeSubjectCountsBySemester().map { counts ->
+        counts.associate { it.semester to it.count }
     }
 
     private val appearanceSettings = combine(
