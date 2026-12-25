@@ -454,7 +454,7 @@ fun AddEditSubjectContent(
     val savedSubjectOption = remember(uiState.subjectId, uiState.isNewSubject, uiState.name, uiState.color) {
         uiState.subjectId?.takeIf { !uiState.isNewSubject && it > 0L }?.let { id ->
             listOf(ExamSubjectOption(id = id, name = uiState.name, color = uiState.color))
-        } ?: emptyList()
+        }.orEmpty()
     }
 
     if (savedSubjectOption.isNotEmpty()) {
