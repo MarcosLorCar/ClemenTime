@@ -141,11 +141,14 @@ jobs:
             echo "::notice::PLAY_STORE_SERVICE_ACCOUNT_JSON secret is not configured; skipping automated Google Play upload."
           fi
 
-      - name: Validate Schedule Pipeline & Run Unit Tests
+      - name: Validate Schedule Pipeline, Static Analysis & Unit Tests
         run: |
+          python3 -m pip install --quiet ruff
+          ruff check .
           python3 process_schedules.py --all --strict --dist-dir "$RUNNER_TEMP/dist-check"
           python3 -m unittest discover -s schedules/script -p "test_*.py"
           ./gradlew test
+          ./gradlew lintDebug detektDebug detektTest detektDebugScreenshotTestSourceSet --continue
 
       - name: Configure google-services.json
         env:
