@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -62,6 +63,7 @@ import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
 import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.theme.ClemenTimeTheme
 import com.marcoslorcar.clementime.utils.fadingEdges
+import com.marcoslorcar.clementime.utils.openFile
 import java.time.DayOfWeek
 import java.time.LocalTime
 
@@ -92,6 +94,7 @@ fun AddEditSubjectScreen(
         onAddAttachedFileUri = viewModel::addAttachedFile,
         onRemoveAttachedFile = viewModel::removeAttachedFile,
         onRenameAttachedFile = viewModel::renameAttachedFile,
+        onRefreshAttachmentMetadata = viewModel::refreshAttachmentMetadata,
         onDeleteSlot = viewModel::deleteSlot,
         onAddSlot = viewModel::addSlot,
         onDuplicateSlot = viewModel::duplicateSlot,
@@ -125,6 +128,7 @@ fun AddEditSubjectContent(
     onAddAttachedFileUri: (Uri) -> Unit = {},
     onRemoveAttachedFile: (String) -> Unit,
     onRenameAttachedFile: (String, String) -> Unit = { _, _ -> },
+    onRefreshAttachmentMetadata: () -> Unit = {},
     onDeleteSlot: (Int) -> Unit,
     onAddSlot: () -> Unit,
     onDuplicateSlot: (Int) -> Unit,
@@ -142,6 +146,7 @@ fun AddEditSubjectContent(
     onDeleteManualExam: (Long) -> Unit = {},
     onSetRemoteExamHidden: (Long, Boolean) -> Unit = { _, _ -> }
 ) {
+    val context = LocalContext.current
     val scrollState = rememberScrollState()
     var showNotesSheet by remember { mutableStateOf(false) }
     var showManualLabTooltip by remember { mutableStateOf(false) }
@@ -262,7 +267,10 @@ fun AddEditSubjectContent(
                 SubjectNotesAndFilesSummary(
                     notesText = uiState.notesText,
                     attachedFiles = uiState.attachedFiles,
-                    onClick = { showNotesSheet = true }
+                    onClick = {
+                        onRefreshAttachmentMetadata()
+                        showNotesSheet = true
+                    }
                 )
             }
 
@@ -438,10 +446,22 @@ fun AddEditSubjectContent(
         NotesAndFilesBottomSheet(
             notesText = uiState.notesText,
             attachedFiles = uiState.attachedFiles,
+            attachmentMetadata = uiState.attachmentMetadata,
             onUpdateNotesText = onUpdateNotesText,
             onRemoveAttachedFile = onRemoveAttachedFile,
             onAddFileClick = { filePickerLauncher.launch(arrayOf("*/*")) },
             onRenameAttachedFile = onRenameAttachedFile,
+            onOpenAttachedFile = { file ->
+                openFile(
+                    context = context,
+                    fileItem = file,
+                    onAccessibilityChanged = { accessible ->
+                        if (!accessible) {
+                            onRefreshAttachmentMetadata()
+                        }
+                    }
+                )
+            },
             onDismiss = {
                 showNotesSheet = false
                 if (!uiState.isEditMode) {
