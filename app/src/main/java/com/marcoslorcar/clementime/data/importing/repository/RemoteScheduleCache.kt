@@ -7,6 +7,7 @@ import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 
 @Serializable
 data class CacheMetadata(
@@ -237,7 +238,11 @@ internal class RemoteScheduleCache(private val json: Json) {
             termId = termId ?: existingEntry?.termId
         )
 
-        if (existingEntry == null || existingEntry.hash != newHash || !cacheFile.exists()) {
+        val needsWrite = existingEntry == null ||
+            !existingEntry.hash.equals(newHash, ignoreCase = true) ||
+            !cacheFileMatchesHash(cacheFile, newHash)
+
+        if (needsWrite) {
             cacheFile.writeText(rawJson)
             metadataList.removeAll { it.id == fileId }
             metadataList.add(updatedEntry)
@@ -258,6 +263,15 @@ internal class RemoteScheduleCache(private val json: Json) {
         }
 
         writeCacheMetadataInDir(cacheDir, metadataList)
+    }
+
+    private fun cacheFileMatchesHash(cacheFile: File, expectedHash: String): Boolean {
+        if (!cacheFile.exists()) return false
+        return try {
+            cacheFile.readText().sha256().equals(expectedHash, ignoreCase = true)
+        } catch (ignore: IOException) {
+            false
+        }
     }
 
     internal fun readCachedScheduleInDir(cacheDir: File, fileId: String): String? {
