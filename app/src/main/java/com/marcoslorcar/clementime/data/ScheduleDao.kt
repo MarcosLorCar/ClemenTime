@@ -3,7 +3,6 @@
 package com.marcoslorcar.clementime.data
 
 import androidx.room.Dao
-import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
@@ -61,9 +60,6 @@ interface ScheduleDao : ExamDao {
     suspend fun deleteSubjectById(subjectId: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSlot(slot: ClassSlot): Long
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSlots(slots: List<ClassSlot>)
 
     @Update
@@ -71,9 +67,6 @@ interface ScheduleDao : ExamDao {
 
     @Query("UPDATE class_slots SET isIgnored = :isIgnored WHERE id = :slotId")
     suspend fun updateSlotIgnoredStatus(slotId: Long, isIgnored: Boolean)
-
-    @Delete
-    suspend fun deleteSlot(slot: ClassSlot)
 
     @Query("DELETE FROM class_slots WHERE id = :slotId")
     suspend fun deleteSlotById(slotId: Long)
