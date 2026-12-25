@@ -7,5 +7,5 @@ package com.marcoslorcar.clementime.data
  */
 enum class SyncMode {
     ONLINE,
-    OFFLINE
+    OFFLINE,
 }

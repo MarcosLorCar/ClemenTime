@@ -27,6 +27,8 @@ import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import com.marcoslorcar.clementime.worker.FcmTopicManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
+import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -37,17 +39,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import javax.inject.Inject
 
 sealed interface ImportUiState {
     object LoadingLibrary : ImportUiState
+
     data class Library(
         val files: List<ImportFile>,
         val error: String? = null,
-        val searchQuery: String = ""
+        val searchQuery: String = "",
     ) : ImportUiState
+
     object Parsing : ImportUiState
+
     data class Selection(
         val schema: ScheduleJsonSchema,
         val selectedSubjects: Set<SelectedSubject>,
@@ -58,19 +61,24 @@ sealed interface ImportUiState {
         val linkedFacultyToReplace: String? = null,
         val onboardingEnabled: Boolean = true,
         val hasSeenConflictTooltip: Boolean = false,
-        val hasSeenPreviewTooltip: Boolean = false
+        val hasSeenPreviewTooltip: Boolean = false,
     ) : ImportUiState
+
     object Importing : ImportUiState
+
     object Success : ImportUiState
+
     data class Error(val message: String) : ImportUiState
 }
 
 @HiltViewModel
-class ImportViewModel @Inject constructor(
+class ImportViewModel
+@Inject
+constructor(
     private val repository: ImportRepository,
     private val parser: JsonScheduleParser,
     @ApplicationContext private val context: Context? = null,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<ImportUiState>(ImportUiState.LoadingLibrary)
@@ -78,47 +86,53 @@ class ImportViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            kotlinx.coroutines.flow.combine(
-                settingsRepository.onboardingTooltipsEnabledFlow,
-                settingsRepository.hasSeenImportConflictTooltipFlow,
-                settingsRepository.hasSeenImportPreviewTooltipFlow
-            ) { enabled, seenConflict, seenPreview -> Triple(enabled, seenConflict, seenPreview) }.collect { (enabled, seenConflict, seenPreview) ->
-                // update{} rather than read-then-write: this collector fires independently of user
-                // interaction, so a plain `_uiState.value = current.copy(...)` could publish a
-                // snapshot captured before a concurrent edit and silently discard it (it was
-                // wiping freshly-computed conflictStatus).
-                _uiState.update { current ->
-                    if (current is ImportUiState.Selection) {
-                        current.copy(
-                            onboardingEnabled = enabled,
-                            hasSeenConflictTooltip = seenConflict,
-                            hasSeenPreviewTooltip = seenPreview
-                        )
-                    } else {
-                        current
+            kotlinx.coroutines.flow
+                .combine(
+                    settingsRepository.onboardingTooltipsEnabledFlow,
+                    settingsRepository.hasSeenImportConflictTooltipFlow,
+                    settingsRepository.hasSeenImportPreviewTooltipFlow,
+                ) { enabled, seenConflict, seenPreview ->
+                    Triple(enabled, seenConflict, seenPreview)
+                }
+                .collect { (enabled, seenConflict, seenPreview) ->
+                    // update{} rather than read-then-write: this collector fires independently of user
+                    // interaction, so a plain `_uiState.value = current.copy(...)` could publish a
+                    // snapshot captured before a concurrent edit and silently discard it (it was
+                    // wiping freshly-computed conflictStatus).
+                    _uiState.update { current ->
+                        if (current is ImportUiState.Selection) {
+                            current.copy(
+                                onboardingEnabled = enabled,
+                                hasSeenConflictTooltip = seenConflict,
+                                hasSeenPreviewTooltip = seenPreview,
+                            )
+                        } else {
+                            current
+                        }
                     }
                 }
-            }
         }
     }
 
     @Suppress("TooGenericExceptionCaught")
-    private suspend fun <T> Flow<T>.firstOrDefault(default: T): T = try {
-        first()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (ignore: Exception) {
-        default
-    }
+    private suspend fun <T> Flow<T>.firstOrDefault(default: T): T =
+        try {
+            first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (ignore: Exception) {
+            default
+        }
 
     fun loadLibrary(context: Context) {
         viewModelScope.launch {
             _uiState.value = ImportUiState.LoadingLibrary
             try {
                 val localFiles = repository.listAvailableImportFiles(context)
-                val rawBaseUrl = settingsRepository.githubRepoBaseUrlFlow.firstOrDefault(
-                    SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL
-                )
+                val rawBaseUrl =
+                    settingsRepository.githubRepoBaseUrlFlow.firstOrDefault(
+                        SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL
+                    )
 
                 val baseUrl = repository.normalizeGitHubUrl(rawBaseUrl)
 
@@ -128,109 +142,125 @@ class ImportViewModel @Inject constructor(
                 val activeFacId = settingsRepository.selectedFacultyIdFlow.firstOrDefault("")
 
                 val catalogResult = repository.fetchRemoteCatalog(baseUrl)
-                val remoteFiles = catalogResult.fold(
-                    onSuccess = { (effectiveBaseUrl, catalog) ->
-                        catalog.universities.flatMap { uni ->
-                            uni.faculties.flatMap { faculty ->
-                                val isLinked = activeFacId.isNotBlank() &&
-                                    faculty.id.equals(activeFacId, ignoreCase = true) &&
-                                    (activeUniId.isBlank() || uni.id.equals(activeUniId, ignoreCase = true))
-                                val inferredFacultyPeriodConfig = PeriodConfig.inferFromCatalog(
-                                    periodTypeRaw = faculty.periodType,
-                                    periodCountRaw = faculty.periodCount,
-                                    termIds = faculty.terms.map { it.id }
-                                )
+                val remoteFiles =
+                    catalogResult.fold(
+                        onSuccess = { (effectiveBaseUrl, catalog) ->
+                            catalog.universities
+                                .flatMap { uni ->
+                                    uni.faculties.flatMap { faculty ->
+                                        val isLinked =
+                                            activeFacId.isNotBlank() &&
+                                                faculty.id.equals(activeFacId, ignoreCase = true) &&
+                                                (activeUniId.isBlank() || uni.id.equals(activeUniId, ignoreCase = true))
+                                        val inferredFacultyPeriodConfig =
+                                            PeriodConfig.inferFromCatalog(
+                                                periodTypeRaw = faculty.periodType,
+                                                periodCountRaw = faculty.periodCount,
+                                                termIds = faculty.terms.map { it.id },
+                                            )
 
-                                faculty.terms.map { term ->
-                                    val scopedId = "${uni.id}_${faculty.id}_${term.id}"
-                                    val fullPath = repository.resolveScheduleUrl(effectiveBaseUrl, term.path)
-                                    val cachedEntry = cacheMetadata.find { it.id == scopedId }
-                                        ?: cacheMetadata.find {
-                                            it.id == term.id &&
-                                                (it.facultyId.isNullOrBlank() || it.facultyId.equals(faculty.id, ignoreCase = true))
+                                        faculty.terms.map { term ->
+                                            val scopedId = "${uni.id}_${faculty.id}_${term.id}"
+                                            val fullPath = repository.resolveScheduleUrl(effectiveBaseUrl, term.path)
+                                            val cachedEntry =
+                                                cacheMetadata.find { it.id == scopedId }
+                                                    ?: cacheMetadata.find {
+                                                        it.id == term.id &&
+                                                            (it.facultyId.isNullOrBlank() ||
+                                                                it.facultyId.equals(faculty.id, ignoreCase = true))
+                                                    }
+                                            val cacheId = cachedEntry?.id ?: scopedId
+                                            val cacheExists = repository.hasCachedRemoteSchedule(context, cacheId)
+                                            val isCached =
+                                                cachedEntry != null && cachedEntry.hash == term.hash && cacheExists
+                                            val isUpdateAvailable =
+                                                cachedEntry != null &&
+                                                    term.hash != null &&
+                                                    cachedEntry.hash != term.hash &&
+                                                    cacheExists
+
+                                            ImportFile(
+                                                id = scopedId,
+                                                title = term.name,
+                                                fileUri = null,
+                                                sourceType = ImportSourceType.REMOTE,
+                                                remotePath = fullPath,
+                                                description = term.description,
+                                                isCached = isCached,
+                                                isUpdateAvailable = isUpdateAvailable,
+                                                updatedTime = term.updatedTime,
+                                                remoteHash = term.hash ?: cachedEntry?.hash,
+                                                universityId = uni.id,
+                                                universityName = uni.name,
+                                                facultyId = faculty.id,
+                                                facultyName = faculty.name,
+                                                fcmTopicPrefix = faculty.fcmTopicPrefix,
+                                                termId = term.id,
+                                                isLinkedFaculty = isLinked,
+                                                facultyPeriodConfig = inferredFacultyPeriodConfig,
+                                            )
                                         }
-                                    val cacheId = cachedEntry?.id ?: scopedId
-                                    val cacheExists = repository.hasCachedRemoteSchedule(context, cacheId)
-                                    val isCached = cachedEntry != null &&
-                                        cachedEntry.hash == term.hash &&
-                                        cacheExists
-                                    val isUpdateAvailable = cachedEntry != null &&
-                                        term.hash != null &&
-                                        cachedEntry.hash != term.hash &&
-                                        cacheExists
+                                    }
+                                }
+                                .sortedByDescending { it.isLinkedFaculty }
+                        },
+                        onFailure = { _ ->
+                            cacheMetadata
+                                .filter { entry ->
+                                    repository.hasCachedRemoteSchedule(context, entry.id) ||
+                                        (!entry.termId.isNullOrBlank() &&
+                                            repository.hasCachedRemoteSchedule(context, entry.termId))
+                                }
+                                .map { entry ->
+                                    val isLinked =
+                                        activeFacId.isNotBlank() &&
+                                            entry.facultyId.equals(activeFacId, ignoreCase = true) &&
+                                            (activeUniId.isBlank() ||
+                                                entry.universityId.isNullOrBlank() ||
+                                                entry.universityId.equals(activeUniId, ignoreCase = true))
 
                                     ImportFile(
-                                        id = scopedId,
-                                        title = term.name,
+                                        id = entry.id,
+                                        title = entry.title,
                                         fileUri = null,
                                         sourceType = ImportSourceType.REMOTE,
-                                        remotePath = fullPath,
-                                        description = term.description,
-                                        isCached = isCached,
-                                        isUpdateAvailable = isUpdateAvailable,
-                                        updatedTime = term.updatedTime,
-                                        remoteHash = term.hash ?: cachedEntry?.hash,
-                                        universityId = uni.id,
-                                        universityName = uni.name,
-                                        facultyId = faculty.id,
-                                        facultyName = faculty.name,
-                                        fcmTopicPrefix = faculty.fcmTopicPrefix,
-                                        termId = term.id,
+                                        remotePath = entry.remotePath,
+                                        description = entry.description,
+                                        isCached = true,
+                                        updatedTime = entry.updatedTime,
+                                        remoteHash = entry.hash,
+                                        universityId = entry.universityId,
+                                        universityName = entry.universityName,
+                                        facultyId = entry.facultyId,
+                                        facultyName = entry.facultyName,
+                                        fcmTopicPrefix = entry.fcmTopicPrefix,
+                                        termId = entry.termId,
                                         isLinkedFaculty = isLinked,
-                                        facultyPeriodConfig = inferredFacultyPeriodConfig
                                     )
                                 }
-                            }
-                        }.sortedByDescending { it.isLinkedFaculty }
-                    },
-                    onFailure = { _ ->
-                        cacheMetadata.filter { entry ->
-                            repository.hasCachedRemoteSchedule(context, entry.id) ||
-                                (!entry.termId.isNullOrBlank() && repository.hasCachedRemoteSchedule(context, entry.termId))
-                        }.map { entry ->
-                            val isLinked = activeFacId.isNotBlank() &&
-                                entry.facultyId.equals(activeFacId, ignoreCase = true) &&
-                                (activeUniId.isBlank() || entry.universityId.isNullOrBlank() || entry.universityId.equals(activeUniId, ignoreCase = true))
-
-                            ImportFile(
-                                id = entry.id,
-                                title = entry.title,
-                                fileUri = null,
-                                sourceType = ImportSourceType.REMOTE,
-                                remotePath = entry.remotePath,
-                                description = entry.description,
-                                isCached = true,
-                                updatedTime = entry.updatedTime,
-                                remoteHash = entry.hash,
-                                universityId = entry.universityId,
-                                universityName = entry.universityName,
-                                facultyId = entry.facultyId,
-                                facultyName = entry.facultyName,
-                                fcmTopicPrefix = entry.fcmTopicPrefix,
-                                termId = entry.termId,
-                                isLinkedFaculty = isLinked
-                            )
-                        }.sortedByDescending { it.isLinkedFaculty }
-                    }
-                )
+                                .sortedByDescending { it.isLinkedFaculty }
+                        },
+                    )
 
                 val combined = remoteFiles + localFiles
-                val errorMsg = if (catalogResult.isFailure && remoteFiles.isNotEmpty()) {
-                    context.getString(R.string.import_offline_cached_schedules)
-                } else if (catalogResult.isFailure) {
-                    context.getString(R.string.import_library_online_unreachable)
-                } else {
-                    null
-                }
+                val errorMsg =
+                    if (catalogResult.isFailure && remoteFiles.isNotEmpty()) {
+                        context.getString(R.string.import_offline_cached_schedules)
+                    } else if (catalogResult.isFailure) {
+                        context.getString(R.string.import_library_online_unreachable)
+                    } else {
+                        null
+                    }
 
                 _uiState.value = ImportUiState.Library(combined, errorMsg)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.value = ImportUiState.Library(
-                    emptyList(),
-                    context.getString(R.string.import_error_load_library, e.localizedMessage.orEmpty())
-                )
+                _uiState.value =
+                    ImportUiState.Library(
+                        emptyList(),
+                        context.getString(R.string.import_error_load_library, e.localizedMessage.orEmpty()),
+                    )
             }
         }
     }
@@ -239,81 +269,94 @@ class ImportViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = ImportUiState.Parsing
             try {
-                val schemaResult: Result<ScheduleJsonSchema> = when (file.sourceType) {
-                    ImportSourceType.REMOTE -> {
-                        repository.fetchRemoteScheduleSchema(context, file)
-                    }
-                    ImportSourceType.CUSTOM -> {
-                        val filePath = file.fileUri
-                        if (filePath.isNullOrBlank()) {
-                            Result.failure(IllegalArgumentException(context.getString(R.string.file_not_found_message)))
-                        } else {
-                            val jsonString = withContext(Dispatchers.IO) {
-                                File(filePath).readText()
+                val schemaResult: Result<ScheduleJsonSchema> =
+                    when (file.sourceType) {
+                        ImportSourceType.REMOTE -> {
+                            repository.fetchRemoteScheduleSchema(context, file)
+                        }
+                        ImportSourceType.CUSTOM -> {
+                            val filePath = file.fileUri
+                            if (filePath.isNullOrBlank()) {
+                                Result.failure(
+                                    IllegalArgumentException(context.getString(R.string.file_not_found_message))
+                                )
+                            } else {
+                                val jsonString =
+                                    withContext(Dispatchers.IO) {
+                                        File(filePath).readText()
+                                    }
+                                repository.parseJsonString(jsonString)
                             }
-                            repository.parseJsonString(jsonString)
                         }
                     }
-                }
 
                 val parsedSchema = schemaResult.getOrNull()
-                val candidateSemesters = when {
-                    parsedSchema?.semester != null -> listOf(parsedSchema.semester)
-                    parsedSchema != null -> (
-                        parsedSchema.subjects.mapNotNull { it.semester } +
-                            parsedSchema.years.flatMap { y ->
-                                y.subjects.mapNotNull { it.semester } +
-                                    y.groups.flatMap { g -> g.subjects.mapNotNull { it.semester } }
-                            }
-                        ).distinct().ifEmpty {
-                        listOf(TermCodeParser.parseTermIndex(file.termId ?: file.id) ?: 1)
+                val candidateSemesters =
+                    when {
+                        parsedSchema?.semester != null -> listOf(parsedSchema.semester)
+                        parsedSchema != null ->
+                            (parsedSchema.subjects.mapNotNull { it.semester } +
+                                    parsedSchema.years.flatMap { y ->
+                                        y.subjects.mapNotNull { it.semester } +
+                                            y.groups.flatMap { g -> g.subjects.mapNotNull { it.semester } }
+                                    })
+                                .distinct()
+                                .ifEmpty {
+                                    listOf(TermCodeParser.parseTermIndex(file.termId ?: file.id) ?: 1)
+                                }
+                        else -> listOf(1)
                     }
-                    else -> listOf(1)
-                }
                 val prevUniId = settingsRepository.selectedUniversityIdFlow.firstOrDefault("")
                 val prevFacId = settingsRepository.selectedFacultyIdFlow.firstOrDefault("")
                 val isSwitchingFaculty = isSwitchingFaculty(prevUniId, prevFacId, file)
-                val linkedFacultyToReplace = if (isSwitchingFaculty && repository.hasAnyStoredSubjects()) {
-                    settingsRepository.selectedFacultyNameFlow.firstOrDefault("")
-                        .ifBlank { prevFacId.uppercase() }
-                } else {
-                    null
-                }
-                val existing = if (isSwitchingFaculty) {
-                    emptyList()
-                } else {
-                    candidateSemesters.flatMap { repository.getExistingActiveSubjects(it) }
-                }
+                val linkedFacultyToReplace =
+                    if (isSwitchingFaculty && repository.hasAnyStoredSubjects()) {
+                        settingsRepository.selectedFacultyNameFlow.firstOrDefault("").ifBlank { prevFacId.uppercase() }
+                    } else {
+                        null
+                    }
+                val existing =
+                    if (isSwitchingFaculty) {
+                        emptyList()
+                    } else {
+                        candidateSemesters.flatMap { repository.getExistingActiveSubjects(it) }
+                    }
                 val onboardingEnabled = settingsRepository.onboardingTooltipsEnabledFlow.first()
                 val hasSeenConflictTooltip = settingsRepository.hasSeenImportConflictTooltipFlow.first()
                 val hasSeenPreviewTooltip = settingsRepository.hasSeenImportPreviewTooltipFlow.first()
-                
+
                 schemaResult.fold(
                     onSuccess = { schema ->
-                        _uiState.value = ImportUiState.Selection(
-                            schema = schema,
-                            selectedSubjects = emptySet(),
-                            selectedFile = file,
-                            conflictStatus = ConflictStatus.None,
-                            existingSubjects = existing,
-                            linkedFacultyToReplace = linkedFacultyToReplace,
-                            onboardingEnabled = onboardingEnabled,
-                            hasSeenConflictTooltip = hasSeenConflictTooltip,
-                            hasSeenPreviewTooltip = hasSeenPreviewTooltip
-                        )
+                        _uiState.value =
+                            ImportUiState.Selection(
+                                schema = schema,
+                                selectedSubjects = emptySet(),
+                                selectedFile = file,
+                                conflictStatus = ConflictStatus.None,
+                                existingSubjects = existing,
+                                linkedFacultyToReplace = linkedFacultyToReplace,
+                                onboardingEnabled = onboardingEnabled,
+                                hasSeenConflictTooltip = hasSeenConflictTooltip,
+                                hasSeenPreviewTooltip = hasSeenPreviewTooltip,
+                            )
                     },
                     onFailure = { error ->
-                        _uiState.value = ImportUiState.Error(
-                            context.getString(R.string.import_error_invalid_format, error.localizedMessage.orEmpty())
-                        )
-                    }
+                        _uiState.value =
+                            ImportUiState.Error(
+                                context.getString(
+                                    R.string.import_error_invalid_format,
+                                    error.localizedMessage.orEmpty(),
+                                )
+                            )
+                    },
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.value = ImportUiState.Error(
-                    context.getString(R.string.import_error_load_schedule, e.localizedMessage.orEmpty())
-                )
+                _uiState.value =
+                    ImportUiState.Error(
+                        context.getString(R.string.import_error_load_schedule, e.localizedMessage.orEmpty())
+                    )
             }
         }
     }
@@ -327,10 +370,11 @@ class ImportViewModel @Inject constructor(
                     loadFile(context, importFile)
                 },
                 onFailure = { error ->
-                    _uiState.value = ImportUiState.Error(
-                        context.getString(R.string.import_error_save_file, error.localizedMessage.orEmpty())
-                    )
-                }
+                    _uiState.value =
+                        ImportUiState.Error(
+                            context.getString(R.string.import_error_save_file, error.localizedMessage.orEmpty())
+                        )
+                },
             )
         }
     }
@@ -360,7 +404,7 @@ class ImportViewModel @Inject constructor(
                 }
                 currentState.copy(
                     selectedSubjects = updatedSelection,
-                    conflictStatus = calculateConflictStatus(updatedSelection, currentState.existingSubjects)
+                    conflictStatus = calculateConflictStatus(updatedSelection, currentState.existingSubjects),
                 )
             } else {
                 currentState
@@ -380,7 +424,7 @@ class ImportViewModel @Inject constructor(
                 }
                 currentState.copy(
                     selectedSubjects = updatedSelection,
-                    conflictStatus = calculateConflictStatus(updatedSelection, currentState.existingSubjects)
+                    conflictStatus = calculateConflictStatus(updatedSelection, currentState.existingSubjects),
                 )
             } else {
                 currentState
@@ -397,7 +441,7 @@ class ImportViewModel @Inject constructor(
             if (currentState is ImportUiState.Selection) {
                 currentState.copy(
                     selectedSubjects = emptySet(),
-                    conflictStatus = ConflictStatus.None
+                    conflictStatus = ConflictStatus.None,
                 )
             } else {
                 currentState
@@ -407,7 +451,7 @@ class ImportViewModel @Inject constructor(
 
     private fun calculateConflictStatus(
         selected: Set<SelectedSubject>,
-        existing: List<SubjectWithSlots>
+        existing: List<SubjectWithSlots>,
     ): ConflictStatus {
         if (selected.isEmpty()) return ConflictStatus.None
 
@@ -416,22 +460,24 @@ class ImportViewModel @Inject constructor(
             val jsonSubject = selectedSubject.subject
             val semester = jsonSubject.semester ?: 1
             val subjectId = (jsonSubject.code + semester).hashCode().toLong()
-            val subject = Subject(
-                id = subjectId,
-                code = jsonSubject.code,
-                name = jsonSubject.name,
-                color = jsonSubject.color ?: Subject.PRESET_COLORS[index % Subject.PRESET_COLORS.size],
-                isActive = true,
-                semester = semester
-            )
+            val subject =
+                Subject(
+                    id = subjectId,
+                    code = jsonSubject.code,
+                    name = jsonSubject.name,
+                    color = jsonSubject.color ?: Subject.PRESET_COLORS[index % Subject.PRESET_COLORS.size],
+                    isActive = true,
+                    semester = semester,
+                )
             val slots = with(parser) { jsonSubject.toClassSlots(subjectId) { slotIdCounter++ } }
             SubjectWithSlots(subject, slots)
         }
 
         val mappedExisting = existing.map { sWithSlots ->
-            val activeSlots = sWithSlots.visibleSlots().map { slot ->
-                slot.copy(id = slotIdCounter++)
-            }
+            val activeSlots =
+                sWithSlots.visibleSlots().map { slot ->
+                    slot.copy(id = slotIdCounter++)
+                }
             sWithSlots.copy(slots = activeSlots)
         }
 
@@ -441,22 +487,26 @@ class ImportViewModel @Inject constructor(
         val optimal = solutions.firstOrNull() ?: return ConflictStatus.None
 
         val theoryOverlaps = mutableListOf<TheoryOverlap>()
-        val theorySlots = allSubjectsWithSlots.flatMap { s -> 
-            s.slots.filter { it.entryType == EntryType.THEORY }.map { s.subject to it } 
+        val theorySlots = allSubjectsWithSlots.flatMap { s ->
+            s.slots.filter { it.entryType == EntryType.THEORY }.map { s.subject to it }
         }
-        
+
         for (i in theorySlots.indices) {
             for (j in i + 1 until theorySlots.size) {
                 val (subj1, slot1) = theorySlots[i]
                 val (subj2, slot2) = theorySlots[j]
-                if (slot1.dayOfWeek == slot2.dayOfWeek && slot1.startTime < slot2.endTime && slot2.startTime < slot1.endTime) {
+                if (
+                    slot1.dayOfWeek == slot2.dayOfWeek &&
+                        slot1.startTime < slot2.endTime &&
+                        slot2.startTime < slot1.endTime
+                ) {
                     theoryOverlaps.add(
                         TheoryOverlap(
                             subject1Code = subj1.code,
                             subject1Name = subj1.name,
                             subject2Code = subj2.code,
                             subject2Name = subj2.name,
-                            slots = listOf(slot1 to slot2)
+                            slots = listOf(slot1 to slot2),
                         )
                     )
                 }
@@ -469,13 +519,16 @@ class ImportViewModel @Inject constructor(
         return if (!hasTheoryConflict && !hasLabConflict) {
             ConflictStatus.Valid
         } else {
-            val theoryOverlappingSlots = theoryOverlaps.flatMap { overlap ->
-                overlap.slots.flatMap { pair ->
-                    val s1 = allSubjectsWithSlots.find { it.subject.code == overlap.subject1Code }?.subject
-                    val s2 = allSubjectsWithSlots.find { it.subject.code == overlap.subject2Code }?.subject
-                    listOfNotNull(s1?.let { it to pair.first }, s2?.let { it to pair.second })
-                }
-            }.distinctBy { it.second.id }
+            val theoryOverlappingSlots =
+                theoryOverlaps
+                    .flatMap { overlap ->
+                        overlap.slots.flatMap { pair ->
+                            val s1 = allSubjectsWithSlots.find { it.subject.code == overlap.subject1Code }?.subject
+                            val s2 = allSubjectsWithSlots.find { it.subject.code == overlap.subject2Code }?.subject
+                            listOfNotNull(s1?.let { it to pair.first }, s2?.let { it to pair.second })
+                        }
+                    }
+                    .distinctBy { it.second.id }
 
             ConflictStatus.Conflict(
                 ConflictDetail(
@@ -484,7 +537,7 @@ class ImportViewModel @Inject constructor(
                     hasLabCombinationWithZeroOverlaps = !hasLabConflict,
                     theoryOverlappingSlots = theoryOverlappingSlots,
                     labOverlappingSlots = if (hasLabConflict) optimal.totalSlots else emptyList(),
-                    labOverlappingSlotIds = if (hasLabConflict) optimal.overlappingSlotIds else emptySet()
+                    labOverlappingSlotIds = if (hasLabConflict) optimal.overlappingSlotIds else emptySet(),
                 )
             )
         }
@@ -506,11 +559,14 @@ class ImportViewModel @Inject constructor(
                 try {
                     val importedSubjects = currentState.selectedSubjects.toList()
                     val selectedFile = currentState.selectedFile
-                    val targetFacultyId = selectedFile.facultyId?.takeIf {
-                        selectedFile.sourceType == ImportSourceType.REMOTE && it.isNotBlank()
-                    }
-                    val prevUniId = if (targetFacultyId != null) settingsRepository.selectedUniversityIdFlow.first() else ""
-                    val prevFacId = if (targetFacultyId != null) settingsRepository.selectedFacultyIdFlow.first() else ""
+                    val targetFacultyId =
+                        selectedFile.facultyId?.takeIf {
+                            selectedFile.sourceType == ImportSourceType.REMOTE && it.isNotBlank()
+                        }
+                    val prevUniId =
+                        if (targetFacultyId != null) settingsRepository.selectedUniversityIdFlow.first() else ""
+                    val prevFacId =
+                        if (targetFacultyId != null) settingsRepository.selectedFacultyIdFlow.first() else ""
                     val switchingFaculty = isSwitchingFaculty(prevUniId, prevFacId, selectedFile)
 
                     if (switchingFaculty) {
@@ -525,21 +581,22 @@ class ImportViewModel @Inject constructor(
                             facultyId = targetFacultyId,
                             universityName = selectedFile.universityName,
                             facultyName = selectedFile.facultyName,
-                            fcmTopicPrefix = selectedFile.fcmTopicPrefix
+                            fcmTopicPrefix = selectedFile.fcmTopicPrefix,
                         )
                     }
 
                     repository.importSubjects(importedSubjects)
 
-                    val maxImportedSemester = (listOfNotNull(currentState.schema.semester) +
-                        importedSubjects.mapNotNull { it.subject.semester }).maxOrNull() ?: 1
+                    val maxImportedSemester =
+                        (listOfNotNull(currentState.schema.semester) +
+                                importedSubjects.mapNotNull { it.subject.semester })
+                            .maxOrNull() ?: 1
                     val currentPeriodConfig = settingsRepository.periodConfigFlow.first()
                     var effectivePeriodConfig = currentPeriodConfig
-                    if (selectedFile.sourceType == ImportSourceType.REMOTE &&
-                        selectedFile.facultyPeriodConfig != null
+                    if (
+                        selectedFile.sourceType == ImportSourceType.REMOTE && selectedFile.facultyPeriodConfig != null
                     ) {
-                        val targetConfig = selectedFile.facultyPeriodConfig
-                            .expandToInclude(maxImportedSemester)
+                        val targetConfig = selectedFile.facultyPeriodConfig.expandToInclude(maxImportedSemester)
                         effectivePeriodConfig = targetConfig
                         if (targetConfig != currentPeriodConfig) {
                             settingsRepository.setPeriodConfig(targetConfig)
@@ -552,7 +609,7 @@ class ImportViewModel @Inject constructor(
 
                     val currentSemester = settingsRepository.currentSemesterFlow.first()
                     var shouldAutoChangeSemester = false
-                    
+
                     // 1. Check if the schema explicitly defines a semester
                     currentState.schema.semester?.let { schemaSemester ->
                         if (schemaSemester != currentSemester) {
@@ -560,8 +617,9 @@ class ImportViewModel @Inject constructor(
                             shouldAutoChangeSemester = true
                         }
                     }
-                    
-                    // 2. Even if schema doesn't define it, if ALL imported subjects are for a different semester, switch
+
+                    // 2. Even if schema doesn't define it, if ALL imported subjects are for a different semester,
+                    // switch
                     if (!shouldAutoChangeSemester) {
                         val distinctSemesters = importedSubjects.map { it.subject.semester ?: 1 }.distinct()
                         if (distinctSemesters.size == 1 && distinctSemesters.first() != currentSemester) {
@@ -581,61 +639,70 @@ class ImportViewModel @Inject constructor(
                         val semesterKey = selectedFile.termId ?: selectedFile.id
                         val inferredTermSemester = TermCodeParser.parseTermIndex(semesterKey)
 
-                        val targetSemesters = (listOfNotNull(currentState.schema.semester ?: inferredTermSemester) +
-                            importedSubjects.mapNotNull { it.subject.semester })
-                            .distinct()
-                            .ifEmpty { listOf(settingsRepository.currentSemesterFlow.first()) }
+                        val targetSemesters =
+                            (listOfNotNull(currentState.schema.semester ?: inferredTermSemester) +
+                                    importedSubjects.mapNotNull { it.subject.semester })
+                                .distinct()
+                                .ifEmpty { listOf(settingsRepository.currentSemesterFlow.first()) }
 
                         if (targetFacultyId != null && context != null) {
                             FcmTopicManager.syncRegistration(context, settingsRepository)
                         }
 
-                        val remoteHash = selectedFile.remoteHash
-                            ?: context?.let { ctx ->
-                                repository.getCachedRemoteSchedules(ctx)
-                                    .find { it.id == selectedFile.id || (!selectedFile.termId.isNullOrBlank() && it.id == selectedFile.termId) }
-                                    ?.hash
-                            }
+                        val remoteHash =
+                            selectedFile.remoteHash
+                                ?: context?.let { ctx ->
+                                    repository
+                                        .getCachedRemoteSchedules(ctx)
+                                        .find {
+                                            it.id == selectedFile.id ||
+                                                (!selectedFile.termId.isNullOrBlank() && it.id == selectedFile.termId)
+                                        }
+                                        ?.hash
+                                }
 
                         for (sem in targetSemesters) {
                             if (!remoteHash.isNullOrBlank()) {
                                 settingsRepository.setLastKnownScheduleHash(sem, remoteHash)
                             }
                             if (context != null) {
-                                val cachedSlots = repository.getCachedRemoteSlotsById(
-                                    context,
-                                    selectedFile.id
-                                ).ifEmpty {
-                                    repository.getCachedRemoteSlotsForSemester(
-                                        context = context,
-                                        semester = sem,
-                                        universityId = selectedFile.universityId,
-                                        facultyId = selectedFile.facultyId,
-                                        periodType = effectivePeriodConfig.type
-                                    )
-                                }
+                                val cachedSlots =
+                                    repository
+                                        .getCachedRemoteSlotsById(
+                                            context,
+                                            selectedFile.id,
+                                        )
+                                        .ifEmpty {
+                                            repository.getCachedRemoteSlotsForSemester(
+                                                context = context,
+                                                semester = sem,
+                                                universityId = selectedFile.universityId,
+                                                facultyId = selectedFile.facultyId,
+                                                periodType = effectivePeriodConfig.type,
+                                            )
+                                        }
                                 if (cachedSlots.isNotEmpty()) {
                                     val activeInSem = repository.getExistingActiveSubjects(sem)
-                                    val subjectHashes = ScheduleDiffChecker.computeRemoteSubjectHashes(
-                                        existingSubjects = activeInSem,
-                                        remoteSlots = cachedSlots,
-                                        currentSemester = sem
-                                    )
+                                    val subjectHashes =
+                                        ScheduleDiffChecker.computeRemoteSubjectHashes(
+                                            existingSubjects = activeInSem,
+                                            remoteSlots = cachedSlots,
+                                            currentSemester = sem,
+                                        )
                                     settingsRepository.setLastRemoteSubjectHashes(sem, subjectHashes)
                                 }
                             }
                         }
                     }
-                    
+
                     ScheduleWidgetUtils.updateWidget(context)
                     _uiState.value = ImportUiState.Success
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     val detail = e.localizedMessage.orEmpty()
-                    _uiState.value = ImportUiState.Error(
-                        context?.getString(R.string.import_error_failed, detail) ?: detail
-                    )
+                    _uiState.value =
+                        ImportUiState.Error(context?.getString(R.string.import_error_failed, detail) ?: detail)
                 }
             }
         }
@@ -662,5 +729,4 @@ class ImportViewModel @Inject constructor(
             settingsRepository.setHasSeenImportPreviewTooltip(true)
         }
     }
-
 }

@@ -3,24 +3,25 @@ package com.marcoslorcar.clementime.ui.model
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SubjectWithSlots
+import java.time.LocalTime
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import java.time.LocalTime
 
 internal data class ScheduleDisplaySettings(
     val scrollableTabs: Boolean,
     val showNowLine: Boolean,
     val nowLineStyle: String,
-    val highContrast: Boolean
+    val highContrast: Boolean,
 )
 
-internal fun SettingsRepository.scheduleDisplaySettings() = combine(
-    scrollableTabsFlow,
-    showNowLineFlow,
-    nowLineStyleFlow,
-    highContrastFlow,
-    ::ScheduleDisplaySettings
-)
+internal fun SettingsRepository.scheduleDisplaySettings() =
+    combine(
+        scrollableTabsFlow,
+        showNowLineFlow,
+        nowLineStyleFlow,
+        highContrastFlow,
+        ::ScheduleDisplaySettings,
+    )
 
 internal data class ScheduleHours(val start: LocalTime, val end: LocalTime) {
     /** Expands this range just enough to include every slot in [slots], never shrinking it. */
@@ -39,23 +40,22 @@ internal data class ScheduleHours(val start: LocalTime, val end: LocalTime) {
     }
 }
 
-internal fun SettingsRepository.scheduleHours() = combine(
-    dayStartHourFlow,
-    dayStartMinuteFlow,
-    dayEndHourFlow,
-    dayEndMinuteFlow
-) { startHour, startMinute, endHour, endMinute ->
-    ScheduleHours(LocalTime.of(startHour, startMinute), LocalTime.of(endHour, endMinute))
-}
+internal fun SettingsRepository.scheduleHours() =
+    combine(
+        dayStartHourFlow,
+        dayStartMinuteFlow,
+        dayEndHourFlow,
+        dayEndMinuteFlow,
+    ) { startHour, startMinute, endHour, endMinute ->
+        ScheduleHours(LocalTime.of(startHour, startMinute), LocalTime.of(endHour, endMinute))
+    }
 
 /**
- * Fits persisted schedule start and end hours tightly to `[minStart, maxEnd]` across all active
- * visible slots in [subjects]. Leaves settings unchanged when there are no active slots.
+ * Fits persisted schedule start and end hours tightly to `[minStart, maxEnd]` across all active visible slots in
+ * [subjects]. Leaves settings unchanged when there are no active slots.
  */
 internal suspend fun SettingsRepository.fitScheduleHoursToSubjects(subjects: List<SubjectWithSlots>) {
-    val activeSlots = subjects
-        .filter { it.subject.isActive }
-        .flatMap { it.visibleSlots() }
+    val activeSlots = subjects.filter { it.subject.isActive }.flatMap { it.visibleSlots() }
     val earliest = activeSlots.minOfOrNull { it.startTime } ?: return
     val latest = activeSlots.maxOfOrNull { it.endTime } ?: return
     if (!latest.isAfter(earliest)) return

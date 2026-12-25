@@ -1,4 +1,5 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+
 package com.marcoslorcar.clementime.ui.screens.scheduleimport
 
 import androidx.compose.animation.AnimatedVisibility
@@ -75,33 +76,38 @@ fun ImportLibraryContent(
     onDeleteFileClick: (ImportFile) -> Unit,
     onSelectNewFileClick: () -> Unit,
     onUpdateSearchQuery: (String) -> Unit,
-    onCreateSubjectClick: () -> Unit = {}
+    onCreateSubjectClick: () -> Unit = {},
 ) {
     var fileToDelete by remember { mutableStateOf<ImportFile?>(null) }
     var isSearchVisible by remember { mutableStateOf(false) }
 
-    val filteredFiles = remember(files, searchQuery) {
-        if (searchQuery.isBlank()) files
-        else files.filter {
-            it.title.contains(searchQuery, ignoreCase = true) ||
-                (it.description?.contains(searchQuery, ignoreCase = true) == true) ||
-                (it.universityName?.contains(searchQuery, ignoreCase = true) == true) ||
-                (it.universityId?.contains(searchQuery, ignoreCase = true) == true) ||
-                (it.facultyName?.contains(searchQuery, ignoreCase = true) == true) ||
-                (it.facultyId?.contains(searchQuery, ignoreCase = true) == true) ||
-                (it.termId?.contains(searchQuery, ignoreCase = true) == true)
+    val filteredFiles =
+        remember(files, searchQuery) {
+            if (searchQuery.isBlank()) files
+            else
+                files.filter {
+                    it.title.contains(searchQuery, ignoreCase = true) ||
+                        (it.description?.contains(searchQuery, ignoreCase = true) == true) ||
+                        (it.universityName?.contains(searchQuery, ignoreCase = true) == true) ||
+                        (it.universityId?.contains(searchQuery, ignoreCase = true) == true) ||
+                        (it.facultyName?.contains(searchQuery, ignoreCase = true) == true) ||
+                        (it.facultyId?.contains(searchQuery, ignoreCase = true) == true) ||
+                        (it.termId?.contains(searchQuery, ignoreCase = true) == true)
+                }
         }
-    }
 
-    val remoteFiles = remember(filteredFiles) {
-        filteredFiles.filter { it.sourceType == ImportSourceType.REMOTE }
-    }
-    val customFiles = remember(filteredFiles) {
-        filteredFiles.filter { it.sourceType == ImportSourceType.CUSTOM }
-    }
-    val groupedRemoteFiles = remember(remoteFiles) {
-        remoteFiles.groupBy { it.universityId.orEmpty() to it.facultyId.orEmpty() }
-    }
+    val remoteFiles =
+        remember(filteredFiles) {
+            filteredFiles.filter { it.sourceType == ImportSourceType.REMOTE }
+        }
+    val customFiles =
+        remember(filteredFiles) {
+            filteredFiles.filter { it.sourceType == ImportSourceType.CUSTOM }
+        }
+    val groupedRemoteFiles =
+        remember(remoteFiles) {
+            remoteFiles.groupBy { it.universityId.orEmpty() to it.facultyId.orEmpty() }
+        }
 
     fileToDelete?.let { file ->
         AlertDialog(
@@ -122,7 +128,7 @@ fun ImportLibraryContent(
                 TextButton(onClick = { fileToDelete = null }) {
                     Text(stringResource(R.string.cancel))
                 }
-            }
+            },
         )
     }
 
@@ -142,36 +148,35 @@ fun ImportLibraryContent(
                     ) {
                         Icon(
                             imageVector = if (isSearchVisible) Icons.Default.Close else Icons.Default.Search,
-                            contentDescription = if (isSearchVisible) stringResource(R.string.content_description_close_search) else stringResource(R.string.content_description_search_schedules)
+                            contentDescription =
+                                if (isSearchVisible) stringResource(R.string.content_description_close_search)
+                                else stringResource(R.string.content_description_search_schedules),
                         )
                     }
-                }
+                },
             )
         }
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+        Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             AnimatedVisibility(visible = isSearchVisible) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onUpdateSearchQuery,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     placeholder = { Text(stringResource(R.string.search_schedules_placeholder)) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { onUpdateSearchQuery("") }) {
-                                Icon(Icons.Default.Clear, contentDescription = stringResource(R.string.content_description_clear_search))
+                                Icon(
+                                    Icons.Default.Clear,
+                                    contentDescription = stringResource(R.string.content_description_clear_search),
+                                )
                             }
                         }
                     },
                     singleLine = true,
-                    shape = CircleShape
+                    shape = CircleShape,
                 )
             }
 
@@ -179,28 +184,27 @@ fun ImportLibraryContent(
                 Surface(
                     color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.8f),
                     shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     Row(
                         modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
                             imageVector = Icons.Default.Warning,
                             contentDescription = stringResource(R.string.content_description_warning),
-                            tint = MaterialTheme.colorScheme.onErrorContainer
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (files.isEmpty() && error.contains("unreachable", ignoreCase = true)) {
-                                stringResource(R.string.import_library_online_unreachable)
-                            } else {
-                                error
-                            },
+                            text =
+                                if (files.isEmpty() && error.contains("unreachable", ignoreCase = true)) {
+                                    stringResource(R.string.import_library_online_unreachable)
+                                } else {
+                                    error
+                                },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onErrorContainer
+                            color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                     }
                 }
@@ -208,10 +212,8 @@ fun ImportLibraryContent(
 
             if (files.isEmpty() && error.isNullOrBlank()) {
                 Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
                 ) {
                     LoadingIndicator(modifier = Modifier.size(100.dp))
                 }
@@ -221,25 +223,21 @@ fun ImportLibraryContent(
 
                 LazyColumn(
                     state = libraryListState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fadingEdges(libraryListState),
+                    modifier = Modifier.weight(1f).fadingEdges(libraryListState),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (filteredFiles.isEmpty() && files.isNotEmpty()) {
                         item(key = "no_results") {
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 24.dp),
-                                contentAlignment = Alignment.Center
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = stringResource(R.string.import_library_no_results),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         }
@@ -249,10 +247,12 @@ fun ImportLibraryContent(
                         val remoteEntries = groupedRemoteFiles.entries.toList()
                         remoteEntries.forEachIndexed { groupIndex, (groupKey, groupFiles) ->
                             val first = groupFiles.first()
-                            val uniLabel = first.universityName?.takeIf { it.isNotBlank() }
-                                ?: first.universityId?.takeIf { it.isNotBlank() }?.uppercase()
-                            val facLabel = first.facultyName?.takeIf { it.isNotBlank() }
-                                ?: first.facultyId?.takeIf { it.isNotBlank() }?.uppercase()
+                            val uniLabel =
+                                first.universityName?.takeIf { it.isNotBlank() }
+                                    ?: first.universityId?.takeIf { it.isNotBlank() }?.uppercase()
+                            val facLabel =
+                                first.facultyName?.takeIf { it.isNotBlank() }
+                                    ?: first.facultyId?.takeIf { it.isNotBlank() }?.uppercase()
                             val primaryTitle = facLabel ?: uniLabel ?: defaultRemoteHeader
                             val secondarySubtitle = uniLabel?.takeIf {
                                 facLabel != null && !it.equals(facLabel, ignoreCase = true)
@@ -261,34 +261,35 @@ fun ImportLibraryContent(
 
                             item(key = "header_remote_${groupKey.first}_${groupKey.second}") {
                                 Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = if (groupIndex == 0) 4.dp else 12.dp, bottom = 4.dp)
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .padding(top = if (groupIndex == 0) 4.dp else 12.dp, bottom = 4.dp)
                                 ) {
                                     if (groupIndex > 0) {
                                         HorizontalDivider(
                                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                            modifier = Modifier.padding(bottom = 14.dp)
+                                            modifier = Modifier.padding(bottom = 14.dp),
                                         )
                                     }
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.School,
                                             contentDescription = null,
-                                            tint = if (isLinkedGroup) {
-                                                MaterialTheme.colorScheme.primary
-                                            } else {
-                                                MaterialTheme.colorScheme.onSurfaceVariant
-                                            },
-                                            modifier = Modifier.size(22.dp)
+                                            tint =
+                                                if (isLinkedGroup) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                            modifier = Modifier.size(22.dp),
                                         )
                                         Column(
                                             modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            verticalArrangement = Arrangement.spacedBy(2.dp),
                                         ) {
                                             if (secondarySubtitle != null) {
                                                 Text(
@@ -296,7 +297,7 @@ fun ImportLibraryContent(
                                                     style = MaterialTheme.typography.labelMedium,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
+                                                    overflow = TextOverflow.Ellipsis,
                                                 )
                                             }
                                             Text(
@@ -305,20 +306,20 @@ fun ImportLibraryContent(
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.onSurface,
                                                 maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
                                         if (isLinkedGroup) {
                                             Surface(
                                                 shape = RoundedCornerShape(6.dp),
-                                                color = MaterialTheme.colorScheme.primaryContainer
+                                                color = MaterialTheme.colorScheme.primaryContainer,
                                             ) {
                                                 Text(
                                                     text = stringResource(R.string.import_faculty_linked_badge),
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                                 )
                                             }
                                         }
@@ -330,7 +331,7 @@ fun ImportLibraryContent(
                                 ImportFileItem(
                                     file = file,
                                     onFileClick = onFileClick,
-                                    onDeleteClick = { fileToDelete = file }
+                                    onDeleteClick = { fileToDelete = file },
                                 )
                             }
                         }
@@ -343,7 +344,7 @@ fun ImportLibraryContent(
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(top = 12.dp, bottom = 2.dp)
+                                modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
                             )
                         }
 
@@ -351,7 +352,7 @@ fun ImportLibraryContent(
                             ImportFileItem(
                                 file = file,
                                 onFileClick = onFileClick,
-                                onDeleteClick = { fileToDelete = file }
+                                onDeleteClick = { fileToDelete = file },
                             )
                         }
                     }
@@ -360,50 +361,48 @@ fun ImportLibraryContent(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = stringResource(R.string.import_unlisted_footer_hint),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Button(
                         onClick = onSelectNewFileClick,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     ) {
                         Icon(
                             imageVector = Icons.Default.CloudUpload,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.import_json_button),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     FilledTonalButton(
                         onClick = onCreateSubjectClick,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.import_unlisted_create_subject),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -416,43 +415,37 @@ fun ImportLibraryContent(
 private fun ImportFileItem(
     file: ImportFile,
     onFileClick: (ImportFile) -> Unit,
-    onDeleteClick: () -> Unit
+    onDeleteClick: () -> Unit,
 ) {
     val showMetadata = file.isCached || file.isUpdateAvailable || !file.updatedTime.isNullOrBlank()
     val hasBadge = file.isCached || file.isUpdateAvailable
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onFileClick(file) },
+        modifier = Modifier.fillMaxWidth().clickable { onFileClick(file) },
         shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-        )
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Default.Description,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(24.dp),
             )
             Spacer(modifier = Modifier.width(12.dp))
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
                     text = file.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (file.sourceType == ImportSourceType.CUSTOM && !file.description.isNullOrBlank()) {
                     Text(
@@ -460,49 +453,50 @@ private fun ImportFileItem(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (showMetadata) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (file.isCached) {
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer
+                                color = MaterialTheme.colorScheme.secondaryContainer,
                             ) {
                                 Text(
                                     text = stringResource(R.string.import_cached_label),
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                                 )
                             }
                         }
                         if (file.isUpdateAvailable) {
                             Surface(
                                 shape = RoundedCornerShape(4.dp),
-                                color = MaterialTheme.colorScheme.errorContainer
+                                color = MaterialTheme.colorScheme.errorContainer,
                             ) {
                                 Text(
                                     text = stringResource(R.string.import_update_available_label),
                                     style = MaterialTheme.typography.labelSmall,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
-                                    color = MaterialTheme.colorScheme.onErrorContainer
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
                                 )
                             }
                         }
                         if (!file.updatedTime.isNullOrBlank()) {
                             Text(
-                                text = if (hasBadge) {
-                                    stringResource(R.string.bullet_point, file.updatedTime)
-                                } else {
-                                    file.updatedTime
-                                },
+                                text =
+                                    if (hasBadge) {
+                                        stringResource(R.string.bullet_point, file.updatedTime)
+                                    } else {
+                                        file.updatedTime
+                                    },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                             )
                         }
                     }
@@ -513,7 +507,7 @@ private fun ImportFileItem(
                     Icon(
                         imageVector = Icons.Default.Delete,
                         contentDescription = stringResource(R.string.content_description_delete_custom_file),
-                        tint = MaterialTheme.colorScheme.error
+                        tint = MaterialTheme.colorScheme.error,
                     )
                 }
             } else {
@@ -521,7 +515,7 @@ private fun ImportFileItem(
                     imageVector = Icons.Default.ChevronRight,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

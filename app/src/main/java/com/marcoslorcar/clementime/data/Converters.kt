@@ -7,11 +7,9 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter.ISO_LOCAL_DATE
 
 class Converters {
-    @TypeConverter
-    fun fromLocalDate(value: LocalDate?): String? = value?.format(ISO_LOCAL_DATE)
+    @TypeConverter fun fromLocalDate(value: LocalDate?): String? = value?.format(ISO_LOCAL_DATE)
 
-    @TypeConverter
-    fun toLocalDate(value: String?): LocalDate? = value?.let { LocalDate.parse(it, ISO_LOCAL_DATE) }
+    @TypeConverter fun toLocalDate(value: String?): LocalDate? = value?.let { LocalDate.parse(it, ISO_LOCAL_DATE) }
 
     @TypeConverter
     fun fromLocalTime(value: LocalTime?): String? {

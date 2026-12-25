@@ -16,13 +16,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,33 +33,42 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScheduleViewModelTest {
-    @Before
-    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+    @Before fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
 
-    @After
-    fun tearDown() = Dispatchers.resetMain()
+    @After fun tearDown() = Dispatchers.resetMain()
 
     @Test
     fun scheduleStateCombinesDisplaySettingsAndFiltersTheEffectivePeriod() = runTest {
-        val subject = Subject(
-            id = 1, code = "A", name = "Algebra", color = 0,
-            isActive = true, semester = 3, selectedLabGroup = "A"
-        )
-        val theory = ClassSlot(
-            id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0)
-        )
+        val subject =
+            Subject(
+                id = 1,
+                code = "A",
+                name = "Algebra",
+                color = 0,
+                isActive = true,
+                semester = 3,
+                selectedLabGroup = "A",
+            )
+        val theory =
+            ClassSlot(
+                id = 1,
+                subjectId = 1,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+            )
         val selectedLab = theory.copy(id = 2, entryType = EntryType.LAB, labGroupName = "A")
         val otherLab = selectedLab.copy(id = 3, labGroupName = "B")
         val otherPeriod = subject.copy(id = 2, semester = 1)
         val inactive = subject.copy(id = 3, isActive = false)
-        val dao = FakeScheduleDao(
-            listOf(
-                SubjectWithSlots(subject, listOf(theory, selectedLab, otherLab)),
-                SubjectWithSlots(otherPeriod, emptyList()),
-                SubjectWithSlots(inactive, emptyList())
+        val dao =
+            FakeScheduleDao(
+                listOf(
+                    SubjectWithSlots(subject, listOf(theory, selectedLab, otherLab)),
+                    SubjectWithSlots(otherPeriod, emptyList()),
+                    SubjectWithSlots(inactive, emptyList()),
+                )
             )
-        )
         val settings = ScheduleSettingsFake()
         val viewModel = ScheduleViewModel(dao, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -97,26 +106,40 @@ class ScheduleViewModelTest {
 
     @Test
     fun scheduleStateExpandsDayBoundsToAccommodateEarlierAndLaterActiveSlots() = runTest {
-        val subject = Subject(
-            id = 1, code = "TC", name = "Tecnología de Computadores", color = 0,
-            isActive = true, semester = 1
-        )
-        val earlySlot = ClassSlot(
-            id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(8, 15), endTime = LocalTime.of(9, 45)
-        )
-        val lateSlot = ClassSlot(
-            id = 2, subjectId = 1, dayOfWeek = DayOfWeek.TUESDAY,
-            startTime = LocalTime.of(20, 30), endTime = LocalTime.of(22, 0)
-        )
+        val subject =
+            Subject(
+                id = 1,
+                code = "TC",
+                name = "Tecnología de Computadores",
+                color = 0,
+                isActive = true,
+                semester = 1,
+            )
+        val earlySlot =
+            ClassSlot(
+                id = 1,
+                subjectId = 1,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(8, 15),
+                endTime = LocalTime.of(9, 45),
+            )
+        val lateSlot =
+            ClassSlot(
+                id = 2,
+                subjectId = 1,
+                dayOfWeek = DayOfWeek.TUESDAY,
+                startTime = LocalTime.of(20, 30),
+                endTime = LocalTime.of(22, 0),
+            )
         val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, listOf(earlySlot, lateSlot))))
-        val settings = ScheduleSettingsFake().apply {
-            currentSemesterFlow.value = 1
-            dayStartHourFlow.value = 8
-            dayStartMinuteFlow.value = 30
-            dayEndHourFlow.value = 21
-            dayEndMinuteFlow.value = 30
-        }
+        val settings =
+            ScheduleSettingsFake().apply {
+                currentSemesterFlow.value = 1
+                dayStartHourFlow.value = 8
+                dayStartMinuteFlow.value = 30
+                dayEndHourFlow.value = 21
+                dayEndMinuteFlow.value = 30
+            }
         val viewModel = ScheduleViewModel(dao, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
@@ -136,24 +159,36 @@ class ScheduleViewModelTest {
 
     @Test
     fun uiStateSubscribesToActiveSemesterAndDistinctSemestersInsteadOfAllSubjects() = runTest {
-        val activeSem3 = Subject(
-            id = 1, code = "ALG", name = "Algebra", color = 0,
-            isActive = true, semester = 3
-        )
-        val inactiveSem1 = Subject(
-            id = 2, code = "CALC", name = "Calculus", color = 1,
-            isActive = false, semester = 1
-        )
-        val dao = FakeScheduleDao(
-            listOf(
-                SubjectWithSlots(activeSem3, emptyList()),
-                SubjectWithSlots(inactiveSem1, emptyList())
+        val activeSem3 =
+            Subject(
+                id = 1,
+                code = "ALG",
+                name = "Algebra",
+                color = 0,
+                isActive = true,
+                semester = 3,
             )
-        )
-        val settings = ScheduleSettingsFake().apply {
-            wasSemesterAutoChangedFlow.value = false
-            hasManuallyChangedSemesterFlow.value = false
-        }
+        val inactiveSem1 =
+            Subject(
+                id = 2,
+                code = "CALC",
+                name = "Calculus",
+                color = 1,
+                isActive = false,
+                semester = 1,
+            )
+        val dao =
+            FakeScheduleDao(
+                listOf(
+                    SubjectWithSlots(activeSem3, emptyList()),
+                    SubjectWithSlots(inactiveSem1, emptyList()),
+                )
+            )
+        val settings =
+            ScheduleSettingsFake().apply {
+                wasSemesterAutoChangedFlow.value = false
+                hasManuallyChangedSemesterFlow.value = false
+            }
         val viewModel = ScheduleViewModel(dao, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
@@ -174,24 +209,40 @@ class ScheduleViewModelTest {
 
     @Test
     fun tabSwipesAndSwitcherTogglesPreserveSubjectsReference() = runTest {
-        val subject = Subject(
-            id = 1, code = "OS", name = "Operating Systems", color = 0,
-            isActive = true, semester = 1, selectedLabGroup = "L1"
-        )
-        val theory = ClassSlot(
-            id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30)
-        )
-        val lab = ClassSlot(
-            id = 2, subjectId = 1, dayOfWeek = DayOfWeek.WEDNESDAY,
-            startTime = LocalTime.of(11, 0), endTime = LocalTime.of(13, 0),
-            entryType = EntryType.LAB, labGroupName = "L1"
-        )
+        val subject =
+            Subject(
+                id = 1,
+                code = "OS",
+                name = "Operating Systems",
+                color = 0,
+                isActive = true,
+                semester = 1,
+                selectedLabGroup = "L1",
+            )
+        val theory =
+            ClassSlot(
+                id = 1,
+                subjectId = 1,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 30),
+            )
+        val lab =
+            ClassSlot(
+                id = 2,
+                subjectId = 1,
+                dayOfWeek = DayOfWeek.WEDNESDAY,
+                startTime = LocalTime.of(11, 0),
+                endTime = LocalTime.of(13, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1",
+            )
         val otherLab = lab.copy(id = 3, labGroupName = "L2")
         val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, listOf(theory, lab, otherLab))))
-        val settings = ScheduleSettingsFake().apply {
-            currentSemesterFlow.value = 1
-        }
+        val settings =
+            ScheduleSettingsFake().apply {
+                currentSemesterFlow.value = 1
+            }
         val viewModel = ScheduleViewModel(dao, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
@@ -217,30 +268,43 @@ class ScheduleViewModelTest {
 
     @Test
     fun semesterSwitchDoesNotEmitMismatchedSemesterAndSubjectsWhileDaoQueryIsPending() = runTest {
-        val sem1Subject = Subject(
-            id = 1, code = "S1", name = "Semester 1 Subject", color = 0,
-            isActive = true, semester = 1
-        )
-        val sem2Subject = Subject(
-            id = 2, code = "S2", name = "Semester 2 Subject", color = 1,
-            isActive = true, semester = 2
-        )
-        val releaseSem2Query = CompletableDeferred<Unit>()
-        val delegateDao = FakeScheduleDao(
-            listOf(
-                SubjectWithSlots(sem1Subject, emptyList()),
-                SubjectWithSlots(sem2Subject, emptyList())
+        val sem1Subject =
+            Subject(
+                id = 1,
+                code = "S1",
+                name = "Semester 1 Subject",
+                color = 0,
+                isActive = true,
+                semester = 1,
             )
-        )
-        val delayedDao = object : com.marcoslorcar.clementime.data.ScheduleDao by delegateDao {
-            override fun getActiveSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
-                val base = delegateDao.getActiveSubjectsWithSlotsBySemester(semester)
-                return if (semester == 2) base.onStart { releaseSem2Query.await() } else base
+        val sem2Subject =
+            Subject(
+                id = 2,
+                code = "S2",
+                name = "Semester 2 Subject",
+                color = 1,
+                isActive = true,
+                semester = 2,
+            )
+        val releaseSem2Query = CompletableDeferred<Unit>()
+        val delegateDao =
+            FakeScheduleDao(
+                listOf(
+                    SubjectWithSlots(sem1Subject, emptyList()),
+                    SubjectWithSlots(sem2Subject, emptyList()),
+                )
+            )
+        val delayedDao =
+            object : com.marcoslorcar.clementime.data.ScheduleDao by delegateDao {
+                override fun getActiveSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
+                    val base = delegateDao.getActiveSubjectsWithSlotsBySemester(semester)
+                    return if (semester == 2) base.onStart { releaseSem2Query.await() } else base
+                }
             }
-        }
-        val settings = ScheduleSettingsFake().apply {
-            currentSemesterFlow.value = 1
-        }
+        val settings =
+            ScheduleSettingsFake().apply {
+                currentSemesterFlow.value = 1
+            }
         val viewModel = ScheduleViewModel(delayedDao, settings)
         val observedStates = mutableListOf<ScheduleUiState>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -255,9 +319,11 @@ class ScheduleViewModelTest {
         advanceUntilIdle()
         // While semester 2's Room query is still pending, uiState must not pair semester 2 with semester 1 subjects.
         assertTrue(
-            observedStates.filterNot { it.isLoading }.all { state ->
-                state.subjectsWithSlots.all { it.subject.semester == state.selectedSemester }
-            }
+            observedStates
+                .filterNot { it.isLoading }
+                .all { state ->
+                    state.subjectsWithSlots.all { it.subject.semester == state.selectedSemester }
+                }
         )
 
         releaseSem2Query.complete(Unit)
@@ -265,9 +331,11 @@ class ScheduleViewModelTest {
         assertEquals(2, viewModel.uiState.value.selectedSemester)
         assertEquals(listOf(sem2Subject), viewModel.uiState.value.subjectsWithSlots.map { it.subject })
         assertTrue(
-            observedStates.filterNot { it.isLoading }.all { state ->
-                state.subjectsWithSlots.all { it.subject.semester == state.selectedSemester }
-            }
+            observedStates
+                .filterNot { it.isLoading }
+                .all { state ->
+                    state.subjectsWithSlots.all { it.subject.semester == state.selectedSemester }
+                }
         )
     }
 
@@ -285,84 +353,86 @@ class ScheduleViewModelTest {
             startMin: Int,
             endHour: Int,
             endMin: Int,
-            isIgnored: Boolean = false
-        ) = ClassSlot(
-            id = id,
-            subjectId = subjectId,
-            dayOfWeek = day,
-            startTime = LocalTime.of(startHour, startMin),
-            endTime = LocalTime.of(endHour, endMin),
-            isIgnored = isIgnored
-        )
-
-        val cases = listOf(
-            emptyList(),
-            listOf(
-                SubjectWithSlots(
-                    realSubject,
-                    listOf(
-                        slot(1, 1, DayOfWeek.MONDAY, 9, 0, 10, 0),
-                        slot(2, 1, DayOfWeek.MONDAY, 10, 0, 11, 0),
-                        slot(3, 1, DayOfWeek.MONDAY, 11, 0, 12, 30)
-                    )
-                )
-            ),
-            listOf(
-                SubjectWithSlots(realSubject, listOf(slot(1, 1, DayOfWeek.TUESDAY, 9, 0, 10, 30))),
-                SubjectWithSlots(realSubject2, listOf(slot(2, 2, DayOfWeek.TUESDAY, 10, 0, 11, 0)))
-            ),
-            listOf(
-                SubjectWithSlots(
-                    realSubject,
-                    listOf(
-                        slot(1, 1, DayOfWeek.WEDNESDAY, 9, 0, 14, 0),
-                        slot(2, 1, DayOfWeek.WEDNESDAY, 10, 0, 10, 30),
-                        slot(3, 1, DayOfWeek.WEDNESDAY, 11, 0, 12, 0)
-                    )
-                )
-            ),
-            listOf(
-                SubjectWithSlots(realSubject, listOf(slot(1, 1, DayOfWeek.MONDAY, 9, 0, 11, 0))),
-                SubjectWithSlots(realSubject2, listOf(slot(2, 2, DayOfWeek.THURSDAY, 9, 0, 11, 0)))
-            ),
-            listOf(
-                SubjectWithSlots(realSubject, listOf(slot(1, 1, DayOfWeek.FRIDAY, 9, 0, 11, 0))),
-                SubjectWithSlots(dummySubject, listOf(slot(2, 3, DayOfWeek.FRIDAY, 9, 30, 10, 30)))
-            ),
-            listOf(
-                SubjectWithSlots(
-                    realSubject,
-                    listOf(
-                        slot(1, 1, DayOfWeek.MONDAY, 9, 0, 11, 0),
-                        slot(2, 1, DayOfWeek.MONDAY, 9, 30, 10, 30, isIgnored = true)
-                    )
-                )
-            ),
-            listOf(
-                SubjectWithSlots(
-                    realSubject,
-                    listOf(
-                        slot(1, 1, DayOfWeek.TUESDAY, 9, 0, 9, 0),
-                        slot(2, 1, DayOfWeek.TUESDAY, 9, 0, 10, 0)
-                    )
-                )
-            ),
-            listOf(
-                SubjectWithSlots(
-                    realSubject,
-                    listOf(
-                        slot(1, 1, DayOfWeek.TUESDAY, 9, 0, 11, 0),
-                        slot(2, 1, DayOfWeek.TUESDAY, 10, 0, 10, 0)
-                    )
-                )
+            isIgnored: Boolean = false,
+        ) =
+            ClassSlot(
+                id = id,
+                subjectId = subjectId,
+                dayOfWeek = day,
+                startTime = LocalTime.of(startHour, startMin),
+                endTime = LocalTime.of(endHour, endMin),
+                isIgnored = isIgnored,
             )
-        )
+
+        val cases =
+            listOf(
+                emptyList(),
+                listOf(
+                    SubjectWithSlots(
+                        realSubject,
+                        listOf(
+                            slot(1, 1, DayOfWeek.MONDAY, 9, 0, 10, 0),
+                            slot(2, 1, DayOfWeek.MONDAY, 10, 0, 11, 0),
+                            slot(3, 1, DayOfWeek.MONDAY, 11, 0, 12, 30),
+                        ),
+                    )
+                ),
+                listOf(
+                    SubjectWithSlots(realSubject, listOf(slot(1, 1, DayOfWeek.TUESDAY, 9, 0, 10, 30))),
+                    SubjectWithSlots(realSubject2, listOf(slot(2, 2, DayOfWeek.TUESDAY, 10, 0, 11, 0))),
+                ),
+                listOf(
+                    SubjectWithSlots(
+                        realSubject,
+                        listOf(
+                            slot(1, 1, DayOfWeek.WEDNESDAY, 9, 0, 14, 0),
+                            slot(2, 1, DayOfWeek.WEDNESDAY, 10, 0, 10, 30),
+                            slot(3, 1, DayOfWeek.WEDNESDAY, 11, 0, 12, 0),
+                        ),
+                    )
+                ),
+                listOf(
+                    SubjectWithSlots(realSubject, listOf(slot(1, 1, DayOfWeek.MONDAY, 9, 0, 11, 0))),
+                    SubjectWithSlots(realSubject2, listOf(slot(2, 2, DayOfWeek.THURSDAY, 9, 0, 11, 0))),
+                ),
+                listOf(
+                    SubjectWithSlots(realSubject, listOf(slot(1, 1, DayOfWeek.FRIDAY, 9, 0, 11, 0))),
+                    SubjectWithSlots(dummySubject, listOf(slot(2, 3, DayOfWeek.FRIDAY, 9, 30, 10, 30))),
+                ),
+                listOf(
+                    SubjectWithSlots(
+                        realSubject,
+                        listOf(
+                            slot(1, 1, DayOfWeek.MONDAY, 9, 0, 11, 0),
+                            slot(2, 1, DayOfWeek.MONDAY, 9, 30, 10, 30, isIgnored = true),
+                        ),
+                    )
+                ),
+                listOf(
+                    SubjectWithSlots(
+                        realSubject,
+                        listOf(
+                            slot(1, 1, DayOfWeek.TUESDAY, 9, 0, 9, 0),
+                            slot(2, 1, DayOfWeek.TUESDAY, 9, 0, 10, 0),
+                        ),
+                    )
+                ),
+                listOf(
+                    SubjectWithSlots(
+                        realSubject,
+                        listOf(
+                            slot(1, 1, DayOfWeek.TUESDAY, 9, 0, 11, 0),
+                            slot(2, 1, DayOfWeek.TUESDAY, 10, 0, 10, 0),
+                        ),
+                    )
+                ),
+            )
 
         cases.forEachIndexed { index, subjects ->
             assertEquals(
                 "Case $index mismatch between sweep-line and pairwise overlap detection",
                 detectAnyOverlapPairwiseReference(subjects),
-                detectAnyOverlap(subjects)
+                detectAnyOverlap(subjects),
             )
         }
     }
@@ -378,8 +448,13 @@ class ScheduleViewModelTest {
                     val sub2 = sorted[j].first
                     val s1 = sorted[i].second
                     val s2 = sorted[j].second
-                    if (!sub1.isDummy && !sub2.isDummy && !s1.isIgnored && !s2.isIgnored &&
-                        s1.startTime < s2.endTime && s2.startTime < s1.endTime
+                    if (
+                        !sub1.isDummy &&
+                            !sub2.isDummy &&
+                            !s1.isIgnored &&
+                            !s2.isIgnored &&
+                            s1.startTime < s2.endTime &&
+                            s2.startTime < s1.endTime
                     ) {
                         return true
                     }

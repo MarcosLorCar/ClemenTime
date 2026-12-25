@@ -35,21 +35,23 @@ fun ClemenTimeTopBar(
     onNavigateBack: (() -> Unit)? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
     animateTitle: Boolean = false,
-    actions: @Composable RowScope.() -> Unit = {}
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     TopAppBar(
         title = {
             if (subtitle.isNullOrBlank() && animateTitle) {
                 AnimatedContent(
                     targetState = title,
-                    transitionSpec = { fadeIn(tween(TITLE_FADE_MILLIS)) togetherWith fadeOut(tween(TITLE_FADE_MILLIS)) },
-                    label = "topBarTitle"
+                    transitionSpec = {
+                        fadeIn(tween(TITLE_FADE_MILLIS)) togetherWith fadeOut(tween(TITLE_FADE_MILLIS))
+                    },
+                    label = "topBarTitle",
                 ) { animatedTitle ->
                     Text(
                         text = animatedTitle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.titleLarge
+                        style = MaterialTheme.typography.titleLarge,
                     )
                 }
             } else if (subtitle.isNullOrBlank()) {
@@ -57,7 +59,7 @@ fun ClemenTimeTopBar(
                     text = title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
                 )
             } else {
                 Column {
@@ -66,14 +68,14 @@ fun ClemenTimeTopBar(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = subtitle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -81,19 +83,26 @@ fun ClemenTimeTopBar(
         navigationIcon = {
             if (onNavigateBack != null) {
                 IconButton(onClick = onNavigateBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.content_description_back))
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.content_description_back),
+                    )
                 }
             } else if (onMenuClick != null) {
                 IconButton(onClick = onMenuClick) {
-                    Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.content_description_open_navigation))
+                    Icon(
+                        Icons.Default.Menu,
+                        contentDescription = stringResource(R.string.content_description_open_navigation),
+                    )
                 }
             }
         },
         actions = actions,
         scrollBehavior = scrollBehavior,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant
-        )
+        colors =
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+            ),
     )
 }

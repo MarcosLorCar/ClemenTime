@@ -78,18 +78,20 @@ def normalize_exams(payload: bytes, spec: FacultySpec, mappings_path: Path) -> F
                 if exam_id in seen_ids:
                     return ParseFailure(f"Duplicate exam {exam_id!r} in the ESI exam feed.")
                 seen_ids.add(exam_id)
-                exams.append({
-                    "id": exam_id,
-                    "periodo": period_ids[index],
-                    "convocatoria_id": convocatoria_id,
-                    "convocatoria": label,
-                    "codigo": codes[0],
-                    "codigos": list(codes),
-                    "asignatura": official,
-                    "fecha": fecha,
-                    "hora": f"{int(time_match[1]):02d}:{time_match[2]}",
-                    "aulas": [room.strip() for room in str(row.get("rooms") or "").split(",") if room.strip()],
-                })
+                exams.append(
+                    {
+                        "id": exam_id,
+                        "periodo": period_ids[index],
+                        "convocatoria_id": convocatoria_id,
+                        "convocatoria": label,
+                        "codigo": codes[0],
+                        "codigos": list(codes),
+                        "asignatura": official,
+                        "fecha": fecha,
+                        "hora": f"{int(time_match[1]):02d}:{time_match[2]}",
+                        "aulas": [room.strip() for room in str(row.get("rooms") or "").split(",") if room.strip()],
+                    }
+                )
     except (KeyError, TypeError, ValueError, AttributeError) as error:
         return ParseFailure(f"Invalid ESI exam entry: {error!r}")
 

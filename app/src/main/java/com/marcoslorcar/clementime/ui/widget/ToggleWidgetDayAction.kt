@@ -20,7 +20,7 @@ fun calculateNewDayOffset(
     currentOffset: Int,
     lastNavigatedDate: String?,
     todayDate: String,
-    direction: Int
+    direction: Int,
 ): Int {
     val baseOffset = if (lastNavigatedDate == todayDate) currentOffset else 0
     var newOffset = (baseOffset + direction) % 5
@@ -31,7 +31,7 @@ fun calculateNewDayOffset(
 fun resolveEffectiveDayOffset(
     savedOffset: Int,
     lastNavigatedDate: String?,
-    todayDate: String
+    todayDate: String,
 ): Int {
     return if (lastNavigatedDate == todayDate) savedOffset else 0
 }
@@ -40,7 +40,7 @@ class ResetWidgetDayAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
         glanceId: GlanceId,
-        parameters: ActionParameters
+        parameters: ActionParameters,
     ) {
         val todayStr = LocalDate.now().toString()
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
@@ -58,19 +58,20 @@ class NavigateWidgetDayAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
         glanceId: GlanceId,
-        parameters: ActionParameters
+        parameters: ActionParameters,
     ) {
         val direction = parameters[DIRECTION_KEY] ?: 1
         val todayStr = LocalDate.now().toString()
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
             val lastDate = prefs[NAVIGATED_DATE_KEY]
             val currentOffset = prefs[DAY_OFFSET_KEY] ?: (if (prefs[IS_TOMORROW_KEY] == true) 1 else 0)
-            val newOffset = calculateNewDayOffset(
-                currentOffset = currentOffset,
-                lastNavigatedDate = lastDate,
-                todayDate = todayStr,
-                direction = direction
-            )
+            val newOffset =
+                calculateNewDayOffset(
+                    currentOffset = currentOffset,
+                    lastNavigatedDate = lastDate,
+                    todayDate = todayStr,
+                    direction = direction,
+                )
             prefs.toMutablePreferences().apply {
                 this[DAY_OFFSET_KEY] = newOffset
                 this[IS_TOMORROW_KEY] = newOffset != 0

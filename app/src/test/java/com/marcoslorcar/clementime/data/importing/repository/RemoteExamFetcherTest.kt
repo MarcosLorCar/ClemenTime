@@ -15,11 +15,13 @@ class RemoteExamFetcherTest {
     @Test
     fun verifiesRawBytesAndDecodesExamWireFormat() = runTest {
         val api = ExamFeed()
-        val jsonBody = """
+        val jsonBody =
+            """
             [{"id":"ord-1c:CS101","periodo":"1C","convocatoria_id":"ord-1c","convocatoria":"Ordinaria",
             "codigo":"CS101","codigos":["CS101","CS101-ALT"],"asignatura":"Programming",
             "fecha":"2099-12-21","hora":"09:00","aulas":["Lab 1","Lab 2"]}]
-        """.trimIndent()
+            """
+                .trimIndent()
         api.file = jsonBody
         api.body = jsonBody
 

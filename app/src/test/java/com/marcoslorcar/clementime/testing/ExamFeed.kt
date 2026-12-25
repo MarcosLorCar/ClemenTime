@@ -13,18 +13,19 @@ import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.Response
 
-val catalogExam = RemoteExamItem(
-    id = "ord-1c:CS101",
-    periodo = "1C",
-    convocatoriaId = "ord-1c",
-    convocatoria = "Ordinaria",
-    codigo = "CS101",
-    codigos = listOf("CS101", "CS101-ALT"),
-    asignatura = "Programming",
-    fecha = "2099-12-21",
-    hora = "09:00",
-    aulas = listOf("Lab 1", "Lab 2")
-)
+val catalogExam =
+    RemoteExamItem(
+        id = "ord-1c:CS101",
+        periodo = "1C",
+        convocatoriaId = "ord-1c",
+        convocatoria = "Ordinaria",
+        codigo = "CS101",
+        codigos = listOf("CS101", "CS101-ALT"),
+        asignatura = "Programming",
+        fecha = "2099-12-21",
+        hora = "09:00",
+        aulas = listOf("Lab 1", "Lab 2"),
+    )
 
 class ExamFeed(exams: List<RemoteExamItem> = listOf(catalogExam)) : GitHubScheduleApiService {
     var file = Json.encodeToString(exams)
@@ -39,19 +40,21 @@ class ExamFeed(exams: List<RemoteExamItem> = listOf(catalogExam)) : GitHubSchedu
         if (!catalogAvailable) return Response.error(503, "Offline".toResponseBody())
         return Response.success(
             ScheduleCatalog(
-                universities = listOf(
-                    UniversityCatalogEntry(
-                        id = "university",
-                        name = "University",
-                        faculties = listOf(
-                            FacultyCatalogEntry(
-                                "faculty",
-                                "Faculty",
-                                exams = if (includeExamsEntry) entry else null
-                            )
+                universities =
+                    listOf(
+                        UniversityCatalogEntry(
+                            id = "university",
+                            name = "University",
+                            faculties =
+                                listOf(
+                                    FacultyCatalogEntry(
+                                        "faculty",
+                                        "Faculty",
+                                        exams = if (includeExamsEntry) entry else null,
+                                    )
+                                ),
                         )
                     )
-                )
             )
         )
     }

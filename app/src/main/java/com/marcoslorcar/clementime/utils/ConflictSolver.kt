@@ -15,24 +15,25 @@ data class ScheduleSolution(
     val freeDaysCount: Int,
     val compactnessScore: Double, // Higher is better (lower gaps)
     val totalSlots: List<Pair<Subject, ClassSlot>>,
-    val isCurrent: Boolean = false
+    val isCurrent: Boolean = false,
 )
 
 object ConflictSolver {
 
     /**
-     * Number of *distinct lab schedules* a subject offers, i.e. how many genuinely different
-     * choices exist for it. Lab groups that share the exact same (day, start, end) signature
-     * collapse into one, matching how [findSolutions] builds its candidates.
+     * Number of *distinct lab schedules* a subject offers, i.e. how many genuinely different choices exist for it. Lab
+     * groups that share the exact same (day, start, end) signature collapse into one, matching how [findSolutions]
+     * builds its candidates.
      *
-     * Read-only helper for display filtering — [findSolutions] intentionally keeps using its own
-     * name-based counts, since those also decide how a subject's slots are partitioned.
+     * Read-only helper for display filtering — [findSolutions] intentionally keeps using its own name-based counts,
+     * since those also decide how a subject's slots are partitioned.
      */
     fun labVariantCount(subjectWithSlots: SubjectWithSlots): Int {
-        val labGroups = subjectWithSlots.slots
-            .filter { it.entryType == EntryType.LAB }
-            .mapNotNull { slot -> slot.labGroupName?.takeIf(String::isNotBlank)?.let { it to slot } }
-            .groupBy({ it.first }, { it.second })
+        val labGroups =
+            subjectWithSlots.slots
+                .filter { it.entryType == EntryType.LAB }
+                .mapNotNull { slot -> slot.labGroupName?.takeIf(String::isNotBlank)?.let { it to slot } }
+                .groupBy({ it.first }, { it.second })
 
         return labGroups.values
             .map { slots -> slots.map { it.dayOfWeek to (it.startTime to it.endTime) }.sortedBy { it.first } }
@@ -41,37 +42,43 @@ object ConflictSolver {
     }
 
     /**
-     * Generates and ranks possible schedule solutions by selecting one lab variant per subject.
-     * Fully supports curricula with 0 labs (pure lecture mode), 1 lab per subject, or mixed faculties.
+     * Generates and ranks possible schedule solutions by selecting one lab variant per subject. Fully supports
+     * curricula with 0 labs (pure lecture mode), 1 lab per subject, or mixed faculties.
      */
     fun findSolutions(subjects: List<SubjectWithSlots>): List<ScheduleSolution> {
         if (subjects.isEmpty()) return emptyList()
 
         // 1. Separate subjects into those with choices (unpinned with >1 lab group) and fixed ones.
         val subjectsWithChoices = subjects.filter { s ->
-            !s.subject.isDummy && s.subject.selectedLabGroup == null && run {
-                val labGroupCount = s.slots
-                    .filter { it.entryType == EntryType.LAB }
-                    .mapNotNull { it.labGroupName?.takeIf(String::isNotBlank) }
-                    .distinct()
-                    .size
-                labGroupCount > 1
-            }
+            !s.subject.isDummy &&
+                s.subject.selectedLabGroup == null &&
+                run {
+                    val labGroupCount =
+                        s.slots
+                            .filter { it.entryType == EntryType.LAB }
+                            .mapNotNull { it.labGroupName?.takeIf(String::isNotBlank) }
+                            .distinct()
+                            .size
+                    labGroupCount > 1
+                }
         }
-        
+
         val fixedSlots = subjects.flatMap { s ->
             val pinnedGroup = s.subject.selectedLabGroup
             if (pinnedGroup != null) {
                 // If a lab group is pinned/locked, include Theory slots AND only slots of the pinned Lab group
-                s.slots.filter { 
-                    it.entryType == EntryType.THEORY || it.labGroupName == pinnedGroup 
-                }.map { s.subject to it }
+                s.slots
+                    .filter {
+                        it.entryType == EntryType.THEORY || it.labGroupName == pinnedGroup
+                    }
+                    .map { s.subject to it }
             } else {
-                val labGroupCount = s.slots
-                    .filter { it.entryType == EntryType.LAB }
-                    .mapNotNull { it.labGroupName?.takeIf(String::isNotBlank) }
-                    .distinct()
-                    .size
+                val labGroupCount =
+                    s.slots
+                        .filter { it.entryType == EntryType.LAB }
+                        .mapNotNull { it.labGroupName?.takeIf(String::isNotBlank) }
+                        .distinct()
+                        .size
 
                 if (labGroupCount <= 1) {
                     // All slots for this subject are "fixed" (Theory or the only Lab group)
@@ -83,24 +90,29 @@ object ConflictSolver {
             }
         }
 
-        val pinnedLabSelections = subjects.mapNotNull { s ->
-            val group = s.subject.selectedLabGroup
-            if (group != null) {
-                s.subject.id to listOf(group)
-            } else null
-        }.toMap()
+        val pinnedLabSelections =
+            subjects
+                .mapNotNull { s ->
+                    val group = s.subject.selectedLabGroup
+                    if (group != null) {
+                        s.subject.id to listOf(group)
+                    } else null
+                }
+                .toMap()
 
         // 2. Generate Cartesian product of UNIQUE lab schedules for unpinned subjects
         val choices = subjectsWithChoices.map { s ->
-            val labGroups = s.slots
-                .filter { it.entryType == EntryType.LAB }
-                .mapNotNull { slot -> slot.labGroupName?.takeIf(String::isNotBlank)?.let { it to slot } }
-                .groupBy({ it.first }, { it.second })
-            
+            val labGroups =
+                s.slots
+                    .filter { it.entryType == EntryType.LAB }
+                    .mapNotNull { slot -> slot.labGroupName?.takeIf(String::isNotBlank)?.let { it to slot } }
+                    .groupBy({ it.first }, { it.second })
+
             // Group lab group entries by their schedule signature
-            val scheduleToEntries = labGroups.entries.groupBy { entry ->
-                entry.value.map { it.dayOfWeek to (it.startTime to it.endTime) }.sortedBy { it.first }
-            }
+            val scheduleToEntries =
+                labGroups.entries.groupBy { entry ->
+                    entry.value.map { it.dayOfWeek to (it.startTime to it.endTime) }.sortedBy { it.first }
+                }
 
             scheduleToEntries.values.map { equivalentEntries ->
                 val groupNames = equivalentEntries.map { it.key }
@@ -121,7 +133,7 @@ object ConflictSolver {
                 val subject = subjectsById[comb.first] ?: return@flatMap emptyList()
                 comb.second.second.map { slot -> subject to slot }
             }
-            
+
             val totalSlots = fixedSlots + chosenLabSlots
             evaluateSolution(labSelections, totalSlots)
         }
@@ -137,21 +149,21 @@ object ConflictSolver {
 
     private fun evaluateSolution(
         labSelections: Map<Long, List<String>>,
-        slots: List<Pair<Subject, ClassSlot>>
+        slots: List<Pair<Subject, ClassSlot>>,
     ): ScheduleSolution {
         var overlapsCount = 0
         var theoryOverlapsCount = 0
         val overlappingSlotIds = mutableSetOf<Long>()
         val evaluationSlots = slots.filter { !it.first.isDummy }
         val slotsByDay = evaluationSlots.groupBy { it.second.dayOfWeek }
-        
+
         var totalGapMinutes = 0
         var activeDays = 0
 
         slotsByDay.forEach { (_, daySlots) ->
             activeDays++
             val sortedSlots = daySlots.sortedBy { it.second.startTime }
-            
+
             // Check overlaps
             for (i in sortedSlots.indices) {
                 for (j in i + 1 until sortedSlots.size) {
@@ -159,10 +171,14 @@ object ConflictSolver {
                     val pair2 = sortedSlots[j]
                     val s1 = pair1.second
                     val s2 = pair2.second
-                    
-                    if (!s1.isIgnored && !s2.isIgnored && 
-                        pair1.first.semester == pair2.first.semester &&
-                        s1.startTime < s2.endTime && s2.startTime < s1.endTime) {
+
+                    if (
+                        !s1.isIgnored &&
+                            !s2.isIgnored &&
+                            pair1.first.semester == pair2.first.semester &&
+                            s1.startTime < s2.endTime &&
+                            s2.startTime < s1.endTime
+                    ) {
                         val isTheoryTheory = s1.entryType == EntryType.THEORY && s2.entryType == EntryType.THEORY
                         if (isTheoryTheory) {
                             theoryOverlapsCount++
@@ -200,7 +216,7 @@ object ConflictSolver {
             overlappingSlotIds = overlappingSlotIds,
             freeDaysCount = 5 - activeDays, // Assuming 5-day week
             compactnessScore = compactnessScore,
-            totalSlots = slots
+            totalSlots = slots,
         )
     }
 

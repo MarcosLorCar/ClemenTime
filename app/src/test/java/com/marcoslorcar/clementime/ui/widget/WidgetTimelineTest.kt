@@ -2,22 +2,25 @@ package com.marcoslorcar.clementime.ui.widget
 
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.Subject
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class WidgetTimelineTest {
-    private val subject = Subject(id = 1, code = "IPO", name = "Interacción Persona-Ordenador", color = 0, isActive = true)
+    private val subject =
+        Subject(id = 1, code = "IPO", name = "Interacción Persona-Ordenador", color = 0, isActive = true)
 
-    private fun lesson(start: String, end: String) = subject to ClassSlot(
-        subjectId = subject.id,
-        dayOfWeek = DayOfWeek.MONDAY,
-        startTime = LocalTime.parse(start),
-        endTime = LocalTime.parse(end)
-    )
+    private fun lesson(start: String, end: String) =
+        subject to
+            ClassSlot(
+                subjectId = subject.id,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.parse(start),
+                endTime = LocalTime.parse(end),
+            )
 
     @Test
     fun longGapPreservesDurationAndHasNoLeadingOrTrailingSpace() {
@@ -46,9 +49,8 @@ class WidgetTimelineTest {
     @Test
     fun emptyDaysAndAdjacentOrOverlappingLessonsHaveNoGaps() {
         assertTrue(buildTimelineSegments(emptyList()).isEmpty())
-        val segments = buildTimelineSegments(
-            listOf(lesson("08:30", "10:00"), lesson("09:00", "10:30"), lesson("10:30", "11:00"))
-        )
+        val segments =
+            buildTimelineSegments(listOf(lesson("08:30", "10:00"), lesson("09:00", "10:30"), lesson("10:30", "11:00")))
         assertEquals(2, segments.size)
         val first = segments.first() as WidgetTimelineSegment.ClusterSegment
         assertEquals(2, first.cluster.columns.size)

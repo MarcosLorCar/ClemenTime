@@ -11,15 +11,16 @@ import java.time.LocalTime
 
 @Entity(
     tableName = "exams",
-    foreignKeys = [
-        ForeignKey(
-            entity = Subject::class,
-            parentColumns = ["id"],
-            childColumns = ["subjectId"],
-            onDelete = ForeignKey.CASCADE
-        )
-    ],
-    indices = [Index("subjectId"), Index(value = ["subjectId", "remoteKey"], unique = true)]
+    foreignKeys =
+        [
+            ForeignKey(
+                entity = Subject::class,
+                parentColumns = ["id"],
+                childColumns = ["subjectId"],
+                onDelete = ForeignKey.CASCADE,
+            )
+        ],
+    indices = [Index("subjectId"), Index(value = ["subjectId", "remoteKey"], unique = true)],
 )
 data class Exam(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -31,11 +32,11 @@ data class Exam(
     @ColumnInfo(defaultValue = "''") val notes: String = "",
     val isFromRemote: Boolean = false,
     val remoteKey: String? = null,
-    @ColumnInfo(defaultValue = "0") val isHidden: Boolean = false
+    @ColumnInfo(defaultValue = "0") val isHidden: Boolean = false,
 )
 
 data class ExamWithSubject(
     @Embedded val exam: Exam,
     val subjectName: String,
-    val subjectColor: Int
+    val subjectColor: Int,
 )

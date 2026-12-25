@@ -70,7 +70,7 @@ import java.time.LocalTime
 fun AddEditSubjectScreen(
     onBack: () -> Unit,
     onNavigateToSchedule: (DayOfWeek, Long?) -> Unit,
-    viewModel: AddEditSubjectViewModel = hiltViewModel()
+    viewModel: AddEditSubjectViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -108,7 +108,7 @@ fun AddEditSubjectScreen(
         onDismissDeleteOriginalPrompt = viewModel::dismissDeleteOriginalPrompt,
         onSaveManualExam = viewModel::saveManualExam,
         onDeleteManualExam = viewModel::deleteManualExam,
-        onSetRemoteExamHidden = viewModel::setRemoteExamHidden
+        onSetRemoteExamHidden = viewModel::setRemoteExamHidden,
     )
 }
 
@@ -142,69 +142,96 @@ fun AddEditSubjectContent(
     onDismissDeleteOriginalPrompt: () -> Unit = {},
     onSaveManualExam: (ExamDraft) -> Unit = {},
     onDeleteManualExam: (Long) -> Unit = {},
-    onSetRemoteExamHidden: (Long, Boolean) -> Unit = { _, _ -> }
+    onSetRemoteExamHidden: (Long, Boolean) -> Unit = { _, _ -> },
 ) {
     val scrollState = rememberScrollState()
     var showNotesSheet by remember { mutableStateOf(false) }
     var showManualLabTooltip by remember { mutableStateOf(false) }
     var examSheetTarget by remember { mutableStateOf<ExamSheetTarget?>(null) }
 
-    val labGroups = remember(uiState.slots) {
-        uiState.slots.filter { it.entryType == com.marcoslorcar.clementime.data.EntryType.LAB }
-            .mapNotNull { it.labGroupName }
-            .distinct()
-            .sorted()
-    }
-
-    val previewSlots = remember(uiState.slots, uiState.subjectId, uiState.code, uiState.name, uiState.color, uiState.isActive, uiState.semester, uiState.selectedLabGroup, uiState.isEditMode) {
-        val subject = Subject(
-            id = uiState.subjectId ?: 0L,
-            code = uiState.code,
-            name = uiState.name,
-            color = uiState.color,
-            isActive = uiState.isActive,
-            semester = uiState.semester
-        )
-        
-        uiState.slots.mapNotNull { uiModel ->
-            val entity = uiModel.toEntity(subject.id)
-            if (entity != null) {
-                // If not in edit mode and a lab group is selected, filter
-                if (!uiState.isEditMode && uiState.selectedLabGroup != null && entity.entryType == com.marcoslorcar.clementime.data.EntryType.LAB) {
-                    if (entity.labGroupName == uiState.selectedLabGroup) subject to entity else null
-                } else if (!uiState.isEditMode && labGroups.size == 1 && entity.entryType == com.marcoslorcar.clementime.data.EntryType.LAB) {
-                     subject to entity
-                } else {
-                    subject to entity
-                }
-            } else null
+    val labGroups =
+        remember(uiState.slots) {
+            uiState.slots
+                .filter { it.entryType == com.marcoslorcar.clementime.data.EntryType.LAB }
+                .mapNotNull { it.labGroupName }
+                .distinct()
+                .sorted()
         }
-    }
 
-    val filePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        uri?.let {
-            onAddAttachedFileUri(it)
+    val previewSlots =
+        remember(
+            uiState.slots,
+            uiState.subjectId,
+            uiState.code,
+            uiState.name,
+            uiState.color,
+            uiState.isActive,
+            uiState.semester,
+            uiState.selectedLabGroup,
+            uiState.isEditMode,
+        ) {
+            val subject =
+                Subject(
+                    id = uiState.subjectId ?: 0L,
+                    code = uiState.code,
+                    name = uiState.name,
+                    color = uiState.color,
+                    isActive = uiState.isActive,
+                    semester = uiState.semester,
+                )
+
+            uiState.slots.mapNotNull { uiModel ->
+                val entity = uiModel.toEntity(subject.id)
+                if (entity != null) {
+                    // If not in edit mode and a lab group is selected, filter
+                    if (
+                        !uiState.isEditMode &&
+                            uiState.selectedLabGroup != null &&
+                            entity.entryType == com.marcoslorcar.clementime.data.EntryType.LAB
+                    ) {
+                        if (entity.labGroupName == uiState.selectedLabGroup) subject to entity else null
+                    } else if (
+                        !uiState.isEditMode &&
+                            labGroups.size == 1 &&
+                            entity.entryType == com.marcoslorcar.clementime.data.EntryType.LAB
+                    ) {
+                        subject to entity
+                    } else {
+                        subject to entity
+                    }
+                } else null
+            }
         }
-    }
+
+    val filePickerLauncher =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            uri?.let {
+                onAddAttachedFileUri(it)
+            }
+        }
 
     Scaffold(
         topBar = {
             ClemenTimeTopBar(
-                title = stringResource(if (uiState.isNewSubject) R.string.add_subject_title else if (uiState.isEditMode) R.string.edit_subject_title else R.string.view_subject_title),
+                title =
+                    stringResource(
+                        if (uiState.isNewSubject) R.string.add_subject_title
+                        else if (uiState.isEditMode) R.string.edit_subject_title else R.string.view_subject_title
+                    ),
                 onNavigateBack = onBack,
                 actions = {
                     if (uiState.isEditMode) {
                         TextButton(
                             onClick = onSaveSubject,
-                            enabled = uiState.canSave
+                            enabled = uiState.canSave,
                         ) {
                             Text(
                                 text = stringResource(R.string.save_button),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (uiState.canSave) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                color =
+                                    if (uiState.canSave) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
                             )
                         }
                     } else {
@@ -212,7 +239,7 @@ fun AddEditSubjectContent(
                             Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit_subject))
                         }
                     }
-                }
+                },
             )
         },
         floatingActionButton = {
@@ -220,18 +247,14 @@ fun AddEditSubjectContent(
                 ExtendedFloatingActionButton(
                     onClick = onAddSlot,
                     icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.add_slot_button)) }
+                    text = { Text(stringResource(R.string.add_slot_button)) },
                 )
             }
-        }
+        },
     ) { padding ->
         Column(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(scrollState).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SubjectBasicDetailsCard(
                 code = uiState.code,
@@ -246,7 +269,7 @@ fun AddEditSubjectContent(
                 onUpdateColor = onUpdateColor,
                 onUpdateSemester = onUpdateSemester,
                 onUpdateActive = onUpdateActive,
-                showActiveToggle = !uiState.isNewSubject
+                showActiveToggle = !uiState.isNewSubject,
             )
 
             if (previewSlots.isNotEmpty()) {
@@ -254,9 +277,7 @@ fun AddEditSubjectContent(
                     slots = previewSlots,
                     startTime = uiState.dayStartTime,
                     endTime = uiState.dayEndTime,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(150.dp)
+                    modifier = Modifier.fillMaxWidth().height(150.dp),
                 )
             }
 
@@ -264,7 +285,7 @@ fun AddEditSubjectContent(
                 SubjectNotesAndFilesSummary(
                     notesText = uiState.notesText,
                     attachedFiles = uiState.attachedFiles,
-                    onClick = { showNotesSheet = true }
+                    onClick = { showNotesSheet = true },
                 )
             }
 
@@ -274,20 +295,20 @@ fun AddEditSubjectContent(
                         Text(
                             text = stringResource(R.string.lab_group_label),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
                         IconButton(
-                            onClick = { 
+                            onClick = {
                                 showManualLabTooltip = true
-                                onMarkLabTooltipSeen() 
+                                onMarkLabTooltipSeen()
                             },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(24.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.HelpOutline,
                                 contentDescription = stringResource(R.string.content_description_help),
                                 modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -295,19 +316,19 @@ fun AddEditSubjectContent(
                     OnboardingTooltip(
                         text = stringResource(R.string.tooltip_lab_selection_desc),
                         title = stringResource(R.string.tooltip_lab_selection_title),
-                        show = (uiState.onboardingTooltipsEnabled && !uiState.hasSeenLabSelectionTooltip) || showManualLabTooltip,
+                        show =
+                            (uiState.onboardingTooltipsEnabled && !uiState.hasSeenLabSelectionTooltip) ||
+                                showManualLabTooltip,
                         onDismiss = {
                             onMarkLabTooltipSeen()
                             showManualLabTooltip = false
-                        }
+                        },
                     ) {
                         val labRowState = rememberLazyListState()
                         LazyRow(
                             state = labRowState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fadingEdges(labRowState, horizontal = true),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.fillMaxWidth().fadingEdges(labRowState, horizontal = true),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             items(labGroups, key = { it }) { group ->
                                 val isSelected = uiState.selectedLabGroup == group
@@ -327,10 +348,10 @@ fun AddEditSubjectContent(
                                         Icon(
                                             imageVector = if (active) Icons.Default.Lock else Icons.Default.LockOpen,
                                             contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(16.dp),
                                         )
                                     },
-                                    modifier = Modifier.alpha(if (isOnlyOption) 0.6f else 1f)
+                                    modifier = Modifier.alpha(if (isOnlyOption) 0.6f else 1f),
                                 )
                             }
                         }
@@ -342,15 +363,13 @@ fun AddEditSubjectContent(
                 text = stringResource(R.string.class_slots_header, uiState.slots.size),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp),
             )
 
             if (uiState.slots.isEmpty()) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     if (uiState.isEditMode) {
                         TextButton(onClick = onAddSlot) {
@@ -362,16 +381,18 @@ fun AddEditSubjectContent(
                         Text(
                             text = stringResource(R.string.no_slots_assigned),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             } else {
                 uiState.slots.forEachIndexed { index, slot ->
-                    val shouldShow = uiState.isEditMode || uiState.selectedLabGroup == null || 
-                                     slot.entryType == com.marcoslorcar.clementime.data.EntryType.THEORY ||
-                                     slot.labGroupName == uiState.selectedLabGroup ||
-                                     labGroups.size == 1
+                    val shouldShow =
+                        uiState.isEditMode ||
+                            uiState.selectedLabGroup == null ||
+                            slot.entryType == com.marcoslorcar.clementime.data.EntryType.THEORY ||
+                            slot.labGroupName == uiState.selectedLabGroup ||
+                            labGroups.size == 1
 
                     if (shouldShow) {
                         ClassSlotItemCard(
@@ -383,7 +404,7 @@ fun AddEditSubjectContent(
                             onGoToSchedule = { day, id -> onNavigateToSchedule(day, id) },
                             onDuplicate = { onDuplicateSlot(index) },
                             onDelete = { onDeleteSlot(index) },
-                            isEditMode = uiState.isEditMode
+                            isEditMode = uiState.isEditMode,
                         )
                     }
                 }
@@ -394,17 +415,18 @@ fun AddEditSubjectContent(
                 SubjectExamsSection(
                     exams = uiState.exams,
                     onExamClick = { exam ->
-                        examSheetTarget = ExamSheetTarget.Detail(
-                            ExamWithSubject(
-                                exam = exam,
-                                subjectName = uiState.name,
-                                subjectColor = uiState.color
+                        examSheetTarget =
+                            ExamSheetTarget.Detail(
+                                ExamWithSubject(
+                                    exam = exam,
+                                    subjectName = uiState.name,
+                                    subjectColor = uiState.color,
+                                )
                             )
-                        )
                     },
                     onAddExam = { examSheetTarget = ExamSheetTarget.Editor(null) },
                     onRestoreExam = { examId -> onSetRemoteExamHidden(examId, false) },
-                    modifier = Modifier.padding(top = 8.dp)
+                    modifier = Modifier.padding(top = 8.dp),
                 )
             }
 
@@ -413,26 +435,34 @@ fun AddEditSubjectContent(
     }
 
     if (uiState.isSlotEditorOpen) {
-        val editingSlot = uiState.editingSlotIndex?.let { uiState.slots.getOrNull(it) }
-            ?: ClassSlotUiModel(
-                subjectId = uiState.subjectId ?: 0L,
-                dayOfWeek = uiState.slots.lastOrNull()?.dayOfWeek ?: DayOfWeek.MONDAY,
-                classroom = uiState.slots.lastOrNull()?.classroom,
-                labGroupName = uiState.slots.lastOrNull()?.labGroupName,
-                entryType = uiState.slots.lastOrNull()?.entryType ?: com.marcoslorcar.clementime.data.EntryType.THEORY,
-                professor = uiState.slots.lastOrNull()?.professor
-            )
+        val editingSlot =
+            uiState.editingSlotIndex?.let { uiState.slots.getOrNull(it) }
+                ?: ClassSlotUiModel(
+                    subjectId = uiState.subjectId ?: 0L,
+                    dayOfWeek = uiState.slots.lastOrNull()?.dayOfWeek ?: DayOfWeek.MONDAY,
+                    classroom = uiState.slots.lastOrNull()?.classroom,
+                    labGroupName = uiState.slots.lastOrNull()?.labGroupName,
+                    entryType =
+                        uiState.slots.lastOrNull()?.entryType ?: com.marcoslorcar.clementime.data.EntryType.THEORY,
+                    professor = uiState.slots.lastOrNull()?.professor,
+                )
 
         SlotEditBottomSheet(
             initialSlot = editingSlot,
             onDismiss = onCloseSlotEditor,
             onSaveSlot = onSaveSlotFromEditor,
-            onDelete = if (uiState.isEditMode) {
-                uiState.editingSlotIndex?.let { index -> { onDeleteSlot(index); onCloseSlotEditor() } }
-            } else null,
+            onDelete =
+                if (uiState.isEditMode) {
+                    uiState.editingSlotIndex?.let { index ->
+                        {
+                            onDeleteSlot(index)
+                            onCloseSlotEditor()
+                        }
+                    }
+                } else null,
             isReadOnly = !uiState.isEditMode,
             onSwitchToEditMode = onToggleEditMode,
-            defaultDurationMinutes = uiState.defaultDurationMinutes
+            defaultDurationMinutes = uiState.defaultDurationMinutes,
         )
     }
 
@@ -449,15 +479,18 @@ fun AddEditSubjectContent(
                 if (!uiState.isEditMode) {
                     onSaveSubjectWithoutExit()
                 }
-            }
+            },
         )
     }
 
-    val savedSubjectOption = remember(uiState.subjectId, uiState.isNewSubject, uiState.name, uiState.color) {
-        uiState.subjectId?.takeIf { !uiState.isNewSubject && it > 0L }?.let { id ->
-            listOf(ExamSubjectOption(id = id, name = uiState.name, color = uiState.color))
-        } ?: emptyList()
-    }
+    val savedSubjectOption =
+        remember(uiState.subjectId, uiState.isNewSubject, uiState.name, uiState.color) {
+            uiState.subjectId
+                ?.takeIf { !uiState.isNewSubject && it > 0L }
+                ?.let { id ->
+                    listOf(ExamSubjectOption(id = id, name = uiState.name, color = uiState.color))
+                } ?: emptyList()
+        }
 
     if (savedSubjectOption.isNotEmpty()) {
         ExamSheetHost(
@@ -467,7 +500,7 @@ fun AddEditSubjectContent(
             onTargetChange = { examSheetTarget = it },
             onSaveExam = onSaveManualExam,
             onDeleteExam = onDeleteManualExam,
-            onHideExam = { examId -> onSetRemoteExamHidden(examId, true) }
+            onHideExam = { examId -> onSetRemoteExamHidden(examId, true) },
         )
     }
 
@@ -480,7 +513,7 @@ fun AddEditSubjectContent(
                 TextButton(onClick = onConfirmDeleteOriginal) {
                     Text(
                         text = stringResource(R.string.delete_original_button),
-                        color = MaterialTheme.colorScheme.error
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
             },
@@ -488,7 +521,7 @@ fun AddEditSubjectContent(
                 TextButton(onClick = onDismissDeleteOriginalPrompt) {
                     Text(stringResource(R.string.keep_original_button))
                 }
-            }
+            },
         )
     }
 }
@@ -498,14 +531,20 @@ fun AddEditSubjectContent(
 fun AddEditSubjectContentPreview() {
     ClemenTimeTheme {
         AddEditSubjectContent(
-            uiState = AddEditSubjectUiState(
-                name = "Mathematics",
-                code = "MATH101",
-                color = Color.Blue.toArgb(),
-                slots = listOf(
-                    ClassSlotUiModel(dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(8, 0), endTime = LocalTime.of(10, 0))
-                )
-            ),
+            uiState =
+                AddEditSubjectUiState(
+                    name = "Mathematics",
+                    code = "MATH101",
+                    color = Color.Blue.toArgb(),
+                    slots =
+                        listOf(
+                            ClassSlotUiModel(
+                                dayOfWeek = DayOfWeek.MONDAY,
+                                startTime = LocalTime.of(8, 0),
+                                endTime = LocalTime.of(10, 0),
+                            )
+                        ),
+                ),
             onBack = {},
             onNavigateToSchedule = { _, _ -> },
             onUpdateCode = {},
@@ -522,7 +561,7 @@ fun AddEditSubjectContentPreview() {
             onToggleEditMode = {},
             onOpenSlotEditor = {},
             onCloseSlotEditor = {},
-            onSaveSlotFromEditor = {}
+            onSaveSlotFromEditor = {},
         )
     }
 }

@@ -45,23 +45,24 @@ private fun StoreScreenShell(
     darkTheme: Boolean,
     isTablet: Boolean = false,
     selectedTheme: String = "clementine",
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     ClemenTimeTheme(
         darkTheme = darkTheme,
         dynamicColor = false,
-        selectedTheme = selectedTheme
+        selectedTheme = selectedTheme,
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
+            color = MaterialTheme.colorScheme.background,
         ) {
             NavigationSuiteScaffold(
-                layoutType = if (isTablet) {
-                    NavigationSuiteType.NavigationRail
-                } else {
-                    NavigationSuiteType.NavigationBar
-                },
+                layoutType =
+                    if (isTablet) {
+                        NavigationSuiteType.NavigationRail
+                    } else {
+                        NavigationSuiteType.NavigationBar
+                    },
                 navigationSuiteItems = {
                     item(
                         selected = selectedTabIndex == 0,
@@ -69,10 +70,10 @@ private fun StoreScreenShell(
                         icon = {
                             Icon(
                                 imageVector = if (selectedTabIndex == 0) ViewWeekFilled else ViewWeekOutlined,
-                                contentDescription = stringResource(R.string.schedule_screen_title)
+                                contentDescription = stringResource(R.string.schedule_screen_title),
                             )
                         },
-                        label = { Text(stringResource(R.string.schedule_screen_title)) }
+                        label = { Text(stringResource(R.string.schedule_screen_title)) },
                     )
                     item(
                         selected = selectedTabIndex == 1,
@@ -80,10 +81,10 @@ private fun StoreScreenShell(
                         icon = {
                             Icon(
                                 imageVector = if (selectedTabIndex == 1) Icons.Filled.School else Icons.Outlined.School,
-                                contentDescription = stringResource(R.string.subjects_screen_title)
+                                contentDescription = stringResource(R.string.subjects_screen_title),
                             )
                         },
-                        label = { Text(stringResource(R.string.subjects_screen_title)) }
+                        label = { Text(stringResource(R.string.subjects_screen_title)) },
                     )
                     item(
                         selected = selectedTabIndex == 2,
@@ -91,12 +92,12 @@ private fun StoreScreenShell(
                         icon = {
                             Icon(
                                 imageVector = if (selectedTabIndex == 2) PageInfoFilled else PageInfoOutlined,
-                                contentDescription = stringResource(R.string.more_screen_title)
+                                contentDescription = stringResource(R.string.more_screen_title),
                             )
                         },
-                        label = { Text(stringResource(R.string.more_screen_title)) }
+                        label = { Text(stringResource(R.string.more_screen_title)) },
                     )
-                }
+                },
             ) {
                 content()
             }
@@ -110,23 +111,24 @@ private fun ScheduleShot(
     darkTheme: Boolean,
     highContrast: Boolean = false,
     selectedTheme: String = "clementine",
-    isTablet: Boolean = false
+    isTablet: Boolean = false,
 ) {
     val fixtures = remember(isSpanish) { StoreScreenshotFixtures.build(isSpanish) }
-    val state = remember(fixtures, highContrast) {
-        StoreScreenshotFixtures.scheduleState(fixtures, highContrast = highContrast)
-    }
+    val state =
+        remember(fixtures, highContrast) {
+            StoreScreenshotFixtures.scheduleState(fixtures, highContrast = highContrast)
+        }
     StoreScreenShell(
         selectedTabIndex = 0,
         darkTheme = darkTheme,
         isTablet = isTablet,
-        selectedTheme = selectedTheme
+        selectedTheme = selectedTheme,
     ) {
         ScheduleContent(
             uiState = state,
             onChangeTab = {},
             onNavigateToImport = {},
-            onNavigateToConflictResolver = {}
+            onNavigateToConflictResolver = {},
         )
     }
 }
@@ -137,24 +139,25 @@ private fun ExamsShot(
     darkTheme: Boolean,
     viewMode: ExamViewMode,
     selectedTheme: String = "clementine",
-    isTablet: Boolean = false
+    isTablet: Boolean = false,
 ) {
     val fixtures = remember(isSpanish) { StoreScreenshotFixtures.build(isSpanish) }
-    val state = remember(fixtures, viewMode) {
-        StoreScreenshotFixtures.examsState(fixtures, viewMode = viewMode, highContrast = true)
-    }
+    val state =
+        remember(fixtures, viewMode) {
+            StoreScreenshotFixtures.examsState(fixtures, viewMode = viewMode, highContrast = true)
+        }
     StoreScreenShell(
         selectedTabIndex = 1,
         darkTheme = darkTheme,
         isTablet = isTablet,
-        selectedTheme = selectedTheme
+        selectedTheme = selectedTheme,
     ) {
         SubjectsContent(
             uiState = state,
             onEvent = {},
             onNavigateToAddEditSubject = {},
             onNavigateToSchedule = { _, _ -> },
-            onNavigateToImport = {}
+            onNavigateToImport = {},
         )
     }
 }
@@ -163,33 +166,29 @@ private fun ExamsShot(
 private fun LabOptimizerShot(
     isSpanish: Boolean,
     darkTheme: Boolean,
-    selectedTheme: String = "clementine"
+    selectedTheme: String = "clementine",
 ) {
     val fixtures = remember(isSpanish) { StoreScreenshotFixtures.build(isSpanish) }
     ClemenTimeTheme(
         darkTheme = darkTheme,
         dynamicColor = false,
-        selectedTheme = selectedTheme
+        selectedTheme = selectedTheme,
     ) {
         Scaffold(
             topBar = {
                 ClemenTimeTopBar(
                     title = stringResource(R.string.conflict_resolver_title),
-                    onNavigateBack = {}
+                    onNavigateBack = {},
                 )
             }
         ) { innerPadding ->
-            Surface(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
+            Surface(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                 SolutionsSheetContent(
                     solutions = fixtures.optimizerSolutions,
                     subjects = fixtures.optimizerSubjects,
                     onSelectSolution = {},
                     onboardingTooltipsEnabled = false,
-                    hasSeenApplyTooltip = true
+                    hasSeenApplyTooltip = true,
                 )
             }
         }
@@ -200,13 +199,13 @@ private fun LabOptimizerShot(
 private fun FacultyCatalogShot(
     isSpanish: Boolean,
     darkTheme: Boolean,
-    selectedTheme: String = "espresso"
+    selectedTheme: String = "espresso",
 ) {
     val fixtures = remember(isSpanish) { StoreScreenshotFixtures.build(isSpanish) }
     ClemenTimeTheme(
         darkTheme = darkTheme,
         dynamicColor = false,
-        selectedTheme = selectedTheme
+        selectedTheme = selectedTheme,
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
             ImportLibraryContent(
@@ -217,7 +216,7 @@ private fun FacultyCatalogShot(
                 onDeleteFileClick = {},
                 onSelectNewFileClick = {},
                 onUpdateSearchQuery = {},
-                onCreateSubjectClick = {}
+                onCreateSubjectClick = {},
             )
         }
     }
@@ -227,19 +226,19 @@ private fun FacultyCatalogShot(
 private fun ScheduleDiffShot(
     isSpanish: Boolean,
     darkTheme: Boolean,
-    selectedTheme: String = "grape"
+    selectedTheme: String = "grape",
 ) {
     val fixtures = remember(isSpanish) { StoreScreenshotFixtures.build(isSpanish) }
     ClemenTimeTheme(
         darkTheme = darkTheme,
         dynamicColor = false,
-        selectedTheme = selectedTheme
+        selectedTheme = selectedTheme,
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
             ScheduleDiffSheetContent(
                 diffs = fixtures.slotDiffs,
                 onApply = {},
-                onIgnore = {}
+                onIgnore = {},
             )
         }
     }
@@ -249,13 +248,13 @@ private fun ScheduleDiffShot(
 private fun SubjectDetailsShot(
     isSpanish: Boolean,
     darkTheme: Boolean,
-    selectedTheme: String = "matcha"
+    selectedTheme: String = "matcha",
 ) {
     val fixtures = remember(isSpanish) { StoreScreenshotFixtures.build(isSpanish) }
     ClemenTimeTheme(
         darkTheme = darkTheme,
         dynamicColor = false,
-        selectedTheme = selectedTheme
+        selectedTheme = selectedTheme,
     ) {
         Surface(modifier = Modifier.fillMaxSize()) {
             AddEditSubjectContent(
@@ -276,7 +275,7 @@ private fun SubjectDetailsShot(
                 onToggleEditMode = {},
                 onOpenSlotEditor = {},
                 onCloseSlotEditor = {},
-                onSaveSlotFromEditor = {}
+                onSaveSlotFromEditor = {},
             )
         }
     }
@@ -288,31 +287,32 @@ private fun ThemesMoreShot(isSpanish: Boolean, darkTheme: Boolean) {
     StoreScreenShell(selectedTabIndex = 2, darkTheme = darkTheme, selectedTheme = "clementine") {
         MoreContent(
             uiState = fixtures.moreState,
-            actions = MoreActions(
-                onThemeChanged = {},
-                onLanguageChanged = {},
-                onToggleScrollableTabs = {},
-                onToggleShowNowLine = {},
-                onNowLineStyleChanged = {},
-                onToggleHighContrast = {},
-                onThemeSelected = {},
-                onDayStartTimeChanged = {},
-                onDayEndTimeChanged = {},
-                onGithubRepoUrlChanged = {},
-                onToggleOnboardingTooltips = {},
-                onExportData = { _, _, _ -> },
-                onPeriodConfigChanged = {},
-                onExportIcsBoundaries = { _, _, _, _ -> },
-                onSyncModeChanged = {},
-                onCheckUpdatesNow = {},
-                onDebugShowFcmStatus = {},
-                onDebugResetHashes = {},
-                onDebugSimulateDiff = {},
-                onDebugResetOnboarding = {},
-                onShowWhatsNew = {},
-                onDebugSimulateUpdate = {},
-                onImportClick = {}
-            )
+            actions =
+                MoreActions(
+                    onThemeChanged = {},
+                    onLanguageChanged = {},
+                    onToggleScrollableTabs = {},
+                    onToggleShowNowLine = {},
+                    onNowLineStyleChanged = {},
+                    onToggleHighContrast = {},
+                    onThemeSelected = {},
+                    onDayStartTimeChanged = {},
+                    onDayEndTimeChanged = {},
+                    onGithubRepoUrlChanged = {},
+                    onToggleOnboardingTooltips = {},
+                    onExportData = { _, _, _ -> },
+                    onPeriodConfigChanged = {},
+                    onExportIcsBoundaries = { _, _, _, _ -> },
+                    onSyncModeChanged = {},
+                    onCheckUpdatesNow = {},
+                    onDebugShowFcmStatus = {},
+                    onDebugResetHashes = {},
+                    onDebugSimulateDiff = {},
+                    onDebugResetOnboarding = {},
+                    onShowWhatsNew = {},
+                    onDebugSimulateUpdate = {},
+                    onImportClick = {},
+                ),
         )
     }
 }
@@ -331,32 +331,35 @@ fun PhoneEn01ScheduleDark() = ScheduleShot(isSpanish = false, darkTheme = true, 
 @PreviewTest
 @Preview(device = PHONE_SPEC, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true)
 @Composable
-fun PhoneEn02ScheduleHighContrast() = ScheduleShot(
-    isSpanish = false,
-    darkTheme = false,
-    highContrast = true,
-    selectedTheme = "matcha"
-)
+fun PhoneEn02ScheduleHighContrast() =
+    ScheduleShot(
+        isSpanish = false,
+        darkTheme = false,
+        highContrast = true,
+        selectedTheme = "matcha",
+    )
 
 @PreviewTest
 @Preview(device = PHONE_SPEC, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
-fun PhoneEn03ExamsCalendar() = ExamsShot(
-    isSpanish = false,
-    darkTheme = true,
-    viewMode = ExamViewMode.CALENDAR,
-    selectedTheme = "clementine"
-)
+fun PhoneEn03ExamsCalendar() =
+    ExamsShot(
+        isSpanish = false,
+        darkTheme = true,
+        viewMode = ExamViewMode.CALENDAR,
+        selectedTheme = "clementine",
+    )
 
 @PreviewTest
 @Preview(device = PHONE_SPEC, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true)
 @Composable
-fun PhoneEn04ExamsListLight() = ExamsShot(
-    isSpanish = false,
-    darkTheme = false,
-    viewMode = ExamViewMode.LIST,
-    selectedTheme = "blueberry"
-)
+fun PhoneEn04ExamsListLight() =
+    ExamsShot(
+        isSpanish = false,
+        darkTheme = false,
+        viewMode = ExamViewMode.LIST,
+        selectedTheme = "blueberry",
+    )
 
 @PreviewTest
 @Preview(device = PHONE_SPEC, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
@@ -400,32 +403,35 @@ fun PhoneEs01ScheduleDark() = ScheduleShot(isSpanish = true, darkTheme = true, s
 @PreviewTest
 @Preview(device = PHONE_SPEC, locale = "es", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true)
 @Composable
-fun PhoneEs02ScheduleHighContrast() = ScheduleShot(
-    isSpanish = true,
-    darkTheme = false,
-    highContrast = true,
-    selectedTheme = "matcha"
-)
+fun PhoneEs02ScheduleHighContrast() =
+    ScheduleShot(
+        isSpanish = true,
+        darkTheme = false,
+        highContrast = true,
+        selectedTheme = "matcha",
+    )
 
 @PreviewTest
 @Preview(device = PHONE_SPEC, locale = "es", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
-fun PhoneEs03ExamsCalendar() = ExamsShot(
-    isSpanish = true,
-    darkTheme = true,
-    viewMode = ExamViewMode.CALENDAR,
-    selectedTheme = "clementine"
-)
+fun PhoneEs03ExamsCalendar() =
+    ExamsShot(
+        isSpanish = true,
+        darkTheme = true,
+        viewMode = ExamViewMode.CALENDAR,
+        selectedTheme = "clementine",
+    )
 
 @PreviewTest
 @Preview(device = PHONE_SPEC, locale = "es", uiMode = Configuration.UI_MODE_NIGHT_NO, showBackground = true)
 @Composable
-fun PhoneEs04ExamsListLight() = ExamsShot(
-    isSpanish = true,
-    darkTheme = false,
-    viewMode = ExamViewMode.LIST,
-    selectedTheme = "blueberry"
-)
+fun PhoneEs04ExamsListLight() =
+    ExamsShot(
+        isSpanish = true,
+        darkTheme = false,
+        viewMode = ExamViewMode.LIST,
+        selectedTheme = "blueberry",
+    )
 
 @PreviewTest
 @Preview(device = PHONE_SPEC, locale = "es", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
@@ -464,61 +470,67 @@ fun PhoneEs10ThemesAndSync() = ThemesMoreShot(isSpanish = true, darkTheme = true
 @PreviewTest
 @Preview(device = TABLET_SPEC, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
-fun TabletEn01Schedule() = ScheduleShot(
-    isSpanish = false,
-    darkTheme = true,
-    highContrast = true,
-    selectedTheme = "clementine",
-    isTablet = true
-)
+fun TabletEn01Schedule() =
+    ScheduleShot(
+        isSpanish = false,
+        darkTheme = true,
+        highContrast = true,
+        selectedTheme = "clementine",
+        isTablet = true,
+    )
 
 @PreviewTest
 @Preview(device = TABLET_SPEC, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
-fun TabletEn02ExamsCalendar() = ExamsShot(
-    isSpanish = false,
-    darkTheme = true,
-    viewMode = ExamViewMode.CALENDAR,
-    selectedTheme = "clementine",
-    isTablet = true
-)
+fun TabletEn02ExamsCalendar() =
+    ExamsShot(
+        isSpanish = false,
+        darkTheme = true,
+        viewMode = ExamViewMode.CALENDAR,
+        selectedTheme = "clementine",
+        isTablet = true,
+    )
 
 @PreviewTest
 @Preview(device = TABLET_SPEC, locale = "en", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
-fun TabletEn03LabOptimizer() = LabOptimizerShot(
-    isSpanish = false,
-    darkTheme = true,
-    selectedTheme = "blueberry"
-)
+fun TabletEn03LabOptimizer() =
+    LabOptimizerShot(
+        isSpanish = false,
+        darkTheme = true,
+        selectedTheme = "blueberry",
+    )
 
 @PreviewTest
 @Preview(device = TABLET_SPEC, locale = "es", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
-fun TabletEs01Schedule() = ScheduleShot(
-    isSpanish = true,
-    darkTheme = true,
-    highContrast = true,
-    selectedTheme = "clementine",
-    isTablet = true
-)
+fun TabletEs01Schedule() =
+    ScheduleShot(
+        isSpanish = true,
+        darkTheme = true,
+        highContrast = true,
+        selectedTheme = "clementine",
+        isTablet = true,
+    )
 
 @PreviewTest
 @Preview(device = TABLET_SPEC, locale = "es", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
-fun TabletEs02ExamsCalendar() = ExamsShot(
-    isSpanish = true,
-    darkTheme = true,
-    viewMode = ExamViewMode.CALENDAR,
-    selectedTheme = "clementine",
-    isTablet = true
-)
+fun TabletEs02ExamsCalendar() =
+    ExamsShot(
+        isSpanish = true,
+        darkTheme = true,
+        viewMode = ExamViewMode.CALENDAR,
+        selectedTheme = "clementine",
+        isTablet = true,
+    )
 
 @PreviewTest
 @Preview(device = TABLET_SPEC, locale = "es", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
 @Composable
-fun TabletEs03LabOptimizer() = LabOptimizerShot(
-    isSpanish = true,
-    darkTheme = true,
-    selectedTheme = "blueberry"
-)
+fun TabletEs03LabOptimizer() =
+    LabOptimizerShot(
+        isSpanish = true,
+        darkTheme = true,
+        selectedTheme = "blueberry",
+    )

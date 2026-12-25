@@ -62,13 +62,14 @@ class FileUtilsTest {
         assertNull(deserialized[0].fileSizeBytes)
 
         // New item with fileSizeBytes
-        val newItem = AttachedFileItem(
-            id = "test-2",
-            name = "copied.pdf",
-            fileType = "PDF",
-            uriString = "/data/user/0/com.marcoslorcar.clementime/files/attachments/copied.pdf",
-            fileSizeBytes = 2048L
-        )
+        val newItem =
+            AttachedFileItem(
+                id = "test-2",
+                name = "copied.pdf",
+                fileType = "PDF",
+                uriString = "/data/user/0/com.marcoslorcar.clementime/files/attachments/copied.pdf",
+                fileSizeBytes = 2048L,
+            )
         val json = converters.fromAttachedFiles(listOf(newItem))
         val reDeserialized = converters.toAttachedFiles(json)
 

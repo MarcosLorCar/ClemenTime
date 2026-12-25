@@ -11,6 +11,8 @@ import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.LocalTime
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,8 +23,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalTime
-import javax.inject.Inject
 
 data class SubjectsUiState(
     val subjects: List<SubjectWithSlots> = emptyList(),
@@ -43,7 +43,7 @@ data class SubjectsUiState(
     val savedExamConvocatoria: String? = null,
     val isFacultyLinked: Boolean = false,
     val hasExamFeed: Boolean = false,
-    val examViewMode: ExamViewMode = ExamViewMode.CALENDAR
+    val examViewMode: ExamViewMode = ExamViewMode.CALENDAR,
 ) {
     val isInSelectionMode: Boolean
         get() = isSelectionModeForced || selectedSubjectIds.isNotEmpty()
@@ -64,46 +64,70 @@ data class SubjectsUiState(
         get() = filterExamsByConvocatoria(exams, examConvocatoriaFilter)
 
     val filteredSubjects: List<SubjectWithSlots>
-        get() = subjectsInSelectedSemester
-            .filter {
-                searchQuery.isBlank() ||
+        get() = subjectsInSelectedSemester.filter {
+            searchQuery.isBlank() ||
                 it.subject.name.contains(searchQuery, ignoreCase = true) ||
                 it.subject.code.contains(searchQuery, ignoreCase = true)
-            }
+        }
 }
 
 sealed interface SubjectsUiEvent {
     data class ToggleSubjectActive(val subjectId: Long, val isActive: Boolean) : SubjectsUiEvent
+
     data class DeleteSubject(val subjectId: Long) : SubjectsUiEvent
+
     data class SearchQueryChanged(val query: String) : SubjectsUiEvent
+
     object NukeAllSubjects : SubjectsUiEvent
+
     data class ToggleSubjectSelection(val subjectId: Long) : SubjectsUiEvent
+
     object ClearSelection : SubjectsUiEvent
+
     object DeleteSelectedSubjects : SubjectsUiEvent
+
     object EnterSelectionMode : SubjectsUiEvent
+
     data class ToggleGroupSelection(val subjectIds: List<Long>) : SubjectsUiEvent
+
     object DisableSelectedSubjects : SubjectsUiEvent
+
     object ToggleSelectedSubjectsActive : SubjectsUiEvent
+
     data class SemesterChanged(val semester: Int) : SubjectsUiEvent
+
     object ToggleSemesterSwitcher : SubjectsUiEvent
+
     object CloseSemesterSwitcher : SubjectsUiEvent
+
     object ToggleTools : SubjectsUiEvent
+
     sealed interface ExamEvent : SubjectsUiEvent
+
     object ToggleExamsMode : ExamEvent
+
     object OpenExamCalendar : ExamEvent
+
     object ExamCalendarHintSeen : ExamEvent
+
     data class SelectExamViewMode(val mode: ExamViewMode) : ExamEvent
+
     data class SelectExamConvocatoria(val convocatoria: String?) : ExamEvent
+
     data class SaveManualExam(val draft: ExamDraft) : ExamEvent
+
     data class DeleteManualExam(val examId: Long) : ExamEvent
+
     data class HideRemoteExam(val examId: Long) : ExamEvent
 }
 
 @HiltViewModel
-class SubjectsViewModel @Inject constructor(
+class SubjectsViewModel
+@Inject
+constructor(
     private val scheduleDao: ScheduleDao,
     private val settingsRepository: com.marcoslorcar.clementime.data.SettingsRepository,
-    @ApplicationContext private val context: Context? = null
+    @ApplicationContext private val context: Context? = null,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SubjectsUiState(isLoading = true))
@@ -139,7 +163,7 @@ class SubjectsViewModel @Inject constructor(
                     state.copy(
                         periodConfig = config,
                         selectedSemester = state.selectedSemester.coerceIn(1, config.count),
-                        isSemesterSwitcherVisible = if (config.count <= 1) false else state.isSemesterSwitcherVisible
+                        isSemesterSwitcherVisible = if (config.count <= 1) false else state.isSemesterSwitcherVisible,
                     )
                 }
             }
@@ -169,7 +193,8 @@ class SubjectsViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeExams() {
         viewModelScope.launch {
-            _uiState.map { it.selectedSemester }
+            _uiState
+                .map { it.selectedSemester }
                 .distinctUntilChanged()
                 .flatMapLatest { semester -> scheduleDao.observeVisibleExamsBySemester(semester) }
                 .collect { exams ->
@@ -180,16 +205,15 @@ class SubjectsViewModel @Inject constructor(
 
     private fun loadSubjects() {
         viewModelScope.launch {
-            scheduleDao.getAllSubjectsWithSlots()
-                .collect { list ->
-                    _uiState.update { state ->
-                        state.copy(
-                            subjects = list,
-                            isLoading = false,
-                            isExamsMode = if (list.isEmpty()) false else state.isExamsMode
-                        )
-                    }
+            scheduleDao.getAllSubjectsWithSlots().collect { list ->
+                _uiState.update { state ->
+                    state.copy(
+                        subjects = list,
+                        isLoading = false,
+                        isExamsMode = if (list.isEmpty()) false else state.isExamsMode,
+                    )
                 }
+            }
         }
     }
 
@@ -266,7 +290,7 @@ class SubjectsViewModel @Inject constructor(
                     val selectedIds = _uiState.value.selectedSubjectIds.toList()
                     val selectedSubjects = _uiState.value.subjects.filter { selectedIds.contains(it.subject.id) }
                     val allActive = selectedSubjects.all { it.subject.isActive }
-                    
+
                     scheduleDao.updateSubjectsActiveStatus(selectedIds, !allActive)
                     ScheduleWidgetUtils.updateWidget(context)
                     _uiState.update { it.copy(selectedSubjectIds = emptySet(), isSelectionModeForced = false) }
@@ -299,7 +323,7 @@ class SubjectsViewModel @Inject constructor(
                     val nextVisible = !state.isToolsVisible
                     state.copy(
                         isToolsVisible = nextVisible,
-                        searchQuery = if (!nextVisible) "" else state.searchQuery
+                        searchQuery = if (!nextVisible) "" else state.searchQuery,
                     )
                 }
             }
@@ -309,17 +333,18 @@ class SubjectsViewModel @Inject constructor(
 
     private fun handleExamEvent(event: SubjectsUiEvent.ExamEvent) {
         when (event) {
-            SubjectsUiEvent.OpenExamCalendar -> viewModelScope.launch {
-                uiState.first { !it.isLoading }
-                _uiState.update {
-                    it.copy(
-                        isExamsMode = it.subjects.isNotEmpty(),
-                        examViewMode = ExamViewMode.CALENDAR,
-                        selectedSubjectIds = emptySet(),
-                        isSelectionModeForced = false
-                    )
+            SubjectsUiEvent.OpenExamCalendar ->
+                viewModelScope.launch {
+                    uiState.first { !it.isLoading }
+                    _uiState.update {
+                        it.copy(
+                            isExamsMode = it.subjects.isNotEmpty(),
+                            examViewMode = ExamViewMode.CALENDAR,
+                            selectedSubjectIds = emptySet(),
+                            isSelectionModeForced = false,
+                        )
+                    }
                 }
-            }
             SubjectsUiEvent.ExamCalendarHintSeen -> {
                 viewModelScope.launch { settingsRepository.markExamCalendarHintSeen() }
             }
@@ -329,7 +354,7 @@ class SubjectsViewModel @Inject constructor(
                     it.copy(
                         isExamsMode = nextExamsMode,
                         selectedSubjectIds = emptySet(),
-                        isSelectionModeForced = false
+                        isSelectionModeForced = false,
                     )
                 }
             }

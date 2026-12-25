@@ -11,26 +11,25 @@ sealed interface WidgetTimelineSegment {
     val startTime: LocalTime
     val endTime: LocalTime
 
-    data class ClusterSegment(
-        val cluster: TimelineCluster
-    ) : WidgetTimelineSegment {
-        override val startTime: LocalTime get() = cluster.startTime
-        override val endTime: LocalTime get() = cluster.endTime
+    data class ClusterSegment(val cluster: TimelineCluster) : WidgetTimelineSegment {
+        override val startTime: LocalTime
+            get() = cluster.startTime
+
+        override val endTime: LocalTime
+            get() = cluster.endTime
     }
 
     data class EmptySegment(
         override val startTime: LocalTime,
-        override val endTime: LocalTime
+        override val endTime: LocalTime,
     ) : WidgetTimelineSegment
 }
 
 /**
- * Builds the widget timeline for one day. The range is exactly the day's classes: the
- * configured day start/end no longer play a part, since nothing is drawn outside them.
+ * Builds the widget timeline for one day. The range is exactly the day's classes: the configured day start/end no
+ * longer play a part, since nothing is drawn outside them.
  */
-fun buildTimelineSegments(
-    daySlots: List<Pair<Subject, ClassSlot>>
-): List<WidgetTimelineSegment> {
+fun buildTimelineSegments(daySlots: List<Pair<Subject, ClassSlot>>): List<WidgetTimelineSegment> {
     val segments = mutableListOf<WidgetTimelineSegment>()
     for (cluster in groupSlotsIntoClusters(daySlots)) {
         // Keep each free interval smaller than a launcher viewport. A single tall RemoteViews
@@ -54,7 +53,7 @@ internal enum class WidgetTextLayout(val titleSizeSp: Int, val titleLines: Int, 
     INLINE(12, 1, 0),
     COMPACT(13, 1, 12),
     NORMAL(16, 1, 14),
-    WRAPPED(16, 2, 14)
+    WRAPPED(16, 2, 14),
 }
 
 private const val VERTICAL_INSETS_DP = 4f

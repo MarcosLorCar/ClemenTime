@@ -193,7 +193,9 @@ class _ScheduleHtmlParser(HTMLParser):
             if text:
                 self._cell_tokens.append(("text", text))
 
-    def _expand_grid(self, raw_rows: list[list[tuple[list[tuple[str, str]], int, int]]]) -> list[list[list[tuple[str, str]]]]:
+    def _expand_grid(
+        self, raw_rows: list[list[tuple[list[tuple[str, str]], int, int]]]
+    ) -> list[list[list[tuple[str, str]]]]:
         grid: list[list[list[tuple[str, str]]]] = []
         pending_spans: dict[int, list[tuple[int, list[tuple[str, str]]]]] = {}
         for raw_row in raw_rows:

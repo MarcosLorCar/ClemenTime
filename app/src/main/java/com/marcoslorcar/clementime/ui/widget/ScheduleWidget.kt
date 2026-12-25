@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 @InstallIn(SingletonComponent::class)
 interface ScheduleWidgetEntryPoint {
     fun scheduleDao(): ScheduleDao
+
     fun settingsRepository(): SettingsRepository
 }
 
@@ -40,60 +41,76 @@ class ScheduleWidget : GlanceAppWidget() {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val entryPoint = try {
-            EntryPointAccessors.fromApplication(
-                context.applicationContext,
-                ScheduleWidgetEntryPoint::class.java
-            )
-        } catch (_: Throwable) {
-            null
-        }
+        val entryPoint =
+            try {
+                EntryPointAccessors.fromApplication(
+                    context.applicationContext,
+                    ScheduleWidgetEntryPoint::class.java,
+                )
+            } catch (_: Throwable) {
+                null
+            }
 
         provideContent {
             val prefs = currentState<Preferences>()
             val todayStr = java.time.LocalDate.now().toString()
             val savedOffset = prefs[DAY_OFFSET_KEY] ?: (if (prefs[IS_TOMORROW_KEY] == true) 1 else 0)
-            val dayOffset = resolveEffectiveDayOffset(
-                savedOffset = savedOffset,
-                lastNavigatedDate = prefs[NAVIGATED_DATE_KEY],
-                todayDate = todayStr
-            )
+            val dayOffset =
+                resolveEffectiveDayOffset(
+                    savedOffset = savedOffset,
+                    lastNavigatedDate = prefs[NAVIGATED_DATE_KEY],
+                    todayDate = todayStr,
+                )
 
-            val subjectsWithSlots by remember(entryPoint) {
-                entryPoint?.settingsRepository()?.currentSemesterFlow?.flatMapLatest { semester ->
-                    entryPoint.scheduleDao().getActiveSubjectsWithSlotsBySemester(semester)
-                } ?: kotlinx.coroutines.flow.flowOf(null)
-            }.collectAsState(initial = null)
+            val subjectsWithSlots by
+                remember(entryPoint) {
+                        entryPoint?.settingsRepository()?.currentSemesterFlow?.flatMapLatest { semester ->
+                            entryPoint.scheduleDao().getActiveSubjectsWithSlotsBySemester(semester)
+                        } ?: kotlinx.coroutines.flow.flowOf(null)
+                    }
+                    .collectAsState(initial = null)
 
-            val themeMode by remember(entryPoint) {
-                entryPoint?.settingsRepository()?.themeFlow ?: kotlinx.coroutines.flow.flowOf("system")
-            }.collectAsState(initial = "system")
+            val themeMode by
+                remember(entryPoint) {
+                        entryPoint?.settingsRepository()?.themeFlow ?: kotlinx.coroutines.flow.flowOf("system")
+                    }
+                    .collectAsState(initial = "system")
 
-            val selectedTheme by remember(entryPoint) {
-                entryPoint?.settingsRepository()?.selectedThemeFlow ?: kotlinx.coroutines.flow.flowOf("clementine")
-            }.collectAsState(initial = "clementine")
+            val selectedTheme by
+                remember(entryPoint) {
+                        entryPoint?.settingsRepository()?.selectedThemeFlow
+                            ?: kotlinx.coroutines.flow.flowOf("clementine")
+                    }
+                    .collectAsState(initial = "clementine")
 
-            val highContrast by remember(entryPoint) {
-                entryPoint?.settingsRepository()?.highContrastFlow ?: kotlinx.coroutines.flow.flowOf(false)
-            }.collectAsState(initial = false)
+            val highContrast by
+                remember(entryPoint) {
+                        entryPoint?.settingsRepository()?.highContrastFlow ?: kotlinx.coroutines.flow.flowOf(false)
+                    }
+                    .collectAsState(initial = false)
 
-            val isDarkTheme = when (themeMode) {
-                "light" -> false
-                "dark" -> true
-                else -> {
-                    (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+            val isDarkTheme =
+                when (themeMode) {
+                    "light" -> false
+                    "dark" -> true
+                    else -> {
+                        (context.resources.configuration.uiMode and
+                            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                            android.content.res.Configuration.UI_MODE_NIGHT_YES
+                    }
                 }
-            }
 
-            val launchAppAction = remember(context) {
-                val intent = Intent().apply {
-                    component = ComponentName(context, MainActivity::class.java)
-                    action = Intent.ACTION_MAIN
-                    addCategory(Intent.CATEGORY_LAUNCHER)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val launchAppAction =
+                remember(context) {
+                    val intent =
+                        Intent().apply {
+                            component = ComponentName(context, MainActivity::class.java)
+                            action = Intent.ACTION_MAIN
+                            addCategory(Intent.CATEGORY_LAUNCHER)
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        }
+                    actionStartActivity(intent)
                 }
-                actionStartActivity(intent)
-            }
 
             GlanceTheme {
                 if (entryPoint == null) {
@@ -101,14 +118,15 @@ class ScheduleWidget : GlanceAppWidget() {
                 } else {
                     when (val data = subjectsWithSlots) {
                         null -> WidgetLoadingState()
-                        else -> ScheduleWidgetContent(
-                            dayOffset = dayOffset,
-                            subjectsWithSlots = data,
-                            highContrast = highContrast,
-                            isDarkTheme = isDarkTheme,
-                            selectedTheme = selectedTheme,
-                            launchAppAction = launchAppAction
-                        )
+                        else ->
+                            ScheduleWidgetContent(
+                                dayOffset = dayOffset,
+                                subjectsWithSlots = data,
+                                highContrast = highContrast,
+                                isDarkTheme = isDarkTheme,
+                                selectedTheme = selectedTheme,
+                                launchAppAction = launchAppAction,
+                            )
                     }
                 }
             }
@@ -135,4 +153,3 @@ class ScheduleWidget : GlanceAppWidget() {
 }
 
 val REFRESH_KEY = androidx.datastore.preferences.core.intPreferencesKey("refresh_count")
-

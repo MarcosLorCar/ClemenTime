@@ -5,6 +5,8 @@ import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -12,8 +14,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalTime
 
 class ExamModelsTest {
 
@@ -25,20 +25,22 @@ class ExamModelsTest {
         rooms: String = "Room A",
         subjectId: Long = 1L,
         subjectName: String = "Subject $subjectId",
-        isFromRemote: Boolean = false
-    ) = ExamWithSubject(
-        exam = Exam(
-            id = id,
-            subjectId = subjectId,
-            convocatoria = convocatoria,
-            date = date,
-            startTime = time,
-            rooms = rooms,
-            isFromRemote = isFromRemote
-        ),
-        subjectName = subjectName,
-        subjectColor = 0xFF2196F3.toInt()
-    )
+        isFromRemote: Boolean = false,
+    ) =
+        ExamWithSubject(
+            exam =
+                Exam(
+                    id = id,
+                    subjectId = subjectId,
+                    convocatoria = convocatoria,
+                    date = date,
+                    startTime = time,
+                    rooms = rooms,
+                    isFromRemote = isFromRemote,
+                ),
+            subjectName = subjectName,
+            subjectColor = 0xFF2196F3.toInt(),
+        )
 
     @Test
     fun parseExamRooms_handlesNewlinesCommasAndBlanks() {
@@ -46,11 +48,11 @@ class ExamModelsTest {
         assertEquals(emptyList<String>(), parseExamRooms(" , \n \r\n "))
         assertEquals(
             listOf("Charles Babbage", "Hedy Lamarr", "-1.22"),
-            parseExamRooms("Charles Babbage\nHedy Lamarr\n-1.22")
+            parseExamRooms("Charles Babbage\nHedy Lamarr\n-1.22"),
         )
         assertEquals(
             listOf("Room A", "Room B", "Room C"),
-            parseExamRooms(" Room A , Room B,\r\nRoom C , ")
+            parseExamRooms(" Room A , Room B,\r\nRoom C , "),
         )
     }
 
@@ -68,20 +70,22 @@ class ExamModelsTest {
                 Dijkstra
                 Shannon
                 -1.22
-                """.trimIndent()
-            )
+                """
+                    .trimIndent()
+            ),
         )
     }
 
     @Test
     fun convocatoriaHelpers_extractDistinctAndAutoReset() {
         val date = LocalDate.of(2026, 12, 17)
-        val exams = listOf(
-            examItem(1L, date, convocatoria = "Ordinaria"),
-            examItem(2L, date.plusDays(1), convocatoria = " Ordinaria "),
-            examItem(3L, date.plusDays(10), convocatoria = "Extraordinaria"),
-            examItem(4L, date.plusDays(12), convocatoria = "  ")
-        )
+        val exams =
+            listOf(
+                examItem(1L, date, convocatoria = "Ordinaria"),
+                examItem(2L, date.plusDays(1), convocatoria = " Ordinaria "),
+                examItem(3L, date.plusDays(10), convocatoria = "Extraordinaria"),
+                examItem(4L, date.plusDays(12), convocatoria = "  "),
+            )
 
         val convocatorias = examConvocatorias(exams)
         assertEquals(listOf("Ordinaria", "Extraordinaria"), convocatorias)
@@ -107,28 +111,29 @@ class ExamModelsTest {
     @Test
     fun buildExamSections_splitsUpcomingAndPastAndDetectsConflicts() {
         val today = LocalDate.of(2026, 12, 15)
-        val exams = listOf(
-            // Past exams on two days (including same-time overlap which should NOT flag conflicts)
-            examItem(1L, LocalDate.of(2026, 12, 10), LocalTime.of(9, 0)),
-            examItem(2L, LocalDate.of(2026, 12, 10), LocalTime.of(9, 0)),
-            examItem(3L, LocalDate.of(2026, 12, 14), LocalTime.of(12, 0)),
-            // Today: single exam -> NONE
-            examItem(4L, today, LocalTime.of(10, 0)),
-            // Same day, different times -> SAME_DAY
-            examItem(5L, LocalDate.of(2026, 12, 17), LocalTime.of(16, 0)),
-            examItem(6L, LocalDate.of(2026, 12, 17), LocalTime.of(9, 0)),
-            // Same day, exact same start time -> SAME_TIME
-            examItem(7L, LocalDate.of(2026, 12, 19), LocalTime.of(9, 0)),
-            examItem(8L, LocalDate.of(2026, 12, 19), LocalTime.of(9, 0)),
-            examItem(9L, LocalDate.of(2026, 12, 19), LocalTime.of(16, 0))
-        )
+        val exams =
+            listOf(
+                // Past exams on two days (including same-time overlap which should NOT flag conflicts)
+                examItem(1L, LocalDate.of(2026, 12, 10), LocalTime.of(9, 0)),
+                examItem(2L, LocalDate.of(2026, 12, 10), LocalTime.of(9, 0)),
+                examItem(3L, LocalDate.of(2026, 12, 14), LocalTime.of(12, 0)),
+                // Today: single exam -> NONE
+                examItem(4L, today, LocalTime.of(10, 0)),
+                // Same day, different times -> SAME_DAY
+                examItem(5L, LocalDate.of(2026, 12, 17), LocalTime.of(16, 0)),
+                examItem(6L, LocalDate.of(2026, 12, 17), LocalTime.of(9, 0)),
+                // Same day, exact same start time -> SAME_TIME
+                examItem(7L, LocalDate.of(2026, 12, 19), LocalTime.of(9, 0)),
+                examItem(8L, LocalDate.of(2026, 12, 19), LocalTime.of(9, 0)),
+                examItem(9L, LocalDate.of(2026, 12, 19), LocalTime.of(16, 0)),
+            )
 
         val sections = buildExamSections(exams, today)
 
         // Upcoming chronological
         assertEquals(
             listOf(today, LocalDate.of(2026, 12, 17), LocalDate.of(2026, 12, 19)),
-            sections.upcoming.map { it.date }
+            sections.upcoming.map { it.date },
         )
         assertEquals(ExamConflict.NONE, sections.upcoming[0].conflict)
         assertEquals(emptySet<Long>(), sections.upcoming[0].sameTimeExamIds)
@@ -143,7 +148,7 @@ class ExamModelsTest {
         // Past reverse-chronological, no conflicts flagged
         assertEquals(
             listOf(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 10)),
-            sections.past.map { it.date }
+            sections.past.map { it.date },
         )
         assertEquals(3, sections.pastCount)
         assertTrue(sections.past.all { it.conflict == ExamConflict.NONE && it.sameTimeExamIds.isEmpty() })
@@ -189,14 +194,15 @@ class ExamModelsTest {
 
         assertFalse(dao.saveManualExam(invalid))
 
-        val createDraft = ExamDraft(
-            subjectId = 1L,
-            convocatoria = "  Parcial 1  ",
-            date = LocalDate.of(2026, 11, 5),
-            startTime = LocalTime.of(10, 30),
-            rooms = "Room A, Room B ",
-            notes = "  Bring calculator "
-        )
+        val createDraft =
+            ExamDraft(
+                subjectId = 1L,
+                convocatoria = "  Parcial 1  ",
+                date = LocalDate.of(2026, 11, 5),
+                startTime = LocalTime.of(10, 30),
+                rooms = "Room A, Room B ",
+                notes = "  Bring calculator ",
+            )
         assertTrue(createDraft.isValid)
         assertTrue(dao.saveManualExam(createDraft))
 

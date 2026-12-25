@@ -7,9 +7,9 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.marcoslorcar.clementime.data.importing.model.RemoteExamItem
 import com.marcoslorcar.clementime.data.importing.repository.ExamSyncReconciler
-import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ExamDao {
@@ -26,17 +26,13 @@ interface ExamDao {
     @Query("SELECT * FROM exams WHERE subjectId = :subjectId ORDER BY date, startTime, id")
     fun observeExamsForSubject(subjectId: Long): Flow<List<Exam>>
 
-    @Query("SELECT * FROM subjects")
-    suspend fun getSubjectsForExamSync(): List<Subject>
+    @Query("SELECT * FROM subjects") suspend fun getSubjectsForExamSync(): List<Subject>
 
-    @Query("SELECT * FROM exams WHERE isFromRemote = 1")
-    suspend fun getRemoteExams(): List<Exam>
+    @Query("SELECT * FROM exams WHERE isFromRemote = 1") suspend fun getRemoteExams(): List<Exam>
 
-    @Insert
-    suspend fun insertExamRows(exams: List<Exam>): List<Long>
+    @Insert suspend fun insertExamRows(exams: List<Exam>): List<Long>
 
-    @Update
-    suspend fun updateExamRows(exams: List<Exam>)
+    @Update suspend fun updateExamRows(exams: List<Exam>)
 
     suspend fun insertManualExam(exam: Exam): Long =
         insertExamRows(listOf(exam.copy(id = 0, isFromRemote = false, remoteKey = null, isHidden = false))).single()
@@ -55,24 +51,23 @@ interface ExamDao {
         date: LocalDate,
         startTime: LocalTime,
         rooms: String,
-        notes: String
+        notes: String,
     )
 
     suspend fun updateManualExam(exam: Exam) =
         updateManualExam(exam.id, exam.subjectId, exam.convocatoria, exam.date, exam.startTime, exam.rooms, exam.notes)
 
-    @Query("DELETE FROM exams WHERE id = :examId AND isFromRemote = 0")
-    suspend fun deleteManualExamById(examId: Long)
+    @Query("DELETE FROM exams WHERE id = :examId AND isFromRemote = 0") suspend fun deleteManualExamById(examId: Long)
 
     @Query("UPDATE exams SET isHidden = :isHidden WHERE id = :examId AND isFromRemote = 1")
     suspend fun setRemoteExamHidden(examId: Long, isHidden: Boolean)
 
-    @Query("DELETE FROM exams WHERE id = :examId AND isFromRemote = 1")
-    suspend fun deleteRemoteExamById(examId: Long)
+    @Query("DELETE FROM exams WHERE id = :examId AND isFromRemote = 1") suspend fun deleteRemoteExamById(examId: Long)
 
     @Transaction
     suspend fun reconcileRemoteExams(remoteExams: List<RemoteExamItem>, today: LocalDate): List<String> {
-        val reconciliation = ExamSyncReconciler.reconcile(getSubjectsForExamSync(), getRemoteExams(), remoteExams, today)
+        val reconciliation =
+            ExamSyncReconciler.reconcile(getSubjectsForExamSync(), getRemoteExams(), remoteExams, today)
         reconciliation.deletedExamIds.forEach { deleteRemoteExamById(it) }
         updateExamRows(reconciliation.updates)
         insertExamRows(reconciliation.inserts)

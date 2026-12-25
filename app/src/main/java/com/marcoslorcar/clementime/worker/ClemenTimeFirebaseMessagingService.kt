@@ -7,6 +7,7 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SyncMode
 import com.marcoslorcar.clementime.data.TermCodeParser
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,16 +16,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
-import javax.inject.Inject
 
 @AndroidEntryPoint
 class ClemenTimeFirebaseMessagingService : FirebaseMessagingService() {
 
-    @Inject
-    lateinit var settingsRepository: SettingsRepository
+    @Inject lateinit var settingsRepository: SettingsRepository
 
-    @Inject
-    lateinit var scheduleDao: ScheduleDao
+    @Inject lateinit var scheduleDao: ScheduleDao
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -45,34 +43,40 @@ class ClemenTimeFirebaseMessagingService : FirebaseMessagingService() {
 
                 val data = message.data
                 val incomingExamHash = data["hash_exams"]?.takeIf { it.isNotBlank() }
-                if (incomingExamHash != null &&
-                    (!incomingExamHash.equals(settingsRepository.getLastKnownExamsHash(), ignoreCase = true) ||
-                        settingsRepository.examsImportNeedsSyncFlow.first())
+                if (
+                    incomingExamHash != null &&
+                        (!incomingExamHash.equals(settingsRepository.getLastKnownExamsHash(), ignoreCase = true) ||
+                            settingsRepository.examsImportNeedsSyncFlow.first())
                 ) {
                     ScheduleUpdateWorker.enqueueOneTimeWork(applicationContext, expedited = true)
                     return@withTimeoutOrNull
                 }
 
-                val activeSemesters = scheduleDao.getAllSubjectsWithSlots().first()
-                    .filter { it.subject.isActive }
-                    .map { it.subject.semester }
-                    .distinct()
+                val activeSemesters =
+                    scheduleDao
+                        .getAllSubjectsWithSlots()
+                        .first()
+                        .filter { it.subject.isActive }
+                        .map { it.subject.semester }
+                        .distinct()
 
                 val shouldSync = activeSemesters.any { semester ->
-                    val incomingHash = data.entries.firstOrNull { (key, _) ->
-                        key.startsWith("hash_", ignoreCase = true) &&
-                            TermCodeParser.parseTermIndex(key.substringAfter("_")) == semester
-                    }?.value ?: run {
-                        val payloadTerm = data["semester"] ?: data["term"]
-                        if (TermCodeParser.parseTermIndex(payloadTerm) == semester) {
-                            data["hash"]
-                        } else {
-                            null
-                        }
-                    }
-                    val lastKnownHash = settingsRepository
-                        .getLastKnownScheduleHashFlow(semester)
-                        .first()
+                    val incomingHash =
+                        data.entries
+                            .firstOrNull { (key, _) ->
+                                key.startsWith("hash_", ignoreCase = true) &&
+                                    TermCodeParser.parseTermIndex(key.substringAfter("_")) == semester
+                            }
+                            ?.value
+                            ?: run {
+                                val payloadTerm = data["semester"] ?: data["term"]
+                                if (TermCodeParser.parseTermIndex(payloadTerm) == semester) {
+                                    data["hash"]
+                                } else {
+                                    null
+                                }
+                            }
+                    val lastKnownHash = settingsRepository.getLastKnownScheduleHashFlow(semester).first()
                     if (incomingHash.isNullOrBlank()) {
                         incomingExamHash == null
                     } else {

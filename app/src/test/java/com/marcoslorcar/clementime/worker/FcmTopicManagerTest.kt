@@ -29,11 +29,12 @@ class FcmTopicManagerTest {
 
     @Test
     fun syncRegistration_cancelsPeriodicWorkOnlyAfterAsyncSuccess() = runTest {
-        val settings = FakeFcmSettingsRepository(
-            syncMode = SyncMode.ONLINE,
-            universityId = "uclm",
-            facultyId = "esi"
-        )
+        val settings =
+            FakeFcmSettingsRepository(
+                syncMode = SyncMode.ONLINE,
+                universityId = "uclm",
+                facultyId = "esi",
+            )
         var capturedOnSuccess: (() -> Unit)? = null
         var cancelCount = 0
         var ensureCount = 0
@@ -47,7 +48,7 @@ class FcmTopicManagerTest {
             onEnsurePeriodicFallback = { ensureCount++ },
             onCancelPeriodicFallback = { cancelCount++ },
             callbackScope = this,
-            onLogWarning = { _, _ -> }
+            onLogWarning = { _, _ -> },
         )
 
         // Before subscribeToTopic completes, periodic fallback must NOT be canceled yet.
@@ -65,11 +66,12 @@ class FcmTopicManagerTest {
 
     @Test
     fun syncRegistration_schedulesPeriodicFallbackOnAsyncFailureEvenWhenGmsAvailable() = runTest {
-        val settings = FakeFcmSettingsRepository(
-            syncMode = SyncMode.ONLINE,
-            universityId = "uclm",
-            facultyId = "esi"
-        )
+        val settings =
+            FakeFcmSettingsRepository(
+                syncMode = SyncMode.ONLINE,
+                universityId = "uclm",
+                facultyId = "esi",
+            )
         var capturedOnFailure: ((Throwable?) -> Unit)? = null
         var cancelCount = 0
         var ensureCount = 0
@@ -83,7 +85,7 @@ class FcmTopicManagerTest {
             onEnsurePeriodicFallback = { ensureCount++ },
             onCancelPeriodicFallback = { cancelCount++ },
             callbackScope = this,
-            onLogWarning = { _, _ -> }
+            onLogWarning = { _, _ -> },
         )
 
         capturedOnFailure?.invoke(IllegalStateException("Transient FIS error"))
@@ -96,11 +98,12 @@ class FcmTopicManagerTest {
 
     @Test
     fun syncRegistration_schedulesPeriodicFallbackWhenSubscribeThrowsSynchronously() = runTest {
-        val settings = FakeFcmSettingsRepository(
-            syncMode = SyncMode.ONLINE,
-            universityId = "uclm",
-            facultyId = "esi"
-        )
+        val settings =
+            FakeFcmSettingsRepository(
+                syncMode = SyncMode.ONLINE,
+                universityId = "uclm",
+                facultyId = "esi",
+            )
         var cancelCount = 0
         var ensureCount = 0
 
@@ -113,7 +116,7 @@ class FcmTopicManagerTest {
             onEnsurePeriodicFallback = { ensureCount++ },
             onCancelPeriodicFallback = { cancelCount++ },
             callbackScope = this,
-            onLogWarning = { _, _ -> }
+            onLogWarning = { _, _ -> },
         )
 
         assertEquals(0, cancelCount)
@@ -122,12 +125,13 @@ class FcmTopicManagerTest {
 
     @Test
     fun syncRegistration_offlineModeUnsubscribesDisablesAutoInitAndCancelsPeriodic() = runTest {
-        val settings = FakeFcmSettingsRepository(
-            syncMode = SyncMode.OFFLINE,
-            universityId = "uclm",
-            facultyId = "esi",
-            initialSubscribedTopic = "sched_uclm_esi"
-        )
+        val settings =
+            FakeFcmSettingsRepository(
+                syncMode = SyncMode.OFFLINE,
+                universityId = "uclm",
+                facultyId = "esi",
+                initialSubscribedTopic = "sched_uclm_esi",
+            )
         val unsubscribed = mutableListOf<String>()
         var autoInitValue: Boolean? = null
         var cancelCount = 0
@@ -142,7 +146,7 @@ class FcmTopicManagerTest {
             onEnsurePeriodicFallback = {},
             onCancelPeriodicFallback = { cancelCount++ },
             callbackScope = this,
-            onLogWarning = { _, _ -> }
+            onLogWarning = { _, _ -> },
         )
 
         assertEquals(listOf("sched_uclm_esi"), unsubscribed)
@@ -154,11 +158,12 @@ class FcmTopicManagerTest {
 
     @Test
     fun syncRegistration_withoutGmsSchedulesPeriodicFallbackWithoutFirebase() = runTest {
-        val settings = FakeFcmSettingsRepository(
-            syncMode = SyncMode.ONLINE,
-            universityId = "uclm",
-            facultyId = "esi"
-        )
+        val settings =
+            FakeFcmSettingsRepository(
+                syncMode = SyncMode.ONLINE,
+                universityId = "uclm",
+                facultyId = "esi",
+            )
         var ensureCount = 0
         var subscribeCalled = false
 
@@ -171,7 +176,7 @@ class FcmTopicManagerTest {
             onEnsurePeriodicFallback = { ensureCount++ },
             onCancelPeriodicFallback = {},
             callbackScope = this,
-            onLogWarning = { _, _ -> }
+            onLogWarning = { _, _ -> },
         )
 
         assertFalse(subscribeCalled)
@@ -185,7 +190,7 @@ private class FakeFcmSettingsRepository(
     universityId: String = "",
     facultyId: String = "",
     fcmTopicPrefix: String = "",
-    initialSubscribedTopic: String? = null
+    initialSubscribedTopic: String? = null,
 ) : SettingsRepository(context = null) {
     val syncModeState = MutableStateFlow(syncMode)
     val uniIdState = MutableStateFlow(universityId)

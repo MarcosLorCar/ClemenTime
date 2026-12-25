@@ -4,9 +4,9 @@ import android.content.Context
 import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
+import java.io.File
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
 
 @Serializable
 data class CacheMetadata(
@@ -22,13 +22,10 @@ data class CacheMetadata(
     val facultyId: String? = null,
     val facultyName: String? = null,
     val fcmTopicPrefix: String? = null,
-    val termId: String? = null
+    val termId: String? = null,
 )
 
-@Serializable
-data class RemoteCacheList(
-    val entries: List<CacheMetadata> = emptyList()
-)
+@Serializable data class RemoteCacheList(val entries: List<CacheMetadata> = emptyList())
 
 internal class RemoteScheduleCache(private val json: Json) {
     companion object {
@@ -45,8 +42,7 @@ internal class RemoteScheduleCache(private val json: Json) {
         return dir
     }
 
-    fun hasCachedSchedule(context: Context, fileId: String): Boolean =
-        cacheFile(getCacheDir(context), fileId).exists()
+    fun hasCachedSchedule(context: Context, fileId: String): Boolean = cacheFile(getCacheDir(context), fileId).exists()
 
     private fun cacheFile(cacheDir: File, fileId: String): File = File(cacheDir, "cache_${fileId}.json")
 
@@ -58,8 +54,9 @@ internal class RemoteScheduleCache(private val json: Json) {
         val cacheFile = cacheFile(cacheDir, fileId)
         if (!cacheFile.exists()) return emptyList()
         return runCatching {
-            json.decodeFromString<List<JsonFlatSlot>>(cacheFile.readText())
-        }.getOrDefault(emptyList())
+                json.decodeFromString<List<JsonFlatSlot>>(cacheFile.readText())
+            }
+            .getOrDefault(emptyList())
     }
 
     fun getCachedRemoteSlotsForSemester(
@@ -67,7 +64,7 @@ internal class RemoteScheduleCache(private val json: Json) {
         semester: Int,
         universityId: String? = null,
         facultyId: String? = null,
-        periodType: PeriodType = PeriodType.SEMESTERS
+        periodType: PeriodType = PeriodType.SEMESTERS,
     ): List<JsonFlatSlot> {
         if (context == null) return emptyList()
         return getCachedRemoteSlotsForSemesterInDir(
@@ -75,7 +72,7 @@ internal class RemoteScheduleCache(private val json: Json) {
             semester = semester,
             universityId = universityId,
             facultyId = facultyId,
-            periodType = periodType
+            periodType = periodType,
         )
     }
 
@@ -84,16 +81,20 @@ internal class RemoteScheduleCache(private val json: Json) {
         semester: Int,
         universityId: String? = null,
         facultyId: String? = null,
-        periodType: PeriodType = PeriodType.SEMESTERS
+        periodType: PeriodType = PeriodType.SEMESTERS,
     ): List<JsonFlatSlot> {
         val metadataEntries = readCacheMetadataInDir(cacheDir)
         val metadataMatch = metadataEntries.firstOrNull { entry ->
             val termMatches = TermCodeParser.parseTermIndex(entry.termId ?: entry.id) == semester
             if (!termMatches) return@firstOrNull false
-            val uniMatches = universityId.isNullOrBlank() || entry.universityId.isNullOrBlank() ||
-                entry.universityId.equals(universityId, ignoreCase = true)
-            val facMatches = facultyId.isNullOrBlank() || entry.facultyId.isNullOrBlank() ||
-                entry.facultyId.equals(facultyId, ignoreCase = true)
+            val uniMatches =
+                universityId.isNullOrBlank() ||
+                    entry.universityId.isNullOrBlank() ||
+                    entry.universityId.equals(universityId, ignoreCase = true)
+            val facMatches =
+                facultyId.isNullOrBlank() ||
+                    entry.facultyId.isNullOrBlank() ||
+                    entry.facultyId.equals(facultyId, ignoreCase = true)
             uniMatches && facMatches
         }
         if (metadataMatch != null) {
@@ -106,7 +107,8 @@ internal class RemoteScheduleCache(private val json: Json) {
             for (type in PeriodType.entries) {
                 add(TermCodeParser.formatTermCode(semester, type))
             }
-        }.distinct()
+        }
+            .distinct()
 
         for (termId in candidateTermIds) {
             if (!universityId.isNullOrBlank() && !facultyId.isNullOrBlank()) {
@@ -178,7 +180,7 @@ internal class RemoteScheduleCache(private val json: Json) {
         facultyId: String? = null,
         facultyName: String? = null,
         fcmTopicPrefix: String? = null,
-        termId: String? = null
+        termId: String? = null,
     ) {
         cacheRemoteSlotsInDir(
             cacheDir = getCacheDir(context),
@@ -193,7 +195,7 @@ internal class RemoteScheduleCache(private val json: Json) {
             facultyId = facultyId,
             facultyName = facultyName,
             fcmTopicPrefix = fcmTopicPrefix,
-            termId = termId
+            termId = termId,
         )
     }
 
@@ -211,7 +213,7 @@ internal class RemoteScheduleCache(private val json: Json) {
         facultyName: String? = null,
         fcmTopicPrefix: String? = null,
         termId: String? = null,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
     ) {
         if (!cacheDir.exists()) {
             cacheDir.mkdirs()
@@ -221,21 +223,22 @@ internal class RemoteScheduleCache(private val json: Json) {
         val existingEntry = metadataList.find { it.id == fileId }
         val newHash = rawJson.sha256()
 
-        val updatedEntry = CacheMetadata(
-            id = fileId,
-            title = title,
-            description = description ?: existingEntry?.description,
-            remotePath = remotePath,
-            lastUsed = nowMillis,
-            hash = newHash,
-            updatedTime = updatedTime ?: existingEntry?.updatedTime,
-            universityId = universityId ?: existingEntry?.universityId,
-            universityName = universityName ?: existingEntry?.universityName,
-            facultyId = facultyId ?: existingEntry?.facultyId,
-            facultyName = facultyName ?: existingEntry?.facultyName,
-            fcmTopicPrefix = fcmTopicPrefix ?: existingEntry?.fcmTopicPrefix,
-            termId = termId ?: existingEntry?.termId
-        )
+        val updatedEntry =
+            CacheMetadata(
+                id = fileId,
+                title = title,
+                description = description ?: existingEntry?.description,
+                remotePath = remotePath,
+                lastUsed = nowMillis,
+                hash = newHash,
+                updatedTime = updatedTime ?: existingEntry?.updatedTime,
+                universityId = universityId ?: existingEntry?.universityId,
+                universityName = universityName ?: existingEntry?.universityName,
+                facultyId = facultyId ?: existingEntry?.facultyId,
+                facultyName = facultyName ?: existingEntry?.facultyName,
+                fcmTopicPrefix = fcmTopicPrefix ?: existingEntry?.fcmTopicPrefix,
+                termId = termId ?: existingEntry?.termId,
+            )
 
         if (existingEntry == null || existingEntry.hash != newHash || !cacheFile.exists()) {
             cacheFile.writeText(rawJson)

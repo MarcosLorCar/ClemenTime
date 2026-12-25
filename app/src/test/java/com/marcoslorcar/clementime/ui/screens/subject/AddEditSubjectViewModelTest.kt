@@ -6,6 +6,8 @@ import com.marcoslorcar.clementime.data.Exam
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -19,8 +21,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddEditSubjectViewModelTest {
@@ -65,8 +65,8 @@ class AddEditSubjectViewModelTest {
                 professor = "Dr. Turing",
                 classroom = "Room A",
                 entryType = EntryType.LAB,
-                labGroupName = "Lab-1"
-            )
+                labGroupName = "Lab-1",
+            ),
         )
 
         viewModel.addSlot()
@@ -86,10 +86,13 @@ class AddEditSubjectViewModelTest {
         val viewModel = AddEditSubjectViewModel(savedStateHandle, fakeDao, fakeSettingsRepository)
 
         viewModel.addSlot()
-        val slot1 = viewModel.uiState.value.slots.first().copy(
-            professor = "Prof. Hopper",
-            classroom = "B202"
-        )
+        val slot1 =
+            viewModel.uiState.value.slots
+                .first()
+                .copy(
+                    professor = "Prof. Hopper",
+                    classroom = "B202",
+                )
         viewModel.updateSlot(0, slot1)
 
         viewModel.duplicateSlot(0)
@@ -104,21 +107,24 @@ class AddEditSubjectViewModelTest {
     fun saveSubject_persistsIgnoredStatus() {
         val savedStateHandle = SavedStateHandle()
         val viewModel = AddEditSubjectViewModel(savedStateHandle, fakeDao, fakeSettingsRepository)
-        
+
         viewModel.updateCode("TEST")
         viewModel.updateName("Test Subject")
         viewModel.addSlot()
-        
-        val slot = viewModel.uiState.value.slots.first().copy(
-            startTime = LocalTime.of(9, 0),
-            endTime = LocalTime.of(10, 0),
-            isIgnored = true
-        )
+
+        val slot =
+            viewModel.uiState.value.slots
+                .first()
+                .copy(
+                    startTime = LocalTime.of(9, 0),
+                    endTime = LocalTime.of(10, 0),
+                    isIgnored = true,
+                )
         viewModel.updateSlot(0, slot)
-        
+
         viewModel.saveSubject()
         testDispatcher.scheduler.advanceUntilIdle()
-        
+
         assertEquals(true, fakeDao.slots.first().isIgnored)
     }
 
@@ -166,7 +172,7 @@ class AddEditSubjectViewModelTest {
             name = "notes.pdf",
             fileType = "PDF",
             uriString = "/path/to/notes.pdf",
-            fileSizeBytes = 1024L
+            fileSizeBytes = 1024L,
         )
 
         val files = viewModel.uiState.value.attachedFiles
@@ -221,27 +227,30 @@ class AddEditSubjectViewModelTest {
     @Test
     fun existingSubject_observesAndManagesManualAndRemoteExams() {
         val subject = Subject(id = 7L, code = "SO", name = "Sistemas Operativos", color = 1, isActive = true)
-        val remoteExam = Exam(
-            id = 100L,
-            subjectId = 7L,
-            convocatoria = "Ordinaria",
-            date = LocalDate.of(2026, 12, 17),
-            startTime = LocalTime.of(9, 0),
-            rooms = "Charles Babbage",
-            isFromRemote = true,
-            remoteKey = "ord-1c:SO",
-            isHidden = false
-        )
-        fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(SubjectWithSlots(subject, emptyList())),
-            initialExams = listOf(remoteExam)
-        )
+        val remoteExam =
+            Exam(
+                id = 100L,
+                subjectId = 7L,
+                convocatoria = "Ordinaria",
+                date = LocalDate.of(2026, 12, 17),
+                startTime = LocalTime.of(9, 0),
+                rooms = "Charles Babbage",
+                isFromRemote = true,
+                remoteKey = "ord-1c:SO",
+                isHidden = false,
+            )
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects = listOf(SubjectWithSlots(subject, emptyList())),
+                initialExams = listOf(remoteExam),
+            )
 
-        val viewModel = AddEditSubjectViewModel(
-            SavedStateHandle(mapOf("subjectId" to 7L)),
-            fakeDao,
-            fakeSettingsRepository
-        )
+        val viewModel =
+            AddEditSubjectViewModel(
+                SavedStateHandle(mapOf("subjectId" to 7L)),
+                fakeDao,
+                fakeSettingsRepository,
+            )
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(listOf(100L), viewModel.uiState.value.exams.map { it.id })
@@ -254,7 +263,7 @@ class AddEditSubjectViewModelTest {
                 date = LocalDate.of(2026, 11, 2),
                 startTime = LocalTime.of(12, 0),
                 rooms = "Aula 2.1",
-                notes = "Unit 1"
+                notes = "Unit 1",
             )
         )
         testDispatcher.scheduler.advanceUntilIdle()
@@ -292,7 +301,7 @@ class AddEditSubjectViewModelTest {
             ExamDraft(
                 subjectId = 1L,
                 convocatoria = "Parcial",
-                date = LocalDate.of(2026, 11, 2)
+                date = LocalDate.of(2026, 11, 2),
             )
         )
         testDispatcher.scheduler.advanceUntilIdle()

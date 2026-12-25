@@ -17,6 +17,7 @@
     <ID>InjectDispatcher:ImportViewModel.kt:ImportViewModel$IO</ID>
     <ID>InjectDispatcher:MoreViewModel.kt:MoreViewModel$IO</ID>
     <ID>InjectDispatcher:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$IO</ID>
+    <ID>LongMethod:ImportRepository.kt:ImportRepository$suspend fun applySlotDiffs: Int</ID>
     <ID>LongParameterList:ExamsContent.kt:private fun LazyListScope.examGroupItems</ID>
     <ID>LongParameterList:FcmTopicManager.kt:FcmTopicManager$internal suspend fun syncRegistrationInternal</ID>
     <ID>LongParameterList:ImportRepository.kt:ImportRepository$fun cacheRemoteSlots</ID>
@@ -90,7 +91,7 @@
     <ID>TooGenericExceptionCaught:ScheduleWidgetUI.kt:_: Exception</ID>
     <ID>TooGenericExceptionCaught:ScheduleWidgetUtils.kt:ScheduleWidgetUtils$e: Exception</ID>
     <ID>TooManyFunctions:SettingsRepository.kt:SettingsRepository</ID>
-    <ID>UseOrEmpty:AddEditSubjectScreen.kt:uiState.subjectId?.takeIf { !uiState.isNewSubject &amp;&amp; it &gt; 0L }?.let { id -&gt; listOf(ExamSubjectOption(id = id, name = uiState.name, color = uiState.color)) } ?: emptyList()</ID>
+    <ID>UseOrEmpty:AddEditSubjectScreen.kt:uiState.subjectId ?.takeIf { !uiState.isNewSubject &amp;&amp; it &gt; 0L } ?.let { id -&gt; listOf(ExamSubjectOption(id = id, name = uiState.name, color = uiState.color)) } ?: emptyList()</ID>
     <ID>UseOrEmpty:AddEditSubjectViewModel.kt:AddEditSubjectViewModel$ctx.contentResolver.getType(sourceUri) ?: ""</ID>
     <ID>UseOrEmpty:FileUtils.kt:uri.path ?: ""</ID>
     <ID>UseOrEmpty:ImportRepository.kt:ImportRepository$existing?.attachedFiles ?: emptyList()</ID>

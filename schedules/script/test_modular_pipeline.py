@@ -66,9 +66,17 @@ class CsvAdapter:
         sessions: dict[str, list[Session]] = {}
         for row in csv.DictReader(payload.splitlines()):
             session = Session(
-                row["course"], row["title"], row["class"], int(row["weekday"]),
-                time.fromisoformat(row["from"]), time.fromisoformat(row["to"]),
-                "lecture", "", "", False, "",
+                row["course"],
+                row["title"],
+                row["class"],
+                int(row["weekday"]),
+                time.fromisoformat(row["from"]),
+                time.fromisoformat(row["to"]),
+                "lecture",
+                "",
+                "",
+                False,
+                "",
             )
             sessions.setdefault(row["block"], []).append(session)
         return FacultySchedule(KEY, {period: tuple(slots) for period, slots in sessions.items()})
@@ -116,7 +124,9 @@ class TestModularPipeline(unittest.TestCase):
     def seed_esi(self, day=15):
         today = date(2026, 10, day)
         spec = esi_specification(today)
-        adapter = EsiAdapter(self.root / "esi-input", FIXTURES / "mappings.json", "https://example.invalid/schedules.json")
+        adapter = EsiAdapter(
+            self.root / "esi-input", FIXTURES / "mappings.json", "https://example.invalid/schedules.json"
+        )
         with redirect_stdout(io.StringIO()):
             result = run_batch_pipeline(
                 entries=((spec, adapter),),
@@ -134,14 +144,14 @@ class TestModularPipeline(unittest.TestCase):
         self.assertEqual(result.status, "ok")
         self.assertEqual(result.written_files, frozenset({PERIOD.path, "schedules_catalog.json"}))
         self.assertFalse((self.dist / "schedules_index.json").exists())
-        slot, = json.loads((self.dist / PERIOD.path).read_bytes())
+        (slot,) = json.loads((self.dist / PERIOD.path).read_bytes())
         self.assertEqual(
             (slot["codigo"], slot["asignatura"], slot["cuatrimestre"], slot["dia"], slot["hora_inicio"]),
             ("101", "Reading", "P3", "Domingo", "08:00"),
         )
         catalog = json.loads((self.dist / "schedules_catalog.json").read_bytes())
-        university, = catalog["universities"]
-        faculty, = university["faculties"]
+        (university,) = catalog["universities"]
+        (faculty,) = university["faculties"]
         self.assertEqual((university["id"], faculty["id"]), (KEY.university_id, KEY.faculty_id))
         self.assertEqual(faculty["period_count"], 3)
         self.assertEqual(faculty["terms"][0]["path"], PERIOD.path)
@@ -311,7 +321,9 @@ class TestModularPipeline(unittest.TestCase):
 
     def test_initial_failure_of_new_faculty_does_not_add_empty_entry_to_catalog(self):
         esi_spec = self.seed_esi(day=15)
-        esi_adapter = EsiAdapter(self.root / "esi-input", FIXTURES / "mappings.json", "https://example.invalid/schedules.json")
+        esi_adapter = EsiAdapter(
+            self.root / "esi-input", FIXTURES / "mappings.json", "https://example.invalid/schedules.json"
+        )
         (self.root / "esi-input").mkdir(parents=True, exist_ok=True)
         (self.root / "esi-input" / "schedules.json").write_bytes((FIXTURES / "source.json").read_bytes())
         before = self.snapshot()
@@ -378,11 +390,19 @@ class TestModularPipeline(unittest.TestCase):
 
         # Explicitly removing the final remaining period removes the faculty cleanly without
         # listing a missing catalog entry in changed_schedule_faculties.
-        retire_all = publish_batch((replace(one_period_spec, removed_periods=("2C",)),), self.dist, date(2026, 10, 17), {}, remove_periods={KEY: ("1C",)})
+        retire_all = publish_batch(
+            (replace(one_period_spec, removed_periods=("2C",)),),
+            self.dist,
+            date(2026, 10, 17),
+            {},
+            remove_periods={KEY: ("1C",)},
+        )
         self.assertEqual(retire_all.status, "ok")
         self.assertEqual(retire_all.removed_files, frozenset({p1.path}))
         self.assertEqual(retire_all.changed_schedule_faculties, ())
-        self.assertEqual(json.loads((self.dist / "schedules_catalog.json").read_text(encoding="utf-8"))["universities"], [])
+        self.assertEqual(
+            json.loads((self.dist / "schedules_catalog.json").read_text(encoding="utf-8"))["universities"], []
+        )
 
     def test_manual_dist_edit_index_only_preserves_other_faculties_and_foreign_entries(self):
         esi_spec = self.seed_esi(day=15)
@@ -401,18 +421,22 @@ class TestModularPipeline(unittest.TestCase):
         foreign_uni = {
             "id": "external",
             "name": "External Community University",
-            "faculties": [{
-                "id": "community",
-                "name": "Community Maintained Faculty",
-                "terms": [{
-                    "id": "1C",
-                    "name": "1C",
-                    "description": "Hand maintained",
-                    "path": "external/community/1C.json",
-                    "hash": "foreign-hash-123",
-                    "updatedTime": "2026-09-01",
-                }],
-            }],
+            "faculties": [
+                {
+                    "id": "community",
+                    "name": "Community Maintained Faculty",
+                    "terms": [
+                        {
+                            "id": "1C",
+                            "name": "1C",
+                            "description": "Hand maintained",
+                            "path": "external/community/1C.json",
+                            "hash": "foreign-hash-123",
+                            "updatedTime": "2026-09-01",
+                        }
+                    ],
+                }
+            ],
         }
         catalog["universities"].append(foreign_uni)
         catalog_path.write_text(json.dumps(catalog, indent=2) + "\n", encoding="utf-8")
@@ -462,14 +486,19 @@ class TestModularPipeline(unittest.TestCase):
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()),
         ):
-            rc = process_schedules.main([
-                "--all",
-                "--sync",
-                "--strict",
-                "--dist-dir", str(self.dist),
-                "--report", str(report_path),
-                "--summary-file", str(summary_path),
-            ])
+            rc = process_schedules.main(
+                [
+                    "--all",
+                    "--sync",
+                    "--strict",
+                    "--dist-dir",
+                    str(self.dist),
+                    "--report",
+                    str(report_path),
+                    "--summary-file",
+                    str(summary_path),
+                ]
+            )
 
         self.assertEqual(rc, process_schedules.EXIT_PARTIAL)
         report = json.loads(report_path.read_text(encoding="utf-8"))
@@ -482,24 +511,26 @@ class TestModularPipeline(unittest.TestCase):
     def test_declarative_faculty_config_loads_defaults_and_rejects_missing_fields(self):
         cfg_path = self.root / "config.json"
         cfg_path.write_text(
-            json.dumps({
-                "university_id": "uclm",
-                "university_name": "Universidad de Castilla-La Mancha",
-                "faculty_id": "sample",
-                "faculty_name": "Sample Faculty",
-                "fcm_topic_prefix": "uclm_sample",
-                "source_url": "https://example.invalid/sample/horarios",
-                "period_type": "SEMESTERS",
-                "period_count": 2,
-                "periods": [
-                    {
-                        "id": "1C",
-                        "index": 1,
-                        "name": "Primer Cuatrimestre",
-                        "description_template": "Sample 1C ({academic_year})",
-                    },
-                ],
-            }),
+            json.dumps(
+                {
+                    "university_id": "uclm",
+                    "university_name": "Universidad de Castilla-La Mancha",
+                    "faculty_id": "sample",
+                    "faculty_name": "Sample Faculty",
+                    "fcm_topic_prefix": "uclm_sample",
+                    "source_url": "https://example.invalid/sample/horarios",
+                    "period_type": "SEMESTERS",
+                    "period_count": 2,
+                    "periods": [
+                        {
+                            "id": "1C",
+                            "index": 1,
+                            "name": "Primer Cuatrimestre",
+                            "description_template": "Sample 1C ({academic_year})",
+                        },
+                    ],
+                }
+            ),
             encoding="utf-8",
         )
         loaded = load_faculty_config(cfg_path, TODAY)
@@ -511,13 +542,15 @@ class TestModularPipeline(unittest.TestCase):
 
         # Missing source_url is rejected visibly.
         cfg_path.write_text(
-            json.dumps({
-                "university_id": "uclm",
-                "university_name": "UCLM",
-                "faculty_id": "sample",
-                "faculty_name": "Sample",
-                "periods": [{"id": "1C", "index": 1, "name": "1C"}],
-            }),
+            json.dumps(
+                {
+                    "university_id": "uclm",
+                    "university_name": "UCLM",
+                    "faculty_id": "sample",
+                    "faculty_name": "Sample",
+                    "periods": [{"id": "1C", "index": 1, "name": "1C"}],
+                }
+            ),
             encoding="utf-8",
         )
         with self.assertRaisesRegex(ValueError, "source_url"):
@@ -569,7 +602,12 @@ class TestModularPipeline(unittest.TestCase):
         esi_spec = self.seed_esi(day=15)
         (self.dist / "2C.json").unlink()
         fake_registry = {
-            ESI_KEY: (esi_spec, EsiAdapter(self.root / "esi-input", FIXTURES / "mappings.json", "https://example.invalid/schedules.json")),
+            ESI_KEY: (
+                esi_spec,
+                EsiAdapter(
+                    self.root / "esi-input", FIXTURES / "mappings.json", "https://example.invalid/schedules.json"
+                ),
+            ),
         }
         report_path = self.root / "index-report.json"
         summary_path = self.root / "index-summary.md"
@@ -579,13 +617,18 @@ class TestModularPipeline(unittest.TestCase):
             redirect_stdout(io.StringIO()),
             redirect_stderr(io.StringIO()),
         ):
-            rc = process_schedules.main([
-                "--all",
-                "--index-only",
-                "--dist-dir", str(self.dist),
-                "--report", str(report_path),
-                "--summary-file", str(summary_path),
-            ])
+            rc = process_schedules.main(
+                [
+                    "--all",
+                    "--index-only",
+                    "--dist-dir",
+                    str(self.dist),
+                    "--report",
+                    str(report_path),
+                    "--summary-file",
+                    str(summary_path),
+                ]
+            )
 
         self.assertEqual(rc, process_schedules.EXIT_FATAL)
         self.assertTrue(report_path.is_file())
@@ -649,7 +692,9 @@ class TestModularPipeline(unittest.TestCase):
         # 2) Cache-commit OSError for one faculty is isolated without blocking another faculty's commit.
         other_key = FacultyKey("mock-university", "other-faculty")
         other_period = PeriodSpec("P3", 3, "Study block", None, default_period_path(other_key, "P3"))
-        other_spec = FacultySpec(other_key, "Mock University", "Other Faculty", (other_period,), period_type="CUSTOM", period_count=3)
+        other_spec = FacultySpec(
+            other_key, "Mock University", "Other Faculty", (other_period,), period_type="CUSTOM", period_count=3
+        )
         other_fixture = self.root / "other.csv"
         other_fixture.write_text(self.header + "P3,202,Lab,A,2,10:00,11:30\n", encoding="utf-8")
 

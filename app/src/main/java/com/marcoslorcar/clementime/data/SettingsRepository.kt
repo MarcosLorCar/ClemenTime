@@ -13,6 +13,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.marcoslorcar.clementime.BuildConfig
 import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -21,17 +23,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
-import javax.inject.Inject
-import javax.inject.Singleton
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 @Singleton
-open class SettingsRepository private constructor(
-    private val settingsStore: () -> DataStore<Preferences>?
-) {
-    @Inject
-    constructor(@ApplicationContext context: Context?) : this({ context?.dataStore })
+open class SettingsRepository private constructor(private val settingsStore: () -> DataStore<Preferences>?) {
+    @Inject constructor(@ApplicationContext context: Context?) : this({ context?.dataStore })
 
     internal constructor(store: DataStore<Preferences>) : this({ store })
 
@@ -81,21 +78,25 @@ open class SettingsRepository private constructor(
     private val selectedExamConvocatoriaKey = stringPreferencesKey("selected_exam_convocatoria")
 
     private fun lastKnownScheduleHashKey(semester: Int) = stringPreferencesKey("last_known_schedule_hash_$semester")
-    private fun lastNotifiedScheduleHashKey(semester: Int) = stringPreferencesKey("last_notified_schedule_hash_$semester")
+
+    private fun lastNotifiedScheduleHashKey(semester: Int) =
+        stringPreferencesKey("last_notified_schedule_hash_$semester")
+
     private fun lastRemoteSubjectHashesKey(semester: Int) = stringPreferencesKey("last_remote_subject_hashes_$semester")
 
     @Suppress("TooGenericExceptionCaught")
     private fun <T> readPreference(
         defaultValue: T,
-        mapper: (Preferences) -> T
-    ): Flow<T> = try {
-        settingsStore()?.data?.map(mapper) ?: flowOf(defaultValue)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        // Fallback to default in unit tests or headless environments without Android DataStore.
-        flowOf(defaultValue)
-    }
+        mapper: (Preferences) -> T,
+    ): Flow<T> =
+        try {
+            settingsStore()?.data?.map(mapper) ?: flowOf(defaultValue)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Fallback to default in unit tests or headless environments without Android DataStore.
+            flowOf(defaultValue)
+        }
 
     private fun <T> readPreference(key: Preferences.Key<T>, defaultValue: T): Flow<T> =
         readPreference(defaultValue) { preferences -> preferences[key] ?: defaultValue }
@@ -164,13 +165,15 @@ open class SettingsRepository private constructor(
         get() = readPreference(currentSemesterKey, 1)
 
     open val periodConfigFlow: Flow<PeriodConfig>
-        get() = readPreference(PeriodConfig.DEFAULT) { preferences ->
-            val type = preferences[periodTypeKey]?.let { raw ->
-                runCatching { PeriodType.valueOf(raw) }.getOrNull()
-            } ?: PeriodType.SEMESTERS
-            val count = preferences[periodCountKey] ?: type.defaultCount
-            PeriodConfig.normalized(type, count)
-        }
+        get() =
+            readPreference(PeriodConfig.DEFAULT) { preferences ->
+                val type =
+                    preferences[periodTypeKey]?.let { raw ->
+                        runCatching { PeriodType.valueOf(raw) }.getOrNull()
+                    } ?: PeriodType.SEMESTERS
+                val count = preferences[periodCountKey] ?: type.defaultCount
+                PeriodConfig.normalized(type, count)
+            }
 
     open val hasManuallyChangedSemesterFlow: Flow<Boolean>
         get() = readPreference(hasManuallyChangedSemesterKey, false)
@@ -194,10 +197,9 @@ open class SettingsRepository private constructor(
         readPreference(lastKnownScheduleHashKey(semester), "")
 
     /**
-     * The remote hash we have already posted a notification for. Kept separate from
-     * [getLastKnownScheduleHashFlow], which records the version the user has *accepted* or
-     * ignored: the diff sheet re-runs the sync to repopulate itself, so marking a version
-     * "seen" on notify would leave the sheet empty when the user taps through.
+     * The remote hash we have already posted a notification for. Kept separate from [getLastKnownScheduleHashFlow],
+     * which records the version the user has *accepted* or ignored: the diff sheet re-runs the sync to repopulate
+     * itself, so marking a version "seen" on notify would leave the sheet empty when the user taps through.
      */
     open fun getLastNotifiedScheduleHashFlow(semester: Int): Flow<String> =
         readPreference(lastNotifiedScheduleHashKey(semester), "")
@@ -225,9 +227,11 @@ open class SettingsRepository private constructor(
         if (completed) prefs[seenWhatsNewKey] = WHATS_NEW_ID
     }
 
-    suspend fun hasPendingWhatsNew(): Boolean = readPreference(false) { prefs ->
-        prefs[isOnboardingCompletedKey] == true && prefs[seenWhatsNewKey] != WHATS_NEW_ID
-    }.first()
+    suspend fun hasPendingWhatsNew(): Boolean =
+        readPreference(false) { prefs ->
+                prefs[isOnboardingCompletedKey] == true && prefs[seenWhatsNewKey] != WHATS_NEW_ID
+            }
+            .first()
 
     suspend fun markWhatsNewSeen() = writePreference(seenWhatsNewKey, WHATS_NEW_ID)
 
@@ -236,9 +240,10 @@ open class SettingsRepository private constructor(
     }
 
     val showExamCalendarHintFlow: Flow<Boolean>
-        get() = readPreference(false) { prefs ->
-            prefs[onboardingTooltipsEnabledKey] != false && prefs[seenExamCalendarHintKey] != true
-        }
+        get() =
+            readPreference(false) { prefs ->
+                prefs[onboardingTooltipsEnabledKey] != false && prefs[seenExamCalendarHintKey] != true
+            }
 
     suspend fun markExamCalendarHintSeen() = writePreference(seenExamCalendarHintKey, true)
 
@@ -248,8 +253,7 @@ open class SettingsRepository private constructor(
     open suspend fun setHasSeenImportConflictTooltip(seen: Boolean) =
         writePreference(hasSeenImportConflictTooltipKey, seen)
 
-    open suspend fun setHasSeenOptimizerTooltip(seen: Boolean) =
-        writePreference(hasSeenOptimizerTooltipKey, seen)
+    open suspend fun setHasSeenOptimizerTooltip(seen: Boolean) = writePreference(hasSeenOptimizerTooltipKey, seen)
 
     open suspend fun setHasSeenResolverPrioritiesTooltip(seen: Boolean) =
         writePreference(hasSeenResolverPrioritiesTooltipKey, seen)
@@ -260,8 +264,7 @@ open class SettingsRepository private constructor(
     open suspend fun setHasSeenImportPreviewTooltip(seen: Boolean) =
         writePreference(hasSeenImportPreviewTooltipKey, seen)
 
-    open suspend fun setHasSeenLabSelectionTooltip(seen: Boolean) =
-        writePreference(hasSeenLabSelectionTooltipKey, seen)
+    open suspend fun setHasSeenLabSelectionTooltip(seen: Boolean) = writePreference(hasSeenLabSelectionTooltipKey, seen)
 
     open suspend fun setCurrentSemester(semester: Int) = writePreference(currentSemesterKey, semester)
 
@@ -363,62 +366,68 @@ open class SettingsRepository private constructor(
         writePreference(lastScheduleSyncTimestampKey, timestamp)
 
     open val selectedUniversityIdFlow: Flow<String>
-        get() = readPreference("") { preferences ->
-            resolveSelectedUniversityId(
-                storedUniversityId = preferences[selectedUniversityIdKey],
-                legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
-                legacyHash2 = preferences[lastKnownScheduleHashKey(2)]
-            )
-        }
+        get() =
+            readPreference("") { preferences ->
+                resolveSelectedUniversityId(
+                    storedUniversityId = preferences[selectedUniversityIdKey],
+                    legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
+                    legacyHash2 = preferences[lastKnownScheduleHashKey(2)],
+                )
+            }
 
     open val selectedFacultyIdFlow: Flow<String>
-        get() = readPreference("") { preferences ->
-            resolveSelectedFacultyId(
-                storedFacultyId = preferences[selectedFacultyIdKey],
-                legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
-                legacyHash2 = preferences[lastKnownScheduleHashKey(2)]
-            )
-        }
+        get() =
+            readPreference("") { preferences ->
+                resolveSelectedFacultyId(
+                    storedFacultyId = preferences[selectedFacultyIdKey],
+                    legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
+                    legacyHash2 = preferences[lastKnownScheduleHashKey(2)],
+                )
+            }
 
     open val selectedUniversityNameFlow: Flow<String>
-        get() = readPreference("") { preferences ->
-            val storedName = preferences[selectedUniversityNameKey]
-            if (!storedName.isNullOrBlank()) {
-                storedName
-            } else {
-                val storedId = preferences[selectedUniversityIdKey]
-                val resolvedId = resolveSelectedUniversityId(
-                    storedUniversityId = storedId,
-                    legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
-                    legacyHash2 = preferences[lastKnownScheduleHashKey(2)]
-                )
-                if (storedId.isNullOrBlank() && resolvedId == LEGACY_FALLBACK_UNIVERSITY_ID) {
-                    "UCLM"
+        get() =
+            readPreference("") { preferences ->
+                val storedName = preferences[selectedUniversityNameKey]
+                if (!storedName.isNullOrBlank()) {
+                    storedName
                 } else {
-                    storedName ?: ""
+                    val storedId = preferences[selectedUniversityIdKey]
+                    val resolvedId =
+                        resolveSelectedUniversityId(
+                            storedUniversityId = storedId,
+                            legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
+                            legacyHash2 = preferences[lastKnownScheduleHashKey(2)],
+                        )
+                    if (storedId.isNullOrBlank() && resolvedId == LEGACY_FALLBACK_UNIVERSITY_ID) {
+                        "UCLM"
+                    } else {
+                        storedName ?: ""
+                    }
                 }
             }
-        }
 
     open val selectedFacultyNameFlow: Flow<String>
-        get() = readPreference("") { preferences ->
-            val storedName = preferences[selectedFacultyNameKey]
-            if (!storedName.isNullOrBlank()) {
-                storedName
-            } else {
-                val storedId = preferences[selectedFacultyIdKey]
-                val resolvedId = resolveSelectedFacultyId(
-                    storedFacultyId = storedId,
-                    legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
-                    legacyHash2 = preferences[lastKnownScheduleHashKey(2)]
-                )
-                if (storedId.isNullOrBlank() && resolvedId == LEGACY_FALLBACK_FACULTY_ID) {
-                    "Escuela Superior de Informática (ESI)"
+        get() =
+            readPreference("") { preferences ->
+                val storedName = preferences[selectedFacultyNameKey]
+                if (!storedName.isNullOrBlank()) {
+                    storedName
                 } else {
-                    storedName ?: ""
+                    val storedId = preferences[selectedFacultyIdKey]
+                    val resolvedId =
+                        resolveSelectedFacultyId(
+                            storedFacultyId = storedId,
+                            legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
+                            legacyHash2 = preferences[lastKnownScheduleHashKey(2)],
+                        )
+                    if (storedId.isNullOrBlank() && resolvedId == LEGACY_FALLBACK_FACULTY_ID) {
+                        "Escuela Superior de Informática (ESI)"
+                    } else {
+                        storedName ?: ""
+                    }
                 }
             }
-        }
 
     open val selectedFcmTopicPrefixFlow: Flow<String>
         get() = readPreference(selectedFcmTopicPrefixKey, "")
@@ -428,7 +437,7 @@ open class SettingsRepository private constructor(
         facultyId: String,
         universityName: String? = null,
         facultyName: String? = null,
-        fcmTopicPrefix: String? = null
+        fcmTopicPrefix: String? = null,
     ) = examSyncMutex.withLock {
         val faculty = RemoteImportFaculty(universityId.trim(), facultyId.trim())
         val imported = pendingExamImport
@@ -452,14 +461,20 @@ open class SettingsRepository private constructor(
         faculty: RemoteImportFaculty,
         universityName: String?,
         facultyName: String?,
-        fcmTopicPrefix: String?
+        fcmTopicPrefix: String?,
     ) {
-        val oldUniversityId = resolveSelectedUniversityId(
-            preferences[selectedUniversityIdKey], preferences[lastKnownScheduleHashKey(1)], preferences[lastKnownScheduleHashKey(2)]
-        )
-        val oldFacultyId = resolveSelectedFacultyId(
-            preferences[selectedFacultyIdKey], preferences[lastKnownScheduleHashKey(1)], preferences[lastKnownScheduleHashKey(2)]
-        )
+        val oldUniversityId =
+            resolveSelectedUniversityId(
+                preferences[selectedUniversityIdKey],
+                preferences[lastKnownScheduleHashKey(1)],
+                preferences[lastKnownScheduleHashKey(2)],
+            )
+        val oldFacultyId =
+            resolveSelectedFacultyId(
+                preferences[selectedFacultyIdKey],
+                preferences[lastKnownScheduleHashKey(1)],
+                preferences[lastKnownScheduleHashKey(2)],
+            )
         if (faculty.facultyId.isBlank() || !faculty.matches(RemoteImportFaculty(oldUniversityId, oldFacultyId))) {
             preferences.remove(lastKnownExamsHashKey)
             preferences.remove(examsImportNeedsSyncKey)
@@ -484,13 +499,14 @@ open class SettingsRepository private constructor(
     }
 
     open val syncModeFlow: Flow<SyncMode>
-        get() = readPreference(SyncMode.ONLINE) { preferences ->
-            resolveLegacySyncMode(
-                rawSyncMode = preferences[syncModeKey],
-                explicitMinutes = preferences[legacyAutoUpdateIntervalMinutesKey],
-                explicitHours = preferences[legacyAutoUpdateIntervalHoursKey]
-            )
-        }
+        get() =
+            readPreference(SyncMode.ONLINE) { preferences ->
+                resolveLegacySyncMode(
+                    rawSyncMode = preferences[syncModeKey],
+                    explicitMinutes = preferences[legacyAutoUpdateIntervalMinutesKey],
+                    explicitHours = preferences[legacyAutoUpdateIntervalHoursKey],
+                )
+            }
 
     open suspend fun setSyncMode(mode: SyncMode) = writePreference(syncModeKey, mode.name)
 
@@ -519,9 +535,10 @@ open class SettingsRepository private constructor(
         if (hashes.isEmpty()) return
         editPreferences { preferences ->
             val key = lastRemoteSubjectHashesKey(semester)
-            val existing = preferences[key]?.let { raw ->
-                runCatching { Json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
-            } ?: emptyMap()
+            val existing =
+                preferences[key]?.let { raw ->
+                    runCatching { Json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
+                } ?: emptyMap()
             val merged = existing + hashes
             preferences[key] = Json.encodeToString(merged)
         }
@@ -539,7 +556,7 @@ open class SettingsRepository private constructor(
         internal fun resolveSelectedUniversityId(
             storedUniversityId: String?,
             legacyHash1: String?,
-            legacyHash2: String?
+            legacyHash2: String?,
         ): String {
             if (!storedUniversityId.isNullOrBlank()) return storedUniversityId
             val hasLegacyHashes = !legacyHash1.isNullOrBlank() || !legacyHash2.isNullOrBlank()
@@ -549,7 +566,7 @@ open class SettingsRepository private constructor(
         internal fun resolveSelectedFacultyId(
             storedFacultyId: String?,
             legacyHash1: String?,
-            legacyHash2: String?
+            legacyHash2: String?,
         ): String {
             if (!storedFacultyId.isNullOrBlank()) return storedFacultyId
             val hasLegacyHashes = !legacyHash1.isNullOrBlank() || !legacyHash2.isNullOrBlank()
@@ -559,13 +576,14 @@ open class SettingsRepository private constructor(
         internal fun resolveLegacySyncMode(
             rawSyncMode: String?,
             explicitMinutes: Int?,
-            explicitHours: Int?
+            explicitHours: Int?,
         ): SyncMode {
             if (rawSyncMode != null) {
                 return runCatching { SyncMode.valueOf(rawSyncMode) }.getOrDefault(SyncMode.ONLINE)
             }
-            val explicitlyDisabled = (explicitMinutes != null && explicitMinutes <= 0) ||
-                (explicitMinutes == null && explicitHours != null && explicitHours <= 0)
+            val explicitlyDisabled =
+                (explicitMinutes != null && explicitMinutes <= 0) ||
+                    (explicitMinutes == null && explicitHours != null && explicitHours <= 0)
             return if (explicitlyDisabled) SyncMode.OFFLINE else SyncMode.ONLINE
         }
     }

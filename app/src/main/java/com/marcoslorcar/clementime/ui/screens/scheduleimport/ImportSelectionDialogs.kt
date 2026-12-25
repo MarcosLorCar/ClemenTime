@@ -1,4 +1,5 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+
 package com.marcoslorcar.clementime.ui.screens.scheduleimport
 
 import androidx.compose.foundation.layout.Arrangement
@@ -36,36 +37,38 @@ internal fun ImportPreviewDialog(
     previewSubject: SelectedSubject,
     selectedSubjects: Set<SelectedSubject>,
     existingSubjects: List<SubjectWithSlots>,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
-    val cumulativeSlots = remember(previewSubject, selectedSubjects, existingSubjects) {
-        val parser = JsonScheduleParser()
-        var slotIdCounter = 1000L // Use high IDs for preview slots to avoid conflict if any
+    val cumulativeSlots =
+        remember(previewSubject, selectedSubjects, existingSubjects) {
+            val parser = JsonScheduleParser()
+            var slotIdCounter = 1000L // Use high IDs for preview slots to avoid conflict if any
 
-        val slotsList = mutableListOf<Pair<Subject, ClassSlot>>()
+            val slotsList = mutableListOf<Pair<Subject, ClassSlot>>()
 
-        // 1. Existing subjects
-        existingSubjects.forEach { sWithSlots ->
-            sWithSlots.visibleSlots().forEach { slot ->
-                slotsList.add(sWithSlots.subject to slot.copy(id = slotIdCounter++))
+            // 1. Existing subjects
+            existingSubjects.forEach { sWithSlots ->
+                sWithSlots.visibleSlots().forEach { slot ->
+                    slotsList.add(sWithSlots.subject to slot.copy(id = slotIdCounter++))
+                }
             }
-        }
 
-        // 2. Selected subjects (from current import session) and long-pressed preview subject
-        (selectedSubjects.filter { it != previewSubject } + previewSubject).forEach { sel ->
-            val subj = Subject(
-                id = sel.subject.code.hashCode().toLong(),
-                code = sel.subject.code,
-                name = sel.subject.name,
-                color = sel.subject.color ?: Subject.PRESET_COLORS.indices.random(),
-                isActive = true
-            )
-            val slots = with(parser) { sel.subject.toClassSlots(subj.id) { slotIdCounter++ } }
-            slots.forEach { slot -> slotsList.add(subj to slot) }
-        }
+            // 2. Selected subjects (from current import session) and long-pressed preview subject
+            (selectedSubjects.filter { it != previewSubject } + previewSubject).forEach { sel ->
+                val subj =
+                    Subject(
+                        id = sel.subject.code.hashCode().toLong(),
+                        code = sel.subject.code,
+                        name = sel.subject.name,
+                        color = sel.subject.color ?: Subject.PRESET_COLORS.indices.random(),
+                        isActive = true,
+                    )
+                val slots = with(parser) { sel.subject.toClassSlots(subj.id) { slotIdCounter++ } }
+                slots.forEach { slot -> slotsList.add(subj to slot) }
+            }
 
-        slotsList
-    }
+            slotsList
+        }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -74,25 +77,21 @@ internal fun ImportPreviewDialog(
                 Text(
                     text = stringResource(R.string.import_preview_header),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
                 )
                 Text(
                     text = previewSubject.subject.name,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         },
         text = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(200.dp)
-            ) {
+            Box(modifier = Modifier.fillMaxWidth().height(200.dp)) {
                 ScheduleMiniPreview(
                     modifier = Modifier.fillMaxSize(),
                     slots = cumulativeSlots,
-                    overlappingSlotIds = emptySet()
+                    overlappingSlotIds = emptySet(),
                 )
             }
         },
@@ -100,14 +99,14 @@ internal fun ImportPreviewDialog(
             TextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.ok))
             }
-        }
+        },
     )
 }
 
 @Composable
 internal fun ConflictDetailsDialog(
     detail: ConflictDetail,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -120,18 +119,23 @@ internal fun ConflictDetailsDialog(
                             text = stringResource(R.string.import_conflict_theory_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error
+                            color = MaterialTheme.colorScheme.error,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.import_conflict_theory_desc),
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                         detail.theoryOverlaps.forEach { overlap ->
                             Text(
-                                text = stringResource(R.string.bullet_point_with_ampersand, overlap.subject1Name, overlap.subject2Name),
+                                text =
+                                    stringResource(
+                                        R.string.bullet_point_with_ampersand,
+                                        overlap.subject1Name,
+                                        overlap.subject2Name,
+                                    ),
                                 style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(start = 8.dp, top = 4.dp)
+                                modifier = Modifier.padding(start = 8.dp, top = 4.dp),
                             )
                         }
                     }
@@ -140,13 +144,13 @@ internal fun ConflictDetailsDialog(
                         Text(
                             text = stringResource(R.string.import_conflict_theory_visualization),
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         ScheduleMiniPreview(
                             modifier = Modifier.height(150.dp),
                             slots = detail.theoryOverlappingSlots,
-                            overlappingSlotIds = detail.theoryOverlappingSlots.map { it.second.id }.toSet()
+                            overlappingSlotIds = detail.theoryOverlappingSlots.map { it.second.id }.toSet(),
                         )
                     }
                 }
@@ -157,12 +161,12 @@ internal fun ConflictDetailsDialog(
                             text = stringResource(R.string.import_conflict_lab_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.error
+                            color = MaterialTheme.colorScheme.error,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.import_conflict_lab_desc),
-                            style = MaterialTheme.typography.bodyMedium
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
 
@@ -170,13 +174,13 @@ internal fun ConflictDetailsDialog(
                         Text(
                             text = stringResource(R.string.import_conflict_theory_visualization),
                             style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         ScheduleMiniPreview(
                             modifier = Modifier.height(150.dp),
                             slots = detail.labOverlappingSlots,
-                            overlappingSlotIds = detail.labOverlappingSlotIds
+                            overlappingSlotIds = detail.labOverlappingSlotIds,
                         )
                     }
                 }
@@ -186,6 +190,6 @@ internal fun ConflictDetailsDialog(
             TextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.ok))
             }
-        }
+        },
     )
 }

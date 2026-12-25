@@ -29,22 +29,22 @@ class ImportRepositoryTest {
 
     @Test
     fun importSubjects_replacesExistingSubjectWithSameCode() = runTest {
-        val existingSubject = Subject(
-            id = 42L,
-            code = "SO",
-            name = "Sistemas Operativos Old",
-            color = 0xFF123456.toInt(),
-            isActive = true
-        )
-        val fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(SubjectWithSlots(existingSubject, emptyList()))
-        )
+        val existingSubject =
+            Subject(
+                id = 42L,
+                code = "SO",
+                name = "Sistemas Operativos Old",
+                color = 0xFF123456.toInt(),
+                isActive = true,
+            )
+        val fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(existingSubject, emptyList())))
         val repository = ImportRepository(dao = fakeDao)
 
-        val newJsonSubject = JsonSubject(
-            code = "SO",
-            name = "Sistemas Operativos Updated"
-        )
+        val newJsonSubject =
+            JsonSubject(
+                code = "SO",
+                name = "Sistemas Operativos Updated",
+            )
         val selected = SelectedSubject(newJsonSubject, "1º A")
 
         repository.importSubjects(listOf(selected))
@@ -60,21 +60,18 @@ class ImportRepositoryTest {
 
     @Test
     fun importSubjects_preservesUserAuthoredFieldsOnExistingSubject() = runTest {
-        val existingSubject = Subject(
-            id = 7L,
-            code = "SO",
-            name = "Sistemas Operativos",
-            color = 0xFF123456.toInt(),
-            isActive = true,
-            defaultDurationMinutes = 120,
-            notes = "Aula cambiada, preguntar al profesor",
-            attachedFiles = listOf(
-                AttachedFileItem(name = "apuntes.pdf", uriString = "content://doc/1")
+        val existingSubject =
+            Subject(
+                id = 7L,
+                code = "SO",
+                name = "Sistemas Operativos",
+                color = 0xFF123456.toInt(),
+                isActive = true,
+                defaultDurationMinutes = 120,
+                notes = "Aula cambiada, preguntar al profesor",
+                attachedFiles = listOf(AttachedFileItem(name = "apuntes.pdf", uriString = "content://doc/1")),
             )
-        )
-        val fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(SubjectWithSlots(existingSubject, emptyList()))
-        )
+        val fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(existingSubject, emptyList())))
         val repository = ImportRepository(dao = fakeDao)
 
         repository.importSubjects(
@@ -91,36 +88,39 @@ class ImportRepositoryTest {
 
     @Test
     fun applySlotDiffs_updatesSubjectWithNewClassSlots() = runTest {
-        val existingSubject = Subject(
-            id = 10L,
-            code = "FunProg1",
-            name = "Fundamentos de Programación 1",
-            color = 0xFF4CAF50.toInt(),
-            courseGroup = "1º A",
-            isActive = true,
-            semester = 1
-        )
-        val fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(SubjectWithSlots(existingSubject, emptyList()))
-        )
+        val existingSubject =
+            Subject(
+                id = 10L,
+                code = "FunProg1",
+                name = "Fundamentos de Programación 1",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1º A",
+                isActive = true,
+                semester = 1,
+            )
+        val fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(existingSubject, emptyList())))
         val repository = ImportRepository(dao = fakeDao)
 
-        val remoteSlot = JsonFlatSlot(
-            grupo = "Grado 1.-A Bilingüe",
-            cuatrimestre = "1C",
-            dia = "Miercoles",
-            horaInicio = "9:00",
-            horaFin = "11:50",
-            asignatura = "FunProg1",
-            tipo = "Clase de laboratorio",
-            aula = "A1.1",
-            profesor = "Prof. Serrano",
-            grupoPracticas = "A1"
-        )
+        val remoteSlot =
+            JsonFlatSlot(
+                grupo = "Grado 1.-A Bilingüe",
+                cuatrimestre = "1C",
+                dia = "Miercoles",
+                horaInicio = "9:00",
+                horaFin = "11:50",
+                asignatura = "FunProg1",
+                tipo = "Clase de laboratorio",
+                aula = "A1.1",
+                profesor = "Prof. Serrano",
+                grupoPracticas = "A1",
+            )
         val remoteSlots = listOf(remoteSlot, remoteSlot.copy(grupo = "Grado 1.-B Bilingüe"))
-        val diffs = ScheduleDiffChecker.findDiffs(
-            listOf(SubjectWithSlots(existingSubject, emptyList())), remoteSlots, currentSemester = 1
-        )
+        val diffs =
+            ScheduleDiffChecker.findDiffs(
+                listOf(SubjectWithSlots(existingSubject, emptyList())),
+                remoteSlots,
+                currentSemester = 1,
+            )
 
         repository.applySlotDiffs(diffs = diffs, remoteSlots = remoteSlots, semester = 1)
 
@@ -147,86 +147,94 @@ class ImportRepositoryTest {
 
     @Test
     fun applySlotDiffs_respectsSelectedSubjectKeysAndPreservesIsIgnored() = runTest {
-        val ignoredSlot = ClassSlot(
-            id = 100L,
-            subjectId = 10L,
-            dayOfWeek = java.time.DayOfWeek.TUESDAY,
-            startTime = java.time.LocalTime.of(10, 0),
-            endTime = java.time.LocalTime.of(11, 30),
-            entryType = com.marcoslorcar.clementime.data.EntryType.THEORY,
-            isIgnored = true
-        )
-        val subj1 = Subject(
-            id = 10L,
-            code = "FunProg1",
-            name = "Fundamentos de Programación 1",
-            color = 0xFF4CAF50.toInt(),
-            isActive = true,
-            semester = 1
-        )
-        val subj2 = Subject(
-            id = 20L,
-            code = "Cálculo",
-            name = "Cálculo",
-            color = 0xFF2196F3.toInt(),
-            isActive = true,
-            semester = 1
-        )
-        val fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(
-                SubjectWithSlots(subj1, listOf(ignoredSlot)),
-                SubjectWithSlots(subj2, emptyList())
+        val ignoredSlot =
+            ClassSlot(
+                id = 100L,
+                subjectId = 10L,
+                dayOfWeek = java.time.DayOfWeek.TUESDAY,
+                startTime = java.time.LocalTime.of(10, 0),
+                endTime = java.time.LocalTime.of(11, 30),
+                entryType = com.marcoslorcar.clementime.data.EntryType.THEORY,
+                isIgnored = true,
             )
-        )
+        val subj1 =
+            Subject(
+                id = 10L,
+                code = "FunProg1",
+                name = "Fundamentos de Programación 1",
+                color = 0xFF4CAF50.toInt(),
+                isActive = true,
+                semester = 1,
+            )
+        val subj2 =
+            Subject(
+                id = 20L,
+                code = "Cálculo",
+                name = "Cálculo",
+                color = 0xFF2196F3.toInt(),
+                isActive = true,
+                semester = 1,
+            )
+        val fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(subj1, listOf(ignoredSlot)),
+                        SubjectWithSlots(subj2, emptyList()),
+                    )
+            )
         val repository = ImportRepository(dao = fakeDao)
 
-        val diffs = listOf(
-            com.marcoslorcar.clementime.utils.SlotDiff(
-                subjectCode = "FunProg1",
-                subjectName = "Fundamentos de Programación 1",
-                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
-                subjectKey = "FUNPROG1__"
-            ),
-            com.marcoslorcar.clementime.utils.SlotDiff(
-                subjectCode = "Cálculo",
-                subjectName = "Cálculo",
-                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
-                subjectKey = "CALCULO__"
+        val diffs =
+            listOf(
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "FunProg1",
+                    subjectName = "Fundamentos de Programación 1",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = "FUNPROG1__",
+                ),
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "Cálculo",
+                    subjectName = "Cálculo",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = "CALCULO__",
+                ),
             )
-        )
 
-        val remoteSlots = listOf(
-            com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot(
-                grupo = "1A",
-                cuatrimestre = "1C",
-                dia = "Martes",
-                horaInicio = "10:00",
-                horaFin = "11:30",
-                codigo = "FunProg1",
-                asignatura = "Fundamentos de Programación 1",
-                tipo = "teoría",
-                aula = "A1.1"
-            ),
-            com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot(
-                grupo = "1A",
-                cuatrimestre = "1C",
-                dia = "Viernes",
-                horaInicio = "10:00",
-                horaFin = "11:30",
-                codigo = "Cálculo",
-                asignatura = "Cálculo",
-                tipo = "teoría",
-                aula = "B2.2"
+        val remoteSlots =
+            listOf(
+                com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Martes",
+                    horaInicio = "10:00",
+                    horaFin = "11:30",
+                    codigo = "FunProg1",
+                    asignatura = "Fundamentos de Programación 1",
+                    tipo = "teoría",
+                    aula = "A1.1",
+                ),
+                com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Viernes",
+                    horaInicio = "10:00",
+                    horaFin = "11:30",
+                    codigo = "Cálculo",
+                    asignatura = "Cálculo",
+                    tipo = "teoría",
+                    aula = "B2.2",
+                ),
             )
-        )
 
         // Only apply FunProg1; leave Cálculo untouched
-        val applied = repository.applySlotDiffs(
-            diffs = diffs,
-            remoteSlots = remoteSlots,
-            semester = 1,
-            selectedSubjectKeys = setOf("FUNPROG1__")
-        )
+        val applied =
+            repository.applySlotDiffs(
+                diffs = diffs,
+                remoteSlots = remoteSlots,
+                semester = 1,
+                selectedSubjectKeys = setOf("FUNPROG1__"),
+            )
 
         assertEquals(1, applied)
         assertEquals(1, fakeDao.upsertedSubjects.size)
@@ -238,7 +246,8 @@ class ImportRepositoryTest {
 
     @Test
     fun cacheMetadata_deserializesLegacyEntriesWithoutFacultyFields() {
-        val legacyJson = """
+        val legacyJson =
+            """
             {
               "entries": [
                 {
@@ -252,8 +261,12 @@ class ImportRepositoryTest {
                 }
               ]
             }
-        """.trimIndent()
-        val parser = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+            """
+                .trimIndent()
+        val parser = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+        }
         val decoded = parser.decodeFromString<RemoteCacheList>(legacyJson)
         assertEquals(1, decoded.entries.size)
         val entry = decoded.entries.single()
@@ -266,26 +279,32 @@ class ImportRepositoryTest {
 
     @Test
     fun cacheMetadata_roundTripsWithFacultyMetadata() {
-        val parser = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true }
-        val list = RemoteCacheList(
-            entries = listOf(
-                CacheMetadata(
-                    id = "uclm_esi_1C",
-                    title = "1st Semester",
-                    description = "ESI 1C",
-                    remotePath = "https://example.com/1C.json",
-                    lastUsed = 1700000000000L,
-                    hash = "hash123",
-                    updatedTime = "2026-09-01",
-                    universityId = "uclm",
-                    universityName = "UCLM",
-                    facultyId = "esi",
-                    facultyName = "Escuela Superior de Informática (ESI)",
-                    fcmTopicPrefix = "uclm_esi",
-                    termId = "1C"
-                )
+        val parser = Json {
+            ignoreUnknownKeys = true
+            coerceInputValues = true
+            encodeDefaults = true
+        }
+        val list =
+            RemoteCacheList(
+                entries =
+                    listOf(
+                        CacheMetadata(
+                            id = "uclm_esi_1C",
+                            title = "1st Semester",
+                            description = "ESI 1C",
+                            remotePath = "https://example.com/1C.json",
+                            lastUsed = 1700000000000L,
+                            hash = "hash123",
+                            updatedTime = "2026-09-01",
+                            universityId = "uclm",
+                            universityName = "UCLM",
+                            facultyId = "esi",
+                            facultyName = "Escuela Superior de Informática (ESI)",
+                            fcmTopicPrefix = "uclm_esi",
+                            termId = "1C",
+                        )
+                    )
             )
-        )
         val encoded = parser.encodeToString(list)
         val decoded = parser.decodeFromString<RemoteCacheList>(encoded)
         assertEquals(list, decoded)
@@ -294,12 +313,13 @@ class ImportRepositoryTest {
     @Test
     fun getCachedRemoteSlotsForSemester_returnsEmptyWhenContextIsNull() {
         val repository = ImportRepository(dao = FakeScheduleDao())
-        val slots = repository.getCachedRemoteSlotsForSemester(
-            context = null,
-            semester = 1,
-            universityId = "uclm",
-            facultyId = "esi"
-        )
+        val slots =
+            repository.getCachedRemoteSlotsForSemester(
+                context = null,
+                semester = 1,
+                universityId = "uclm",
+                facultyId = "esi",
+            )
         assertTrue(slots.isEmpty())
     }
 
@@ -309,24 +329,25 @@ class ImportRepositoryTest {
         val fallbackBase = SettingsRepository.FALLBACK_GITHUB_REPO_BASE_URL.trimEnd('/')
         val term = RemoteScheduleSummary(id = "2C", title = "Second period", path = "2C.json", hash = "hash")
         val requestedUrls = mutableListOf<String>()
-        val api = object : GitHubScheduleApiService {
-            override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> {
-                requestedUrls.add(url)
-                return Response.error(404, "".toResponseBody())
-            }
-
-            override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> {
-                requestedUrls.add(url)
-                return if (url == "$fallbackBase/schedules_index.json") {
-                    Response.success(listOf(term))
-                } else {
-                    Response.error(404, "".toResponseBody())
+        val api =
+            object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> {
+                    requestedUrls.add(url)
+                    return Response.error(404, "".toResponseBody())
                 }
-            }
 
-            override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> =
-                error("The catalog should not download a schedule")
-        }
+                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> {
+                    requestedUrls.add(url)
+                    return if (url == "$fallbackBase/schedules_index.json") {
+                        Response.success(listOf(term))
+                    } else {
+                        Response.error(404, "".toResponseBody())
+                    }
+                }
+
+                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> =
+                    error("The catalog should not download a schedule")
+            }
         val repository = ImportRepository(dao = FakeScheduleDao(), apiService = api)
 
         val (effectiveBaseUrl, catalog) = repository.fetchRemoteCatalog(customBase).getOrThrow()
@@ -342,78 +363,87 @@ class ImportRepositoryTest {
                 "$customBase/schedules_catalog.json",
                 "$customBase/schedules_index.json",
                 "$fallbackBase/schedules_catalog.json",
-                "$fallbackBase/schedules_index.json"
+                "$fallbackBase/schedules_index.json",
             ),
-            requestedUrls
+            requestedUrls,
         )
     }
 
     @Test
     fun applySlotDiffs_doesNotDownloadWrongSemesterWhenTargetSummaryMissing() = runTest {
-        val subject = Subject(
-            id = 10L,
-            code = "OPT3",
-            name = "Optativa III",
-            color = 0xFF4CAF50.toInt(),
-            isActive = true,
-            semester = 3
-        )
-        val fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(SubjectWithSlots(subject, emptyList()))
-        )
+        val subject =
+            Subject(
+                id = 10L,
+                code = "OPT3",
+                name = "Optativa III",
+                color = 0xFF4CAF50.toInt(),
+                isActive = true,
+                semester = 3,
+            )
+        val fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(subject, emptyList())))
         var rawFetchCount = 0
-        val fakeApi = object : com.marcoslorcar.clementime.data.api.GitHubScheduleApiService {
-            override suspend fun getScheduleCatalog(url: String) = retrofit2.Response.success(
-                com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog(
-                    universities = listOf(
-                        com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry(
-                            id = "uclm",
-                            name = "UCLM",
-                            faculties = listOf(
-                                com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry(
-                                    id = "esi",
-                                    name = "ESI",
-                                    terms = listOf(
-                                        com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry(
-                                            id = "1C",
-                                            name = "1C",
-                                            path = "1C.json",
-                                            hash = "h1"
-                                        )
+        val fakeApi =
+            object : com.marcoslorcar.clementime.data.api.GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String) =
+                    retrofit2.Response.success(
+                        com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog(
+                            universities =
+                                listOf(
+                                    com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry(
+                                        id = "uclm",
+                                        name = "UCLM",
+                                        faculties =
+                                            listOf(
+                                                com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry(
+                                                    id = "esi",
+                                                    name = "ESI",
+                                                    terms =
+                                                        listOf(
+                                                            com.marcoslorcar.clementime.data.importing.model
+                                                                .TermCatalogEntry(
+                                                                    id = "1C",
+                                                                    name = "1C",
+                                                                    path = "1C.json",
+                                                                    hash = "h1",
+                                                                )
+                                                        ),
+                                                )
+                                            ),
                                     )
                                 )
-                            )
                         )
                     )
-                )
-            )
 
-            override suspend fun getScheduleIndex(url: String) =
-                retrofit2.Response.success(emptyList<com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary>())
+                override suspend fun getScheduleIndex(url: String) =
+                    retrofit2.Response.success(
+                        emptyList<com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary>()
+                    )
 
-            override suspend fun getRawScheduleSchema(url: String): retrofit2.Response<okhttp3.ResponseBody> {
-                rawFetchCount++
-                return retrofit2.Response.success(
-                    with(okhttp3.ResponseBody.Companion) { "[]".toResponseBody(null) }
-                )
+                override suspend fun getRawScheduleSchema(url: String): retrofit2.Response<okhttp3.ResponseBody> {
+                    rawFetchCount++
+                    return retrofit2.Response.success(
+                        with(okhttp3.ResponseBody.Companion) { "[]".toResponseBody(null) }
+                    )
+                }
             }
-        }
         val repository = ImportRepository(dao = fakeDao, apiService = fakeApi)
-        val diffs = listOf(
-            com.marcoslorcar.clementime.utils.SlotDiff(
-                subjectCode = "OPT3",
-                subjectName = "Optativa III",
-                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED
+        val diffs =
+            listOf(
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "OPT3",
+                    subjectName = "Optativa III",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                )
             )
-        )
 
-        val applied = repository.applySlotDiffs(
-            diffs = diffs,
-            remoteSlots = emptyList(),
-            semester = 3,
-            facultyId = "esi",
-            universityId = "uclm"
-        )
+        val applied =
+            repository.applySlotDiffs(
+                diffs = diffs,
+                remoteSlots = emptyList(),
+                semester = 3,
+                facultyId = "esi",
+                universityId = "uclm",
+            )
 
         assertEquals(0, applied)
         assertEquals(0, rawFetchCount)
@@ -427,7 +457,8 @@ class ImportRepositoryTest {
             val totalEntries = RemoteScheduleCache.MAX_CACHED_REMOTE_SCHEDULES + 2
             for (i in 1..totalEntries) {
                 val termCode = "${i}P"
-                val rawJson = """[{"cuatrimestre":"$termCode","dia":"Lunes","hora_inicio":"09:00","hora_fin":"10:00","asignatura":"Sub $i","codigo":"S$i","tipo":"teoría","grupo":"1A"}]"""
+                val rawJson =
+                    """[{"cuatrimestre":"$termCode","dia":"Lunes","hora_inicio":"09:00","hora_fin":"10:00","asignatura":"Sub $i","codigo":"S$i","tipo":"teoría","grupo":"1A"}]"""
                 cache.cacheRemoteSlotsInDir(
                     cacheDir = tempDir,
                     fileId = "uni_fac_$termCode",
@@ -438,7 +469,7 @@ class ImportRepositoryTest {
                     universityId = "uni",
                     facultyId = "fac",
                     termId = termCode,
-                    nowMillis = 1000L * i
+                    nowMillis = 1000L * i,
                 )
             }
 
@@ -447,7 +478,10 @@ class ImportRepositoryTest {
             // Periods 3..14 remain, while oldest two (1, 2) were evicted
             assertTrue(metadata.none { it.id == "uni_fac_1P" || it.id == "uni_fac_2P" })
             assertTrue(metadata.any { it.id == "uni_fac_8P" })
-            assertTrue(RemoteScheduleCache.MAX_CACHED_REMOTE_SCHEDULES > com.marcoslorcar.clementime.data.PeriodConfig.MAX_PERIOD_COUNT)
+            assertTrue(
+                RemoteScheduleCache.MAX_CACHED_REMOTE_SCHEDULES >
+                    com.marcoslorcar.clementime.data.PeriodConfig.MAX_PERIOD_COUNT
+            )
         } finally {
             tempDir.deleteRecursively()
         }
@@ -458,16 +492,18 @@ class ImportRepositoryTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_term_cache_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
-            val trimesterJson = """[{"cuatrimestre":"3T","dia":"Miércoles","hora_inicio":"10:00","hora_fin":"11:30","asignatura":"Optativa III","codigo":"OPT3","tipo":"teoría","grupo":"1A"}]"""
+            val trimesterJson =
+                """[{"cuatrimestre":"3T","dia":"Miércoles","hora_inicio":"10:00","hora_fin":"11:30","asignatura":"Optativa III","codigo":"OPT3","tipo":"teoría","grupo":"1A"}]"""
             java.io.File(tempDir, "cache_uni_fac_3T.json").writeText(trimesterJson)
 
-            val slots = cache.getCachedRemoteSlotsForSemesterInDir(
-                cacheDir = tempDir,
-                semester = 3,
-                universityId = "uni",
-                facultyId = "fac",
-                periodType = com.marcoslorcar.clementime.data.PeriodType.TRIMESTERS
-            )
+            val slots =
+                cache.getCachedRemoteSlotsForSemesterInDir(
+                    cacheDir = tempDir,
+                    semester = 3,
+                    universityId = "uni",
+                    facultyId = "fac",
+                    periodType = com.marcoslorcar.clementime.data.PeriodType.TRIMESTERS,
+                )
             assertEquals(1, slots.size)
             assertEquals("OPT3", slots.single().codigo)
         } finally {
@@ -483,53 +519,57 @@ class ImportRepositoryTest {
             "https://raw.githubusercontent.com/MarcosLorCar/ClemenTime/master/schedules/dist/1C.json",
             repository.resolveScheduleUrl(
                 "https://github.com/MarcosLorCar/ClemenTime/tree/master/schedules/dist",
-                "1C.json"
-            )
+                "1C.json",
+            ),
         )
         assertEquals(
             "https://raw.githubusercontent.com/MarcosLorCar/ClemenTime/master/schedules/dist/uclm/esii/1C.json",
             repository.resolveScheduleUrl(
                 "https://raw.githubusercontent.com/MarcosLorCar/ClemenTime/master/schedules/dist/schedules_catalog.json",
-                "uclm/esii/1C.json"
-            )
+                "uclm/esii/1C.json",
+            ),
         )
         assertEquals(
             "https://example.test/dist/uclm/esii/2C.json",
             repository.resolveScheduleUrl(
                 "https://example.test/dist/",
-                "/uclm/esii/2C.json"
-            )
+                "/uclm/esii/2C.json",
+            ),
         )
     }
 
     @Test
     fun downloadFlatScheduleVerified_retriesOnHashMismatchForNestedPathAndSucceeds() = runTest {
-        val staleJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Old","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
-        val freshJson = """[{"cuatrimestre":"1C","dia":"Martes","hora_inicio":"10:00","hora_fin":"11:30","asignatura":"Fresh","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
+        val staleJson =
+            """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Old","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
+        val freshJson =
+            """[{"cuatrimestre":"1C","dia":"Martes","hora_inicio":"10:00","hora_fin":"11:30","asignatura":"Fresh","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
         val expectedHash = freshJson.sha256()
         val requestedUrls = mutableListOf<String>()
 
-        val fakeApi = object : GitHubScheduleApiService {
-            override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
-                error("Unused in direct download test")
+        val fakeApi =
+            object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
+                    error("Unused in direct download test")
 
-            override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-                error("Unused in direct download test")
+                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
+                    error("Unused in direct download test")
 
-            override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
-                requestedUrls.add(url)
-                val body = if (requestedUrls.size == 1) staleJson else freshJson
-                return Response.success(body.toResponseBody())
+                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                    requestedUrls.add(url)
+                    val body = if (requestedUrls.size == 1) staleJson else freshJson
+                    return Response.success(body.toResponseBody())
+                }
             }
-        }
 
         val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
-        val summary = RemoteScheduleSummary(
-            id = "1C",
-            title = "Primer Cuatrimestre",
-            path = "uclm/esii/1C.json",
-            hash = expectedHash
-        )
+        val summary =
+            RemoteScheduleSummary(
+                id = "1C",
+                title = "Primer Cuatrimestre",
+                path = "uclm/esii/1C.json",
+                hash = expectedHash,
+            )
 
         val result = repository.downloadFlatScheduleVerified("https://example.test/dist", summary)
         assertTrue(result.isSuccess)
@@ -543,85 +583,98 @@ class ImportRepositoryTest {
 
     @Test
     fun performSync_doesNotAdvanceLastKnownHashOnPersistentHashMismatch() = runTest {
-        val staleJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Sistemas Operativos","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
+        val staleJson =
+            """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Sistemas Operativos","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
         val expectedHash = "0000000000000000000000000000000000000000000000000000000000000000"
 
-        val existingSubject = Subject(
-            id = 1L,
-            code = "SO",
-            name = "Sistemas Operativos",
-            color = 0xFF4CAF50.toInt(),
-            courseGroup = "1A",
-            isActive = true,
-            semester = 1
-        )
-        val existingSlot = ClassSlot(
-            id = 10L,
-            subjectId = 1L,
-            dayOfWeek = java.time.DayOfWeek.MONDAY,
-            startTime = java.time.LocalTime.of(8, 30),
-            endTime = java.time.LocalTime.of(10, 0),
-            entryType = EntryType.THEORY
-        )
+        val existingSubject =
+            Subject(
+                id = 1L,
+                code = "SO",
+                name = "Sistemas Operativos",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1A",
+                isActive = true,
+                semester = 1,
+            )
+        val existingSlot =
+            ClassSlot(
+                id = 10L,
+                subjectId = 1L,
+                dayOfWeek = java.time.DayOfWeek.MONDAY,
+                startTime = java.time.LocalTime.of(8, 30),
+                endTime = java.time.LocalTime.of(10, 0),
+                entryType = EntryType.THEORY,
+            )
         val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(existingSubject, listOf(existingSlot))))
 
         val recordedHashes = mutableMapOf<Int, String>()
         var syncTimestampSaved = false
-        val fakeSettings = object : SettingsRepository(null) {
-            override val selectedUniversityIdFlow = kotlinx.coroutines.flow.flowOf("uclm")
-            override val selectedFacultyIdFlow = kotlinx.coroutines.flow.flowOf("esii")
-            override val githubRepoBaseUrlFlow = kotlinx.coroutines.flow.flowOf("https://example.test/dist")
-            override val currentSemesterFlow = kotlinx.coroutines.flow.flowOf(1)
-            override fun getLastKnownScheduleHashFlow(semester: Int) =
-                kotlinx.coroutines.flow.flowOf(recordedHashes[semester] ?: "old-hash")
-            override suspend fun setLastKnownScheduleHash(semester: Int, hash: String) {
-                recordedHashes[semester] = hash
-            }
-            override suspend fun setLastScheduleSyncTimestamp(timestamp: Long) {
-                syncTimestampSaved = true
-            }
-        }
+        val fakeSettings =
+            object : SettingsRepository(null) {
+                override val selectedUniversityIdFlow = kotlinx.coroutines.flow.flowOf("uclm")
+                override val selectedFacultyIdFlow = kotlinx.coroutines.flow.flowOf("esii")
+                override val githubRepoBaseUrlFlow = kotlinx.coroutines.flow.flowOf("https://example.test/dist")
+                override val currentSemesterFlow = kotlinx.coroutines.flow.flowOf(1)
 
-        val fakeApi = object : GitHubScheduleApiService {
-            override suspend fun getScheduleCatalog(url: String) = Response.success(
-                ScheduleCatalog(
-                    universities = listOf(
-                        com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry(
-                            id = "uclm",
-                            name = "UCLM",
-                            faculties = listOf(
-                                com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry(
-                                    id = "esii",
-                                    name = "ESII",
-                                    terms = listOf(
-                                        com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry(
-                                            id = "1C",
-                                            name = "1C",
-                                            path = "uclm/esii/1C.json",
-                                            hash = expectedHash
-                                        )
+                override fun getLastKnownScheduleHashFlow(semester: Int) =
+                    kotlinx.coroutines.flow.flowOf(recordedHashes[semester] ?: "old-hash")
+
+                override suspend fun setLastKnownScheduleHash(semester: Int, hash: String) {
+                    recordedHashes[semester] = hash
+                }
+
+                override suspend fun setLastScheduleSyncTimestamp(timestamp: Long) {
+                    syncTimestampSaved = true
+                }
+            }
+
+        val fakeApi =
+            object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String) =
+                    Response.success(
+                        ScheduleCatalog(
+                            universities =
+                                listOf(
+                                    com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry(
+                                        id = "uclm",
+                                        name = "UCLM",
+                                        faculties =
+                                            listOf(
+                                                com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry(
+                                                    id = "esii",
+                                                    name = "ESII",
+                                                    terms =
+                                                        listOf(
+                                                            com.marcoslorcar.clementime.data.importing.model
+                                                                .TermCatalogEntry(
+                                                                    id = "1C",
+                                                                    name = "1C",
+                                                                    path = "uclm/esii/1C.json",
+                                                                    hash = expectedHash,
+                                                                )
+                                                        ),
+                                                )
+                                            ),
                                     )
                                 )
-                            )
                         )
                     )
-                )
-            )
 
-            override suspend fun getScheduleIndex(url: String) =
-                Response.error<List<RemoteScheduleSummary>>(404, "".toResponseBody())
+                override suspend fun getScheduleIndex(url: String) =
+                    Response.error<List<RemoteScheduleSummary>>(404, "".toResponseBody())
 
-            override suspend fun getRawScheduleSchema(url: String) =
-                Response.success(staleJson.toResponseBody())
-        }
+                override suspend fun getRawScheduleSchema(url: String) = Response.success(staleJson.toResponseBody())
+            }
 
         val repository = ImportRepository(dao = fakeDao, apiService = fakeApi)
-        val syncResult = com.marcoslorcar.clementime.worker.ScheduleUpdateWorker.performSync(
-            context = null,
-            settingsRepository = fakeSettings,
-            importRepository = repository,
-            apiService = fakeApi
-        )
+        val syncResult =
+            com.marcoslorcar.clementime.worker.ScheduleUpdateWorker.performSync(
+                context = null,
+                settingsRepository = fakeSettings,
+                importRepository = repository,
+                apiService = fakeApi,
+            )
 
         assertTrue(syncResult.hasTransientMismatch)
         assertTrue(syncResult.diffs.isEmpty())
@@ -631,54 +684,59 @@ class ImportRepositoryTest {
 
     @Test
     fun applySlotDiffs_archivesDiscontinuedSubjectWithoutDeletingSlotsOrNotes() = runTest {
-        val oldSubject = Subject(
-            id = 10L,
-            code = "OldProg1",
-            name = "Programación Antigua",
-            color = 0xFF4CAF50.toInt(),
-            courseGroup = "1A",
-            isActive = true,
-            notes = "Apuntes del examen final",
-            semester = 1
-        )
-        val existingSlot = ClassSlot(
-            id = 100L,
-            subjectId = 10L,
-            dayOfWeek = java.time.DayOfWeek.MONDAY,
-            startTime = java.time.LocalTime.of(8, 30),
-            endTime = java.time.LocalTime.of(10, 0),
-            entryType = EntryType.THEORY
-        )
+        val oldSubject =
+            Subject(
+                id = 10L,
+                code = "OldProg1",
+                name = "Programación Antigua",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1A",
+                isActive = true,
+                notes = "Apuntes del examen final",
+                semester = 1,
+            )
+        val existingSlot =
+            ClassSlot(
+                id = 100L,
+                subjectId = 10L,
+                dayOfWeek = java.time.DayOfWeek.MONDAY,
+                startTime = java.time.LocalTime.of(8, 30),
+                endTime = java.time.LocalTime.of(10, 0),
+                entryType = EntryType.THEORY,
+            )
         val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(oldSubject, listOf(existingSlot))))
         val repository = ImportRepository(dao = fakeDao)
 
-        val newSyllabusSlots = listOf(
-            JsonFlatSlot(
-                grupo = "1A",
-                cuatrimestre = "1C",
-                dia = "Martes",
-                horaInicio = "10:00",
-                horaFin = "11:30",
-                codigo = "NewProg1",
-                asignatura = "Programación Moderna I",
-                tipo = "teoría",
-                aula = "A2.1"
+        val newSyllabusSlots =
+            listOf(
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Martes",
+                    horaInicio = "10:00",
+                    horaFin = "11:30",
+                    codigo = "NewProg1",
+                    asignatura = "Programación Moderna I",
+                    tipo = "teoría",
+                    aula = "A2.1",
+                )
             )
-        )
 
-        val diffs = ScheduleDiffChecker.findDiffs(
-            existingSubjects = listOf(SubjectWithSlots(oldSubject, listOf(existingSlot))),
-            remoteSlots = newSyllabusSlots,
-            currentSemester = 1
-        )
+        val diffs =
+            ScheduleDiffChecker.findDiffs(
+                existingSubjects = listOf(SubjectWithSlots(oldSubject, listOf(existingSlot))),
+                remoteSlots = newSyllabusSlots,
+                currentSemester = 1,
+            )
         assertEquals(1, diffs.size)
         assertTrue(diffs.single().isSubjectMissingUpstream)
 
-        val applied = repository.applySlotDiffs(
-            diffs = diffs,
-            remoteSlots = newSyllabusSlots,
-            semester = 1
-        )
+        val applied =
+            repository.applySlotDiffs(
+                diffs = diffs,
+                remoteSlots = newSyllabusSlots,
+                semester = 1,
+            )
 
         assertEquals(1, applied)
         assertEquals(false, fakeDao.updatedActiveStatus[10L])
@@ -690,58 +748,66 @@ class ImportRepositoryTest {
 
     @Test
     fun applySlotDiffs_doesNotArchiveWhenDiffNotFlaggedMissingOrSemesterRemoteIsEmpty() = runTest {
-        val existingSubject = Subject(
-            id = 10L,
-            code = "FunProg1",
-            name = "Fundamentos de Programación 1",
-            color = 0xFF4CAF50.toInt(),
-            courseGroup = "1A",
-            isActive = true,
-            semester = 1
-        )
-        val existingSlot = ClassSlot(
-            id = 100L,
-            subjectId = 10L,
-            dayOfWeek = java.time.DayOfWeek.MONDAY,
-            startTime = java.time.LocalTime.of(8, 30),
-            endTime = java.time.LocalTime.of(10, 0),
-            entryType = EntryType.THEORY
-        )
+        val existingSubject =
+            Subject(
+                id = 10L,
+                code = "FunProg1",
+                name = "Fundamentos de Programación 1",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1A",
+                isActive = true,
+                semester = 1,
+            )
+        val existingSlot =
+            ClassSlot(
+                id = 100L,
+                subjectId = 10L,
+                dayOfWeek = java.time.DayOfWeek.MONDAY,
+                startTime = java.time.LocalTime.of(8, 30),
+                endTime = java.time.LocalTime.of(10, 0),
+                entryType = EntryType.THEORY,
+            )
         val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(existingSubject, listOf(existingSlot))))
         val repository = ImportRepository(dao = fakeDao)
 
         // 1) A non-discontinued diff whose subject unexpectedly fails to match must NOT deactivate it.
-        val unexpectedMismatchDiff = listOf(
-            com.marcoslorcar.clementime.utils.SlotDiff(
-                subjectCode = "FunProg1",
-                subjectName = "Fundamentos de Programación 1",
-                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
-                subjectKey = ScheduleDiffChecker.subjectKey("FunProg1", "Fundamentos de Programación 1", "1A"),
-                isSubjectMissingUpstream = false
+        val unexpectedMismatchDiff =
+            listOf(
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "FunProg1",
+                    subjectName = "Fundamentos de Programación 1",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = ScheduleDiffChecker.subjectKey("FunProg1", "Fundamentos de Programación 1", "1A"),
+                    isSubjectMissingUpstream = false,
+                )
             )
-        )
-        val otherSubjectRemote = listOf(
-            JsonFlatSlot(
-                grupo = "1A",
-                cuatrimestre = "1C",
-                dia = "Martes",
-                horaInicio = "10:00",
-                horaFin = "11:30",
-                codigo = "OtherSubj",
-                asignatura = "Otra Asignatura",
-                tipo = "teoría"
+        val otherSubjectRemote =
+            listOf(
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Martes",
+                    horaInicio = "10:00",
+                    horaFin = "11:30",
+                    codigo = "OtherSubj",
+                    asignatura = "Otra Asignatura",
+                    tipo = "teoría",
+                )
             )
-        )
         assertEquals(0, repository.applySlotDiffs(unexpectedMismatchDiff, otherSubjectRemote, semester = 1))
         assertTrue(fakeDao.updatedActiveStatus.isEmpty())
 
-        // 2) Even if flagged missing upstream, a remote payload with zero slots for the target semester must NOT archive.
-        val flaggedMissingDiff = listOf(
-            unexpectedMismatchDiff.single().copy(
-                changeType = com.marcoslorcar.clementime.utils.DiffType.REMOVED,
-                isSubjectMissingUpstream = true
+        // 2) Even if flagged missing upstream, a remote payload with zero slots for the target semester must NOT
+        // archive.
+        val flaggedMissingDiff =
+            listOf(
+                unexpectedMismatchDiff
+                    .single()
+                    .copy(
+                        changeType = com.marcoslorcar.clementime.utils.DiffType.REMOVED,
+                        isSubjectMissingUpstream = true,
+                    )
             )
-        )
         val wrongSemesterRemote = listOf(otherSubjectRemote.single().copy(cuatrimestre = "2C"))
         assertEquals(0, repository.applySlotDiffs(flaggedMissingDiff, wrongSemesterRemote, semester = 1))
         assertTrue(fakeDao.updatedActiveStatus.isEmpty())
@@ -753,23 +819,25 @@ class ImportRepositoryTest {
         val settings = HoursTrackingSettingsFake(startHour = 8, startMinute = 30, endHour = 21, endMinute = 30)
         val repository = ImportRepository(dao = fakeDao, settingsRepository = settings)
 
-        val albaceteSubject = JsonSubject(
-            code = "TC",
-            name = "Tecnología de Computadores",
-            semester = 1,
-            theorySlots = listOf(
-                com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
-                    dayOfWeek = "MONDAY",
-                    startTime = "08:15",
-                    endTime = "09:45"
-                ),
-                com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
-                    dayOfWeek = "TUESDAY",
-                    startTime = "17:30",
-                    endTime = "19:00"
-                )
+        val albaceteSubject =
+            JsonSubject(
+                code = "TC",
+                name = "Tecnología de Computadores",
+                semester = 1,
+                theorySlots =
+                    listOf(
+                        com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                            dayOfWeek = "MONDAY",
+                            startTime = "08:15",
+                            endTime = "09:45",
+                        ),
+                        com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                            dayOfWeek = "TUESDAY",
+                            startTime = "17:30",
+                            endTime = "19:00",
+                        ),
+                    ),
             )
-        )
 
         repository.importSubjects(listOf(SelectedSubject(albaceteSubject, "1º A")))
 
@@ -779,18 +847,20 @@ class ImportRepositoryTest {
         assertEquals(0, settings.dayEndMinuteFlow.value)
 
         // Importing a later evening class expands endTime to 22:00 while keeping 08:15 startTime.
-        val eveningSubject = JsonSubject(
-            code = "EVE",
-            name = "Evening Seminar",
-            semester = 1,
-            theorySlots = listOf(
-                com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
-                    dayOfWeek = "WEDNESDAY",
-                    startTime = "20:00",
-                    endTime = "22:00"
-                )
+        val eveningSubject =
+            JsonSubject(
+                code = "EVE",
+                name = "Evening Seminar",
+                semester = 1,
+                theorySlots =
+                    listOf(
+                        com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                            dayOfWeek = "WEDNESDAY",
+                            startTime = "20:00",
+                            endTime = "22:00",
+                        )
+                    ),
             )
-        )
         repository.importSubjects(listOf(SelectedSubject(eveningSubject, "1º A")))
 
         assertEquals(8, settings.dayStartHourFlow.value)
@@ -801,39 +871,42 @@ class ImportRepositoryTest {
 
     @Test
     fun applySlotDiffs_fitsScheduleHoursWhenUpdatedSlotChangesBounds() = runTest {
-        val existingSubject = Subject(
-            id = 11L,
-            code = "TC",
-            name = "Tecnología de Computadores",
-            color = 0xFF4CAF50.toInt(),
-            courseGroup = "1º A",
-            isActive = true,
-            semester = 1
-        )
+        val existingSubject =
+            Subject(
+                id = 11L,
+                code = "TC",
+                name = "Tecnología de Computadores",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1º A",
+                isActive = true,
+                semester = 1,
+            )
         val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(existingSubject, emptyList())))
         val settings = HoursTrackingSettingsFake(startHour = 8, startMinute = 30, endHour = 21, endMinute = 30)
         val repository = ImportRepository(dao = fakeDao, settingsRepository = settings)
 
-        val diff = listOf(
-            com.marcoslorcar.clementime.utils.SlotDiff(
-                subjectCode = "TC",
-                subjectName = "Tecnología de Computadores",
-                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
-                subjectKey = ScheduleDiffChecker.subjectKey("TC", "Tecnología de Computadores", "1º A")
+        val diff =
+            listOf(
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "TC",
+                    subjectName = "Tecnología de Computadores",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = ScheduleDiffChecker.subjectKey("TC", "Tecnología de Computadores", "1º A"),
+                )
             )
-        )
-        val remoteSlots = listOf(
-            JsonFlatSlot(
-                grupo = "1º A",
-                cuatrimestre = "1C",
-                dia = "Lunes",
-                horaInicio = "08:00",
-                horaFin = "09:30",
-                codigo = "TC",
-                asignatura = "Tecnología de Computadores",
-                tipo = "Teoría"
+        val remoteSlots =
+            listOf(
+                JsonFlatSlot(
+                    grupo = "1º A",
+                    cuatrimestre = "1C",
+                    dia = "Lunes",
+                    horaInicio = "08:00",
+                    horaFin = "09:30",
+                    codigo = "TC",
+                    asignatura = "Tecnología de Computadores",
+                    tipo = "Teoría",
+                )
             )
-        )
 
         assertEquals(1, repository.applySlotDiffs(diff, remoteSlots, semester = 1))
         assertEquals(8, settings.dayStartHourFlow.value)
@@ -844,72 +917,76 @@ class ImportRepositoryTest {
 
     @Test
     fun importSubjects_batchesMultiSubjectWritesIntoSingleTransactionAndEmission() = runTest {
-        val existingSubject = Subject(
-            id = 5L,
-            code = "SO",
-            name = "Sistemas Operativos",
-            color = 0xFF123456.toInt(),
-            isActive = true,
-            notes = "Keep my notes",
-            semester = 1
-        )
-        val fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(SubjectWithSlots(existingSubject, emptyList()))
-        )
+        val existingSubject =
+            Subject(
+                id = 5L,
+                code = "SO",
+                name = "Sistemas Operativos",
+                color = 0xFF123456.toInt(),
+                isActive = true,
+                notes = "Keep my notes",
+                semester = 1,
+            )
+        val fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(existingSubject, emptyList())))
         val repository = ImportRepository(dao = fakeDao)
 
         val emissions = mutableListOf<List<SubjectWithSlots>>()
-        val collectorJob = launch(Dispatchers.Unconfined) {
-            fakeDao.getAllSubjectsWithSlots().collect { emissions.add(it) }
-        }
+        val collectorJob =
+            launch(Dispatchers.Unconfined) {
+                fakeDao.getAllSubjectsWithSlots().collect { emissions.add(it) }
+            }
         try {
-            val selectedSubjects = listOf(
-                SelectedSubject(
-                    JsonSubject(
-                        code = "SO",
-                        name = "Sistemas Operativos",
-                        semester = 1,
-                        theorySlots = listOf(
-                            com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
-                                dayOfWeek = "MONDAY",
-                                startTime = "09:00",
-                                endTime = "10:30"
-                            )
-                        )
+            val selectedSubjects =
+                listOf(
+                    SelectedSubject(
+                        JsonSubject(
+                            code = "SO",
+                            name = "Sistemas Operativos",
+                            semester = 1,
+                            theorySlots =
+                                listOf(
+                                    com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                                        dayOfWeek = "MONDAY",
+                                        startTime = "09:00",
+                                        endTime = "10:30",
+                                    )
+                                ),
+                        ),
+                        "1º A",
                     ),
-                    "1º A"
-                ),
-                SelectedSubject(
-                    JsonSubject(
-                        code = "ALG",
-                        name = "Álgebra",
-                        semester = 1,
-                        theorySlots = listOf(
-                            com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
-                                dayOfWeek = "TUESDAY",
-                                startTime = "10:30",
-                                endTime = "12:00"
-                            )
-                        )
+                    SelectedSubject(
+                        JsonSubject(
+                            code = "ALG",
+                            name = "Álgebra",
+                            semester = 1,
+                            theorySlots =
+                                listOf(
+                                    com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                                        dayOfWeek = "TUESDAY",
+                                        startTime = "10:30",
+                                        endTime = "12:00",
+                                    )
+                                ),
+                        ),
+                        "1º A",
                     ),
-                    "1º A"
-                ),
-                SelectedSubject(
-                    JsonSubject(
-                        code = "CALC",
-                        name = "Cálculo",
-                        semester = 1,
-                        theorySlots = listOf(
-                            com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
-                                dayOfWeek = "WEDNESDAY",
-                                startTime = "12:00",
-                                endTime = "13:30"
-                            )
-                        )
+                    SelectedSubject(
+                        JsonSubject(
+                            code = "CALC",
+                            name = "Cálculo",
+                            semester = 1,
+                            theorySlots =
+                                listOf(
+                                    com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                                        dayOfWeek = "WEDNESDAY",
+                                        startTime = "12:00",
+                                        endTime = "13:30",
+                                    )
+                                ),
+                        ),
+                        "1º A",
                     ),
-                    "1º A"
                 )
-            )
 
             repository.importSubjects(selectedSubjects)
 
@@ -934,9 +1011,10 @@ class ImportRepositoryTest {
         val repository = ImportRepository(dao = fakeDao)
 
         val emissions = mutableListOf<List<SubjectWithSlots>>()
-        val collectorJob = launch(Dispatchers.Unconfined) {
-            fakeDao.getAllSubjectsWithSlots().collect { emissions.add(it) }
-        }
+        val collectorJob =
+            launch(Dispatchers.Unconfined) {
+                fakeDao.getAllSubjectsWithSlots().collect { emissions.add(it) }
+            }
         try {
             repository.importSubjects(emptyList())
 
@@ -950,116 +1028,127 @@ class ImportRepositoryTest {
 
     @Test
     fun applySlotDiffs_batchesMixedUpdatesAndDeactivationsIntoSingleTransactionAndEmission() = runTest {
-        val ignoredSlot = ClassSlot(
-            id = 100L,
-            subjectId = 10L,
-            dayOfWeek = java.time.DayOfWeek.MONDAY,
-            startTime = java.time.LocalTime.of(9, 0),
-            endTime = java.time.LocalTime.of(10, 30),
-            entryType = EntryType.THEORY,
-            isIgnored = true
-        )
-        val subj1 = Subject(
-            id = 10L,
-            code = "SO",
-            name = "Sistemas Operativos",
-            color = 0xFF4CAF50.toInt(),
-            courseGroup = "1A",
-            isActive = true,
-            semester = 1
-        )
-        val subj2 = Subject(
-            id = 20L,
-            code = "ALG",
-            name = "Álgebra",
-            color = 0xFF2196F3.toInt(),
-            courseGroup = "1A",
-            isActive = true,
-            semester = 1
-        )
-        val archivedSubject = Subject(
-            id = 30L,
-            code = "OLD",
-            name = "Asignatura Antigua",
-            color = 0xFFFF9800.toInt(),
-            courseGroup = "1A",
-            isActive = true,
-            notes = "Keep archived notes",
-            semester = 1
-        )
-        val archivedSlot = ClassSlot(
-            id = 300L,
-            subjectId = 30L,
-            dayOfWeek = java.time.DayOfWeek.FRIDAY,
-            startTime = java.time.LocalTime.of(12, 0),
-            endTime = java.time.LocalTime.of(13, 30),
-            entryType = EntryType.THEORY
-        )
-        val fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(
-                SubjectWithSlots(subj1, listOf(ignoredSlot)),
-                SubjectWithSlots(subj2, emptyList()),
-                SubjectWithSlots(archivedSubject, listOf(archivedSlot))
+        val ignoredSlot =
+            ClassSlot(
+                id = 100L,
+                subjectId = 10L,
+                dayOfWeek = java.time.DayOfWeek.MONDAY,
+                startTime = java.time.LocalTime.of(9, 0),
+                endTime = java.time.LocalTime.of(10, 30),
+                entryType = EntryType.THEORY,
+                isIgnored = true,
             )
-        )
+        val subj1 =
+            Subject(
+                id = 10L,
+                code = "SO",
+                name = "Sistemas Operativos",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1A",
+                isActive = true,
+                semester = 1,
+            )
+        val subj2 =
+            Subject(
+                id = 20L,
+                code = "ALG",
+                name = "Álgebra",
+                color = 0xFF2196F3.toInt(),
+                courseGroup = "1A",
+                isActive = true,
+                semester = 1,
+            )
+        val archivedSubject =
+            Subject(
+                id = 30L,
+                code = "OLD",
+                name = "Asignatura Antigua",
+                color = 0xFFFF9800.toInt(),
+                courseGroup = "1A",
+                isActive = true,
+                notes = "Keep archived notes",
+                semester = 1,
+            )
+        val archivedSlot =
+            ClassSlot(
+                id = 300L,
+                subjectId = 30L,
+                dayOfWeek = java.time.DayOfWeek.FRIDAY,
+                startTime = java.time.LocalTime.of(12, 0),
+                endTime = java.time.LocalTime.of(13, 30),
+                entryType = EntryType.THEORY,
+            )
+        val fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(subj1, listOf(ignoredSlot)),
+                        SubjectWithSlots(subj2, emptyList()),
+                        SubjectWithSlots(archivedSubject, listOf(archivedSlot)),
+                    )
+            )
         val repository = ImportRepository(dao = fakeDao)
 
-        val remoteSlots = listOf(
-            JsonFlatSlot(
-                grupo = "1A",
-                cuatrimestre = "1C",
-                dia = "Lunes",
-                horaInicio = "09:00",
-                horaFin = "10:30",
-                codigo = "SO",
-                asignatura = "Sistemas Operativos",
-                tipo = "teoría",
-                aula = "A1.2"
-            ),
-            JsonFlatSlot(
-                grupo = "1A",
-                cuatrimestre = "1C",
-                dia = "Martes",
-                horaInicio = "10:30",
-                horaFin = "12:00",
-                codigo = "ALG",
-                asignatura = "Álgebra",
-                tipo = "teoría",
-                aula = "B2.1"
+        val remoteSlots =
+            listOf(
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Lunes",
+                    horaInicio = "09:00",
+                    horaFin = "10:30",
+                    codigo = "SO",
+                    asignatura = "Sistemas Operativos",
+                    tipo = "teoría",
+                    aula = "A1.2",
+                ),
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Martes",
+                    horaInicio = "10:30",
+                    horaFin = "12:00",
+                    codigo = "ALG",
+                    asignatura = "Álgebra",
+                    tipo = "teoría",
+                    aula = "B2.1",
+                ),
             )
-        )
-        val diffs = listOf(
-            com.marcoslorcar.clementime.utils.SlotDiff(
-                subjectCode = "SO",
-                subjectName = "Sistemas Operativos",
-                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
-                subjectKey = ScheduleDiffChecker.subjectKey("SO", "Sistemas Operativos", "1A")
-            ),
-            com.marcoslorcar.clementime.utils.SlotDiff(
-                subjectCode = "ALG",
-                subjectName = "Álgebra",
-                changeType = com.marcoslorcar.clementime.utils.DiffType.ADDED,
-                subjectKey = ScheduleDiffChecker.subjectKey("ALG", "Álgebra", "1A")
-            ),
-            com.marcoslorcar.clementime.utils.SlotDiff(
-                subjectCode = "OLD",
-                subjectName = "Asignatura Antigua",
-                changeType = com.marcoslorcar.clementime.utils.DiffType.REMOVED,
-                subjectKey = ScheduleDiffChecker.subjectKey("OLD", "Asignatura Antigua", "1A"),
-                isSubjectMissingUpstream = true
+        val diffs =
+            listOf(
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "SO",
+                    subjectName = "Sistemas Operativos",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = ScheduleDiffChecker.subjectKey("SO", "Sistemas Operativos", "1A"),
+                ),
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "ALG",
+                    subjectName = "Álgebra",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.ADDED,
+                    subjectKey = ScheduleDiffChecker.subjectKey("ALG", "Álgebra", "1A"),
+                ),
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "OLD",
+                    subjectName = "Asignatura Antigua",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.REMOVED,
+                    subjectKey = ScheduleDiffChecker.subjectKey("OLD", "Asignatura Antigua", "1A"),
+                    isSubjectMissingUpstream = true,
+                ),
             )
-        )
 
         val emissions = mutableListOf<List<SubjectWithSlots>>()
-        val collectorJob = launch(Dispatchers.Unconfined) {
-            fakeDao.getAllSubjectsWithSlots().collect { emissions.add(it) }
-        }
+        val collectorJob =
+            launch(Dispatchers.Unconfined) {
+                fakeDao.getAllSubjectsWithSlots().collect { emissions.add(it) }
+            }
         try {
-            val applied = repository.applySlotDiffs(
-                diffs = diffs,
-                remoteSlots = remoteSlots,
-                semester = 1
-            )
+            val applied =
+                repository.applySlotDiffs(
+                    diffs = diffs,
+                    remoteSlots = remoteSlots,
+                    semester = 1,
+                )
 
             assertEquals(3, applied)
             assertEquals(1, fakeDao.applySubjectSlotUpdatesCallCount)
@@ -1086,13 +1175,14 @@ class ImportRepositoryTest {
         val activeSem1 = Subject(id = 1L, code = "A1", name = "Active 1", color = 0, isActive = true, semester = 1)
         val inactiveSem1 = Subject(id = 2L, code = "I1", name = "Inactive 1", color = 0, isActive = false, semester = 1)
         val activeSem2 = Subject(id = 3L, code = "A2", name = "Active 2", color = 0, isActive = true, semester = 2)
-        val fakeDao = FakeScheduleDao(
-            listOf(
-                SubjectWithSlots(activeSem1, emptyList()),
-                SubjectWithSlots(inactiveSem1, emptyList()),
-                SubjectWithSlots(activeSem2, emptyList())
+        val fakeDao =
+            FakeScheduleDao(
+                listOf(
+                    SubjectWithSlots(activeSem1, emptyList()),
+                    SubjectWithSlots(inactiveSem1, emptyList()),
+                    SubjectWithSlots(activeSem2, emptyList()),
+                )
             )
-        )
         val repository = ImportRepository(dao = fakeDao)
 
         val sem1Active = repository.getExistingActiveSubjects(1)
@@ -1112,7 +1202,7 @@ private class HoursTrackingSettingsFake(
     startHour: Int,
     startMinute: Int,
     endHour: Int,
-    endMinute: Int
+    endMinute: Int,
 ) : SettingsRepository(context = null) {
     override val dayStartHourFlow = kotlinx.coroutines.flow.MutableStateFlow(startHour)
     override val dayStartMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(startMinute)

@@ -18,7 +18,8 @@ class GitHubScheduleApiTest {
 
     @Test
     fun testParseSchedulesIndexJson() {
-        val jsonPayload = """
+        val jsonPayload =
+            """
             [
                 {
                     "id": "primer_cuatrimestre_2026",
@@ -28,7 +29,8 @@ class GitHubScheduleApiTest {
                     "updatedTime": "2026-07-24"
                 }
             ]
-        """.trimIndent()
+            """
+                .trimIndent()
 
         val list = json.decodeFromString<List<RemoteScheduleSummary>>(jsonPayload)
         assertEquals(1, list.size)
@@ -39,7 +41,8 @@ class GitHubScheduleApiTest {
 
     @Test
     fun testParseRemoteScheduleSchemaJson() {
-        val jsonPayload = """
+        val jsonPayload =
+            """
             {
                 "version": 1,
                 "title": "Primer Cuatrimestre 2026/27",
@@ -70,7 +73,8 @@ class GitHubScheduleApiTest {
                     }
                 ]
             }
-        """.trimIndent()
+            """
+                .trimIndent()
 
         val schema = json.decodeFromString<ScheduleJsonSchema>(jsonPayload)
         assertEquals(1, schema.version)
@@ -87,9 +91,7 @@ class GitHubScheduleApiTest {
 
     @Test
     fun testNormalizeGitHubUrl() {
-        val repo = com.marcoslorcar.clementime.data.importing.repository.ImportRepository(
-            dao = FakeScheduleDao()
-        )
+        val repo = com.marcoslorcar.clementime.data.importing.repository.ImportRepository(dao = FakeScheduleDao())
 
         val webUrl = "https://github.com/MarcosLorCar/ClemenTime/tree/master/schedules/dist"
         val expectedRaw = "https://raw.githubusercontent.com/MarcosLorCar/ClemenTime/master/schedules/dist"

@@ -1,7 +1,7 @@
 package com.marcoslorcar.clementime.data
 
-import kotlinx.serialization.Serializable
 import java.util.UUID
+import kotlinx.serialization.Serializable
 
 @Serializable
 data class AttachedFileItem(
@@ -9,5 +9,5 @@ data class AttachedFileItem(
     val name: String,
     val fileType: String = "File",
     val uriString: String,
-    val fileSizeBytes: Long? = null
+    val fileSizeBytes: Long? = null,
 )

@@ -21,7 +21,8 @@ fun resolveFileName(context: Context, uri: Uri): String {
     if (uri.scheme == "content") {
         val cursor = runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-        }.getOrNull()
+        }
+            .getOrNull()
         cursor?.use {
             if (it.moveToFirst()) {
                 val index = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -46,11 +47,12 @@ fun copyUriToInternalAttachments(context: Context, sourceUri: Uri, originalName:
         val extension = originalName.substringAfterLast('.', "")
         val baseName = originalName.substringBeforeLast('.').ifBlank { "attachment" }
         val sanitizedBase = baseName.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(40)
-        val uniqueName = if (extension.isNotBlank()) {
-            "${UUID.randomUUID()}_${sanitizedBase}.$extension"
-        } else {
-            "${UUID.randomUUID()}_$sanitizedBase"
-        }
+        val uniqueName =
+            if (extension.isNotBlank()) {
+                "${UUID.randomUUID()}_${sanitizedBase}.$extension"
+            } else {
+                "${UUID.randomUUID()}_$sanitizedBase"
+            }
         val destFile = File(attachmentsDir, uniqueName)
 
         var totalBytes = 0L
@@ -61,7 +63,8 @@ fun copyUriToInternalAttachments(context: Context, sourceUri: Uri, originalName:
         } ?: return null
 
         destFile to totalBytes
-    }.getOrNull()
+    }
+        .getOrNull()
 }
 
 fun deleteInternalAttachment(context: Context, fileItem: AttachedFileItem) {
@@ -74,7 +77,7 @@ fun deleteInternalAttachment(context: Context, fileItem: AttachedFileItem) {
             runCatching {
                 context.contentResolver.releasePersistableUriPermission(
                     uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
             }
         } else {
@@ -88,16 +91,17 @@ fun deleteInternalAttachment(context: Context, fileItem: AttachedFileItem) {
 
 fun deleteOriginalDocument(context: Context, uri: Uri): Boolean {
     return runCatching {
-        if (DocumentsContract.isDocumentUri(context, uri)) {
-            DocumentsContract.deleteDocument(context.contentResolver, uri)
-        } else if (uri.scheme == "content") {
-            context.contentResolver.delete(uri, null, null) > 0
-        } else if (uri.scheme == "file") {
-            uri.path?.let { File(it).delete() } ?: false
-        } else {
-            File(uri.toString()).delete()
+            if (DocumentsContract.isDocumentUri(context, uri)) {
+                DocumentsContract.deleteDocument(context.contentResolver, uri)
+            } else if (uri.scheme == "content") {
+                context.contentResolver.delete(uri, null, null) > 0
+            } else if (uri.scheme == "file") {
+                uri.path?.let { File(it).delete() } ?: false
+            } else {
+                File(uri.toString()).delete()
+            }
         }
-    }.getOrDefault(false)
+        .getOrDefault(false)
 }
 
 fun openFile(context: Context, fileItem: AttachedFileItem) {
@@ -122,24 +126,27 @@ fun openFile(context: Context, fileItem: AttachedFileItem) {
     } else {
         viewUri = uri
         val crType = context.contentResolver.getType(uri)
-        mimeType = if (crType.isNullOrBlank() || crType == "*/*" || crType == "application/octet-stream") {
-            val ext = fileItem.name.substringAfterLast('.', "")
-            MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.lowercase()) ?: "*/*"
-        } else {
-            crType
-        }
+        mimeType =
+            if (crType.isNullOrBlank() || crType == "*/*" || crType == "application/octet-stream") {
+                val ext = fileItem.name.substringAfterLast('.', "")
+                MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.lowercase()) ?: "*/*"
+            } else {
+                crType
+            }
     }
 
-    val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(viewUri, mimeType)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        clipData = ClipData.newRawUri("", viewUri)
-    }
+    val intent =
+        Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(viewUri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri("", viewUri)
+        }
 
     try {
-        val chooser = Intent.createChooser(intent, null).apply {
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
+        val chooser =
+            Intent.createChooser(intent, null).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         context.startActivity(chooser)
     } catch (_: Exception) {
         Toast.makeText(context, context.getString(R.string.no_apps_for_file_message), Toast.LENGTH_SHORT).show()
@@ -148,12 +155,13 @@ fun openFile(context: Context, fileItem: AttachedFileItem) {
 
 fun isImageFile(context: Context, uriString: String): Boolean {
     val uri = uriString.toUri()
-    val mimeType = if (uri.scheme == "content") {
-        context.contentResolver.getType(uri)
-    } else {
-        val file = if (uri.scheme == "file") File(uri.path ?: "") else File(uriString)
-        getMimeType(file)
-    }
+    val mimeType =
+        if (uri.scheme == "content") {
+            context.contentResolver.getType(uri)
+        } else {
+            val file = if (uri.scheme == "file") File(uri.path ?: "") else File(uriString)
+            getMimeType(file)
+        }
     if (mimeType?.startsWith("image/") == true) return true
     val ext = uriString.substringAfterLast('.', "").lowercase()
     return ext in listOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "svg")
@@ -161,16 +169,17 @@ fun isImageFile(context: Context, uriString: String): Boolean {
 
 fun isUriAccessible(context: Context, uriString: String): Boolean {
     return runCatching {
-        val uri = uriString.toUri()
-        if (uri.scheme == "content") {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                it.moveToFirst()
-            } ?: false
-        } else {
-            val file = if (uri.scheme == "file") File(uri.path ?: "") else File(uriString)
-            file.exists()
+            val uri = uriString.toUri()
+            if (uri.scheme == "content") {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                    it.moveToFirst()
+                } ?: false
+            } else {
+                val file = if (uri.scheme == "file") File(uri.path ?: "") else File(uriString)
+                file.exists()
+            }
         }
-    }.getOrDefault(false)
+        .getOrDefault(false)
 }
 
 fun getMimeType(file: File): String {
@@ -182,20 +191,48 @@ fun getFriendlyFileType(fileName: String, mimeType: String = ""): String {
     val ext = fileName.substringAfterLast('.', "").lowercase()
     return when (ext) {
         "pdf" -> "PDF"
-        "doc", "docx", "odt", "rtf" -> "Word"
-        "xls", "xlsx", "ods", "csv" -> "Excel"
-        "ppt", "pptx", "odp" -> "PowerPoint"
-        "jpg", "jpeg", "png", "webp", "gif", "bmp", "svg" -> "Image"
-        "zip", "rar", "7z", "tar", "gz" -> "Archive"
-        "txt", "md" -> "Text"
-        "kt", "java", "c", "cpp", "h", "hpp", "py", "js", "ts", "html", "css", "json", "xml", "sql" -> "Code"
+        "doc",
+        "docx",
+        "odt",
+        "rtf" -> "Word"
+        "xls",
+        "xlsx",
+        "ods",
+        "csv" -> "Excel"
+        "ppt",
+        "pptx",
+        "odp" -> "PowerPoint"
+        "jpg",
+        "jpeg",
+        "png",
+        "webp",
+        "gif",
+        "bmp",
+        "svg" -> "Image"
+        "zip",
+        "rar",
+        "7z",
+        "tar",
+        "gz" -> "Archive"
+        "txt",
+        "md" -> "Text"
+        "kt",
+        "java",
+        "c",
+        "cpp",
+        "h",
+        "hpp",
+        "py",
+        "js",
+        "ts",
+        "html",
+        "css",
+        "json",
+        "xml",
+        "sql" -> "Code"
         else -> {
             if (mimeType.isNotBlank() && mimeType != "*/*" && mimeType != "File") {
-                mimeType.substringAfterLast('/')
-                    .replace("vnd.", "")
-                    .replace("x-", "")
-                    .uppercase()
-                    .take(10)
+                mimeType.substringAfterLast('/').replace("vnd.", "").replace("x-", "").uppercase().take(10)
             } else {
                 "File"
             }

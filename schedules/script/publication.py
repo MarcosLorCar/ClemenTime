@@ -175,7 +175,14 @@ def _prepare_faculty_update(
     changed_periods = tuple(
         period_id for period_id in all_period_ids if prev_hashes.get(period_id) != new_hashes.get(period_id)
     )
-    return faculty, (legacy if spec.legacy_index else None), staged_schedules, files_to_remove, changed_periods, exams_changed
+    return (
+        faculty,
+        (legacy if spec.legacy_index else None),
+        staged_schedules,
+        files_to_remove,
+        changed_periods,
+        exams_changed,
+    )
 
 
 def _prepare_exams_entry(
@@ -312,13 +319,21 @@ def publish_batch(
             explicit_removals.update(remove_periods[spec.key])
 
         university = next(
-            (item for item in catalog["universities"] if isinstance(item, dict) and item.get("id") == spec.key.university_id),
+            (
+                item
+                for item in catalog["universities"]
+                if isinstance(item, dict) and item.get("id") == spec.key.university_id
+            ),
             None,
         )
         previous_faculty = None
         if university is not None and isinstance(university.get("faculties"), list):
             previous_faculty = next(
-                (item for item in university["faculties"] if isinstance(item, dict) and item.get("id") == spec.key.faculty_id),
+                (
+                    item
+                    for item in university["faculties"]
+                    if isinstance(item, dict) and item.get("id") == spec.key.faculty_id
+                ),
                 None,
             )
 
@@ -379,7 +394,9 @@ def publish_batch(
         if legacy_entries is not None:
             staged_files[LEGACY_INDEX] = json_bytes(legacy_entries, trailing_newline=True)
 
-        faculty_plan.append((spec, changed_periods, tuple(sorted(fac_writes)), tuple(sorted(fac_removals)), True, exams_changed))
+        faculty_plan.append(
+            (spec, changed_periods, tuple(sorted(fac_writes)), tuple(sorted(fac_removals)), True, exams_changed)
+        )
 
     if not faculty_plan:
         return BatchResult(outcomes=tuple(failed_outcomes))

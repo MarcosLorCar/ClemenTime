@@ -40,32 +40,32 @@ class AcademicPeriodTest {
     fun periodConfig_inferFromCatalog_handlesExplicitAndImplicitTerms() {
         assertEquals(
             PeriodConfig(PeriodType.TRIMESTERS, 3),
-            PeriodConfig.inferFromCatalog("trimesters", null, emptyList())
+            PeriodConfig.inferFromCatalog("trimesters", null, emptyList()),
         )
         assertEquals(
             PeriodConfig(PeriodType.CUSTOM, 5),
-            PeriodConfig.inferFromCatalog("custom", 5, emptyList())
+            PeriodConfig.inferFromCatalog("custom", 5, emptyList()),
         )
         assertEquals(
             PeriodConfig(PeriodType.TRIMESTERS, 3),
-            PeriodConfig.inferFromCatalog(null, null, listOf("1T", "2T", "3T"))
+            PeriodConfig.inferFromCatalog(null, null, listOf("1T", "2T", "3T")),
         )
         assertEquals(
             PeriodConfig(PeriodType.QUARTERS, 4),
-            PeriodConfig.inferFromCatalog(null, null, listOf("1Q", "2Q", "3Q", "4Q"))
+            PeriodConfig.inferFromCatalog(null, null, listOf("1Q", "2Q", "3Q", "4Q")),
         )
         // Single 1C term should not collapse a 2-semester faculty into Annual
         assertEquals(
             PeriodConfig(PeriodType.SEMESTERS, 2),
-            PeriodConfig.inferFromCatalog(null, null, listOf("1C"))
+            PeriodConfig.inferFromCatalog(null, null, listOf("1C")),
         )
         assertEquals(
             PeriodConfig(PeriodType.ANNUAL, 1),
-            PeriodConfig.inferFromCatalog(null, null, listOf("ANUAL"))
+            PeriodConfig.inferFromCatalog(null, null, listOf("ANUAL")),
         )
         assertEquals(
             PeriodConfig(PeriodType.CUSTOM, 6),
-            PeriodConfig.inferFromCatalog(null, null, listOf("1P", "2P", "3P", "4P", "5P", "6P"))
+            PeriodConfig.inferFromCatalog(null, null, listOf("1P", "2P", "3P", "4P", "5P", "6P")),
         )
         assertNull(PeriodConfig.inferFromCatalog(null, null, emptyList()))
     }
@@ -97,11 +97,12 @@ class AcademicPeriodTest {
         assertEquals("4Q", TermCodeParser.formatTermCode(4, PeriodType.QUARTERS))
         assertEquals("5P", TermCodeParser.formatTermCode(5, PeriodType.CUSTOM))
 
-        val summary = RemoteScheduleSummary(
-            id = "3T",
-            title = "3er Trimestre",
-            path = "schedules/uni/fac/3T.json"
-        )
+        val summary =
+            RemoteScheduleSummary(
+                id = "3T",
+                title = "3er Trimestre",
+                path = "schedules/uni/fac/3T.json",
+            )
         assertTrue(TermCodeParser.matchesSummary(summary, 3))
         assertFalse(TermCodeParser.matchesSummary(summary, 2))
     }
