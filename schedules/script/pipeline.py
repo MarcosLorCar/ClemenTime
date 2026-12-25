@@ -9,6 +9,7 @@ from typing import Any
 
 from .contract import (
     BatchResult,
+    ExamAdapter,
     FacultyAdapter,
     FacultyKey,
     FacultyOutcome,
@@ -206,7 +207,7 @@ class _StagedFaculty:
 
 
 def _stage_exams(
-    spec: FacultySpec, adapter: Any, *, remote: bool, force: bool
+    spec: FacultySpec, adapter: ExamAdapter, schedule: FacultySchedule, *, remote: bool, force: bool
 ) -> tuple[bytes | None, Callable[[], None] | None, tuple[str, ...]]:
     """Stage optional exams without ever blocking the timetable; failures retain the published exams."""
     retained = "retained previously published exams"
@@ -218,7 +219,7 @@ def _stage_exams(
         source = adapter.read_local_exams()
     if isinstance(source, SourceFailure):
         return None, None, (f"exams source: {source.diagnostic} ({retained}).",)
-    exams = adapter.normalize_exams(source.payload, spec)
+    exams = adapter.normalize_exams(source.payload, spec, schedule)
     if isinstance(exams, ParseFailure):
         return None, None, (f"exams parse: {exams.diagnostic} ({retained}).",)
     warnings = ()
@@ -258,7 +259,7 @@ def stage_faculty(
     exam_commit = None
     warnings: tuple[str, ...] = ()
     if spec.exams_path and fixture is None and getattr(adapter, "exams_enabled", False):
-        exams, exam_commit, warnings = _stage_exams(spec, adapter, remote=remote, force=force)
+        exams, exam_commit, warnings = _stage_exams(spec, adapter, schedule, remote=remote, force=force)
         if exams is not None:
             serialized[spec.exams_path] = exams
     return _StagedFaculty(

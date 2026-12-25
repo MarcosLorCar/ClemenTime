@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from ...contract import FacultyKey, FacultySchedule, ParseFailure, Session
+from .source import decode_html
 
 _DAY_NAMES = {
     "lunes": 1,
@@ -225,7 +226,7 @@ class _ScheduleHtmlParser(HTMLParser):
 
     def _finalize_table(self) -> None:
         if not self._current_grid:
-            return
+            raise ValueError("Empty ESII schedule table.")
         header = self._pending_header
         self._pending_header = None
         if not header:
@@ -240,13 +241,15 @@ class _ScheduleHtmlParser(HTMLParser):
 
         parsed_rows: list[tuple[str, tuple[tuple[_CellEntry, ...], ...]]] = []
         for row in self._current_grid[1:]:
-            if not row:
-                continue
+            if len(row) != len(header_row):
+                raise ValueError(f"Incomplete or misaligned ESII schedule row for {header!r}.")
             time_text = " ".join(val for kind, val in row[0] if kind == "text")
             if not _clean_space(time_text):
+                if any(row[1:]):
+                    raise ValueError(f"Missing ESII schedule time for {header!r}.")
                 continue
             day_cells: list[tuple[_CellEntry, ...]] = []
-            for cell_tokens in row[1 : 1 + len(day_labels)]:
+            for cell_tokens in row[1:]:
                 entries: list[_CellEntry] = []
                 idx = 0
                 while idx < len(cell_tokens):
@@ -258,15 +261,19 @@ class _ScheduleHtmlParser(HTMLParser):
                         if idx + 1 < len(cell_tokens) and cell_tokens[idx + 1][0] == "text":
                             room = cell_tokens[idx + 1][1]
                             idx += 1
-                        if slug:
-                            entries.append(_CellEntry(slug=slug, name=_clean_space(subject_name), room=_clean_space(room)))
+                        if not slug:
+                            raise ValueError(f"Unrecognized ESII subject link in {header!r}: {href!r}")
+                        entries.append(_CellEntry(slug=slug, name=_clean_space(subject_name), room=_clean_space(room)))
                     idx += 1
                 day_cells.append(tuple(entries))
-            while len(day_cells) < len(day_labels):
-                day_cells.append(())
             parsed_rows.append((_clean_space(time_text), tuple(day_cells)))
 
         self.tables.append(_ScheduleTable(header=header, days=day_labels, rows=tuple(parsed_rows)))
+
+    def close(self) -> None:
+        super().close()
+        if self._header_depth or self._pending_header or self._table_depth:
+            raise ValueError("Incomplete ESII schedule header or table.")
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr_map = {k.lower(): (v or "") for k, v in attrs}
@@ -276,6 +283,8 @@ class _ScheduleHtmlParser(HTMLParser):
             if self._header_depth > 0:
                 self._header_depth += 1
             elif "cabeceraRoja" in classes:
+                if self._pending_header:
+                    raise ValueError(f"Missing ESII schedule table for {self._pending_header!r}.")
                 self._header_depth = 1
                 self._header_parts.clear()
 
@@ -355,7 +364,7 @@ class _ScheduleHtmlParser(HTMLParser):
 
 def _parse_tables(payload: bytes) -> list[_ScheduleTable]:
     parser = _ScheduleHtmlParser()
-    parser.feed(payload.decode("utf-8", errors="replace"))
+    parser.feed(decode_html(payload))
     parser.close()
     if not parser.tables:
         raise ValueError("No ESII schedule tables ('cabeceraRoja' + 'tableHorario') found in HTML.")
@@ -388,18 +397,6 @@ def canonical_schedule_html(payload: bytes) -> bytes:
     lines.append("</body>")
     lines.append("</html>")
     return ("\n".join(lines) + "\n").encode("utf-8")
-
-
-def extract_subject_periods(payload: bytes) -> dict[str, str]:
-    """Return subject slug -> period_id ('1C' / '2C') from schedule HTML."""
-    periods: dict[str, str] = {}
-    for table in _parse_tables(payload):
-        period_id, _ = parse_header(table.header)
-        for _, day_entries in table.rows:
-            for entries in day_entries:
-                for entry in entries:
-                    periods.setdefault(entry.slug, period_id)
-    return periods
 
 
 def normalize_tables(

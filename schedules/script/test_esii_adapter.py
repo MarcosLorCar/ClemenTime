@@ -247,7 +247,8 @@ class EsiiExamsNormalizationTest(unittest.TestCase):
         without_schedule = normalize_exams(html_doc, SPEC, REAL_MAPPINGS)
         self.assertIsInstance(without_schedule, ParseFailure)
 
-        with_schedule = normalize_exams(html_doc, SPEC, REAL_MAPPINGS, periods_by_slug={"robotica-autonoma": "2C"})
+        schedule = EsiiAdapter(Path("unused")).normalize((ESII_FIXTURES / "horarios.html").read_bytes(), strict=True)
+        with_schedule = normalize_exams(html_doc, SPEC, REAL_MAPPINGS, schedule=schedule)
         self.assertNotIsInstance(with_schedule, ParseFailure)
         exam, = json.loads(with_schedule.content)
         self.assertEqual(exam["id"], "extra-2c:RA")
@@ -255,6 +256,32 @@ class EsiiExamsNormalizationTest(unittest.TestCase):
 
 
 class EsiiSourceAcquisitionTest(unittest.TestCase):
+    def test_partial_downloads_do_not_become_valid_smaller_caches(self):
+        for page, canonical, marker in (
+            ("horarios", canonical_schedule_html, b'<table class="tableHorario">'),
+            ("examenes", canonical_exams_html, b'<div data-elementor-type="loop-item"'),
+        ):
+            raw = (ESII_FIXTURES / f"{page}.html").read_bytes()
+            last = raw.rindex(marker)
+            for partial in (raw[:last], raw[:raw.index(b">", last) + 1] + b"</body></html>"):
+                with self.subTest(page=page, size=len(partial)), self.assertRaises(ValueError):
+                    canonical(partial)
+
+    def test_changed_markup_cannot_silently_drop_a_class_or_exam(self):
+        for page, canonical in (("horarios", canonical_schedule_html), ("examenes", canonical_exams_html)):
+            raw = (ESII_FIXTURES / f"{page}.html").read_bytes()
+            with self.subTest(page=page), self.assertRaises(ValueError):
+                canonical(raw.replace(b"/asignatura/", b"/course/", 1))
+
+    def test_incomplete_grids_and_missing_headings_are_rejected(self):
+        timetable = (ESII_FIXTURES / "horarios.html").read_bytes()
+        for marker in (b"<td>8:15<br/>9:45</td>", b"8:15<br/>9:45", b'class="tableHorario"'):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                canonical_schedule_html(timetable.replace(marker, b"", 1))
+        exams = (ESII_FIXTURES / "examenes.html").read_bytes()
+        with self.assertRaisesRegex(ValueError, "sitting heading"):
+            canonical_exams_html(exams.replace(b"Convocatoria Ordinaria", b"", 1))
+
     def test_wordpress_chrome_changes_return_unchanged_without_rewriting_cache(self):
         raw_v1 = (ESII_FIXTURES / "horarios.html").read_bytes()
         raw_v2 = raw_v1.replace(b'data-nonce="abc123"', b'data-nonce="xyz999"')
@@ -307,6 +334,29 @@ class EsiiSourceAcquisitionTest(unittest.TestCase):
 
 
 class EsiiBatchPublicationAndIsolationTest(unittest.TestCase):
+    def test_exams_use_the_timetable_being_published_even_on_first_sync(self):
+        timetable = (ESII_FIXTURES / "horarios.html").read_bytes()
+        exams = (ESII_FIXTURES / "examenes.html").read_bytes()
+        # Only the second sitting is available. Its term must come from the timetable.
+        second_sitting = exams.rindex(b"<h3 ", 0, exams.index(b"Convocatoria Extraordinaria"))
+        exams = exams[second_sitting:]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            adapter = _StubEsiiAdapter(
+                input_dir=root, exams_url="https://example.invalid/exams",
+                schedule_outcome=Candidate(timetable), exam_outcome=Candidate(exams),
+            )
+            for stale in (False, True):
+                if stale:
+                    old = timetable.replace(b"1 Semestre", b"2 Semestre")
+                    adapter.cached_input.write_bytes(old.replace(b"Primer Cuatrimestre", b"Segundo Cuatrimestre"))
+                dist = root / str(stale)
+                with self.subTest(stale=stale), redirect_stdout(io.StringIO()):
+                    result = run_batch_pipeline(entries=((SPEC, adapter),), dist=dist, today=TODAY, remote=True, strict=True)
+                    self.assertIn(SPEC.exams_path, result.written_files, result.outcomes)
+                    published = json.loads((dist / SPEC.exams_path).read_bytes())
+                    self.assertEqual({e["id"] for e in published}, {"extra-1c:FP1", "extra-2c:API"})
+
     def test_esi_and_esii_publish_together_with_catalog_v2_fcm_and_legacy_isolation(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
