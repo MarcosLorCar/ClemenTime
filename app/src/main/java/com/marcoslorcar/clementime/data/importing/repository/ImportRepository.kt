@@ -235,8 +235,8 @@ class ImportRepository @Inject constructor(
                 courseGroup = selected.courseGroup,
                 isActive = true,
                 defaultDurationMinutes = existing?.defaultDurationMinutes ?: 90,
-                notes = existing?.notes ?: "",
-                attachedFiles = existing?.attachedFiles ?: emptyList(),
+                notes = existing?.notes.orEmpty(),
+                attachedFiles = existing?.attachedFiles.orEmpty(),
                 selectedLabGroup = autoSelectedLabGroup,
                 semester = jsonSubject.semester ?: 1,
                 isDummy = jsonSubject.isDummy

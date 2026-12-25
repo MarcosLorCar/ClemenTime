@@ -296,7 +296,7 @@ class AddEditSubjectViewModel @Inject constructor(
             val copyResult = copyUriToInternalAttachments(ctx, sourceUri, originalName)
             val fileItem = if (copyResult != null) {
                 val (file, sizeBytes) = copyResult
-                val friendlyType = getFriendlyFileType(originalName, ctx.contentResolver.getType(sourceUri) ?: "")
+                val friendlyType = getFriendlyFileType(originalName, ctx.contentResolver.getType(sourceUri).orEmpty())
                 AttachedFileItem(
                     name = originalName.trim(),
                     fileType = friendlyType,
