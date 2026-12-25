@@ -24,7 +24,7 @@ import com.marcoslorcar.clementime.data.importing.parser.isLab
 import com.marcoslorcar.clementime.data.importing.parser.normalizeGroup
 import com.marcoslorcar.clementime.data.importing.parser.parseDayOfWeek
 import com.marcoslorcar.clementime.data.importing.parser.parseRemoteTime
-import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToSubjects
+import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToBounds
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import com.marcoslorcar.clementime.utils.SlotDiff
 import kotlinx.coroutines.CancellationException
@@ -249,7 +249,7 @@ class ImportRepository @Inject constructor(
         if (pendingUpserts.isNotEmpty()) {
             dao.upsertSubjectsWithSlots(pendingUpserts)
         }
-        settingsRepository?.fitScheduleHoursToSubjects(dao.getAllSubjectsWithSlots().first())
+        settingsRepository?.fitScheduleHoursToBounds(dao.getActiveVisibleSlotTimeBounds())
     }
 
     /** Returns how many subjects were actually updated. */
@@ -404,7 +404,7 @@ class ImportRepository @Inject constructor(
             )
         }
         if (appliedCount > 0) {
-            settingsRepository?.fitScheduleHoursToSubjects(dao.getAllSubjectsWithSlots().first())
+            settingsRepository?.fitScheduleHoursToBounds(dao.getActiveVisibleSlotTimeBounds())
         }
 
         if (appliedCount > 0 && context != null && downloadedSchedule != null) {
@@ -441,7 +441,7 @@ class ImportRepository @Inject constructor(
     }
 
     suspend fun hasAnyStoredSubjects(): Boolean = withContext(Dispatchers.IO) {
-        dao.getAllSubjectsWithSlots().first().isNotEmpty()
+        dao.hasAnySubjects()
     }
 
     suspend fun clearAllSubjects() {

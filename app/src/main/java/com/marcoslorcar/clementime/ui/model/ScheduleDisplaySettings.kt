@@ -1,8 +1,8 @@
 package com.marcoslorcar.clementime.ui.model
 
+import com.marcoslorcar.clementime.data.ActiveSlotTimeBounds
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.SettingsRepository
-import com.marcoslorcar.clementime.data.SubjectWithSlots
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import java.time.LocalTime
@@ -49,15 +49,13 @@ internal fun SettingsRepository.scheduleHours() = combine(
 }
 
 /**
- * Fits persisted schedule start and end hours tightly to `[minStart, maxEnd]` across all active
- * visible slots in [subjects]. Leaves settings unchanged when there are no active slots.
+ * Fits persisted schedule start and end hours tightly to `[earliestStart, latestEnd]` from
+ * [bounds]. Leaves settings unchanged when there are no active visible slots or when the latest
+ * end time is not after the earliest start time.
  */
-internal suspend fun SettingsRepository.fitScheduleHoursToSubjects(subjects: List<SubjectWithSlots>) {
-    val activeSlots = subjects
-        .filter { it.subject.isActive }
-        .flatMap { it.visibleSlots() }
-    val earliest = activeSlots.minOfOrNull { it.startTime } ?: return
-    val latest = activeSlots.maxOfOrNull { it.endTime } ?: return
+internal suspend fun SettingsRepository.fitScheduleHoursToBounds(bounds: ActiveSlotTimeBounds?) {
+    val earliest = bounds?.earliestStart ?: return
+    val latest = bounds.latestEnd ?: return
     if (!latest.isAfter(earliest)) return
 
     val currentStart = LocalTime.of(dayStartHourFlow.first(), dayStartMinuteFlow.first())

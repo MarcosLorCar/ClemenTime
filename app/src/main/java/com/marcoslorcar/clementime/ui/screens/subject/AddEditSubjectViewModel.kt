@@ -15,7 +15,7 @@ import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
-import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToSubjects
+import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToBounds
 import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.model.toUiModel
@@ -32,7 +32,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -466,7 +465,7 @@ class AddEditSubjectViewModel @Inject constructor(
             val validEntities = state.slots.mapNotNull { it.toEntity(subjectToSave.id) }
 
             scheduleDao.upsertSubjectWithSlots(subjectToSave, validEntities)
-            settingsRepository.fitScheduleHoursToSubjects(scheduleDao.getAllSubjectsWithSlots().first())
+            settingsRepository.fitScheduleHoursToBounds(scheduleDao.getActiveVisibleSlotTimeBounds())
             ScheduleWidgetUtils.updateWidget(context)
             if (shouldExit) {
                 _uiState.update { it.copy(isSaved = true) }
