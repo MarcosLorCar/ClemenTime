@@ -6,14 +6,16 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.google.services)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.spotless)
 }
 
 android {
     namespace = "com.marcoslorcar.clementime"
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 2
-        }
+        version =
+            release(37) {
+                minorApiLevel = 2
+            }
     }
 
     defaultConfig {
@@ -21,17 +23,29 @@ android {
         minSdk = 24
         //noinspection OldTargetApi
         targetSdk = 36
-        
-        // Git-based versioning: Single Source of Truth
-        val gitVersionName = providers.exec {
-            commandLine("git", "describe", "--tags", "--always", "--dirty")
-            isIgnoreExitValue = true
-        }.standardOutput.asText.map { it.trim().removePrefix("v") }.getOrElse("0.1.0-dev")
 
-        val gitCommitCount = providers.exec {
-            commandLine("git", "rev-list", "--count", "HEAD")
-            isIgnoreExitValue = true
-        }.standardOutput.asText.map { it.trim().toIntOrNull() ?: 0 }.getOrElse(0)
+        // Git-based versioning: Single Source of Truth
+        val gitVersionName =
+            providers
+                .exec {
+                    commandLine("git", "describe", "--tags", "--always", "--dirty")
+                    isIgnoreExitValue = true
+                }
+                .standardOutput
+                .asText
+                .map { it.trim().removePrefix("v") }
+                .getOrElse("0.1.0-dev")
+
+        val gitCommitCount =
+            providers
+                .exec {
+                    commandLine("git", "rev-list", "--count", "HEAD")
+                    isIgnoreExitValue = true
+                }
+                .standardOutput
+                .asText
+                .map { it.trim().toIntOrNull() ?: 0 }
+                .getOrElse(0)
 
         val passedVersionName = project.findProperty("versionName") as? String
         val passedVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
@@ -42,8 +56,7 @@ android {
         // Prevents shallow-clone, hotfix-branch, and alpha->beta->rc collisions while guaranteeing
         // internal pre-releases sort strictly below their final production release.
         // Falls back to commit-count versioning for non-tag local development builds.
-        val semVerMatch = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)\.?(\d+)?)?$""")
-            .matchEntire(effectiveVersionName)
+        val semVerMatch = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-([a-zA-Z]+)\.?(\d+)?)?$""").matchEntire(effectiveVersionName)
         val semVerVersionCode = semVerMatch?.let { match ->
             val major = match.groupValues[1].toInt()
             val minor = match.groupValues[2].toInt()
@@ -54,12 +67,13 @@ android {
             if (preTag.isEmpty()) {
                 base + 99
             } else {
-                val channelOffset = when (preTag) {
-                    "alpha" -> 0
-                    "beta" -> 30
-                    "rc" -> 60
-                    else -> 0
-                }
+                val channelOffset =
+                    when (preTag) {
+                        "alpha" -> 0
+                        "beta" -> 30
+                        "rc" -> 60
+                        else -> 0
+                    }
                 val maxNum = if (preTag == "rc") 38 else 30
                 base + (channelOffset + preNum.coerceIn(1, maxNum)).coerceIn(1, 98)
             }
@@ -70,14 +84,22 @@ android {
         versionName = effectiveVersionName
 
         // Dynamic Git branch detection for local builds base URL
-        val gitBranch = providers.exec {
-            commandLine("git", "rev-parse", "--abbrev-ref", "HEAD")
-            isIgnoreExitValue = true
-        }.standardOutput.asText.map { it.trim() }.getOrElse("master")
+        val gitBranch =
+            providers
+                .exec {
+                    commandLine("git", "rev-parse", "--abbrev-ref", "HEAD")
+                    isIgnoreExitValue = true
+                }
+                .standardOutput
+                .asText
+                .map { it.trim() }
+                .getOrElse("master")
 
         val effectiveBranch = if (gitBranch.isBlank() || gitBranch == "HEAD") "master" else gitBranch
-        val defaultGithubRepoBaseUrl = "https://raw.githubusercontent.com/MarcosLorCar/ClemenTime/$effectiveBranch/schedules/dist/"
-        val fallbackGithubRepoBaseUrl = "https://raw.githubusercontent.com/MarcosLorCar/ClemenTime/master/schedules/dist/"
+        val defaultGithubRepoBaseUrl =
+            "https://raw.githubusercontent.com/MarcosLorCar/ClemenTime/$effectiveBranch/schedules/dist/"
+        val fallbackGithubRepoBaseUrl =
+            "https://raw.githubusercontent.com/MarcosLorCar/ClemenTime/master/schedules/dist/"
 
         buildConfigField("String", "DEFAULT_GITHUB_REPO_BASE_URL", "\"$defaultGithubRepoBaseUrl\"")
         buildConfigField("String", "FALLBACK_GITHUB_REPO_BASE_URL", "\"$fallbackGithubRepoBaseUrl\"")
@@ -106,17 +128,18 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
             ndk {
                 debugSymbolLevel = "FULL"
             }
             // Use release signing if env vars are present, fallback to debug signing for local testing
-            signingConfig = if (System.getenv("KEYSTORE_PASSWORD") != null) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            signingConfig =
+                if (System.getenv("KEYSTORE_PASSWORD") != null) {
+                    signingConfigs.getByName("release")
+                } else {
+                    signingConfigs.getByName("debug")
+                }
         }
     }
     buildFeatures {
@@ -164,6 +187,22 @@ detekt {
     parallel = true
 }
 
+spotless {
+    kotlin {
+        target("src/**/*.kt")
+        targetExclude("**/build/**")
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure {
+            it.setMaxWidth(120)
+        }
+    }
+    kotlinGradle {
+        target("*.gradle.kts")
+        ktfmt(libs.versions.ktfmt.get()).kotlinlangStyle().configure {
+            it.setMaxWidth(120)
+        }
+    }
+}
+
 afterEvaluate {
     tasks.findByName("detektDebugScreenshotTestSourceSet")?.let { task ->
         (task as dev.detekt.gradle.Detekt).source(files("src/screenshotTest/java"))
@@ -174,6 +213,7 @@ afterEvaluate {
 }
 
 val kotlinVersion = libs.versions.kotlin.get()
+
 configurations.configureEach {
     resolutionStrategy.eachDependency {
         if (requested.group == "org.jetbrains.kotlin" && requested.name == "kotlin-metadata-jvm") {
