@@ -101,7 +101,7 @@ fun AddEditSubjectScreen(
         onOpenSlotEditor = viewModel::openSlotEditor,
         onCloseSlotEditor = viewModel::closeSlotEditor,
         onSaveSlotFromEditor = viewModel::saveSlotFromEditor,
-        onSaveSubjectWithoutExit = viewModel::saveSubjectWithoutExit,
+        onSaveNotesIfChanged = viewModel::saveNotesIfChanged,
         onSelectLabGroup = viewModel::selectLabGroup,
         onMarkLabTooltipSeen = viewModel::markLabSelectionTooltipSeen,
         onConfirmDeleteOriginal = viewModel::confirmDeleteOriginal,
@@ -135,7 +135,7 @@ fun AddEditSubjectContent(
     onOpenSlotEditor: (Int?) -> Unit,
     onCloseSlotEditor: () -> Unit,
     onSaveSlotFromEditor: (ClassSlotUiModel) -> Unit,
-    onSaveSubjectWithoutExit: () -> Unit = {},
+    onSaveNotesIfChanged: () -> Unit = {},
     onSelectLabGroup: (String?) -> Unit = {},
     onMarkLabTooltipSeen: () -> Unit = {},
     onConfirmDeleteOriginal: () -> Unit = {},
@@ -447,7 +447,7 @@ fun AddEditSubjectContent(
             onDismiss = {
                 showNotesSheet = false
                 if (!uiState.isEditMode) {
-                    onSaveSubjectWithoutExit()
+                    onSaveNotesIfChanged()
                 }
             }
         )

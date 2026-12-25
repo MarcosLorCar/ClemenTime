@@ -12,6 +12,7 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
+@Suppress("TooManyFunctions")
 interface ScheduleDao : ExamDao {
 
     // Main schedule view: Only loads active slots (Theory + Selected Lab)
@@ -31,6 +32,12 @@ interface ScheduleDao : ExamDao {
 
     @Query("UPDATE subjects SET selectedLabGroup = :labGroup WHERE id = :subjectId")
     suspend fun updateSelectedLabGroup(subjectId: Long, labGroup: String?)
+
+    @Query("UPDATE subjects SET notes = :notes WHERE id = :subjectId")
+    suspend fun updateSubjectNotes(subjectId: Long, notes: String)
+
+    @Query("UPDATE subjects SET attachedFiles = :attachedFiles WHERE id = :subjectId")
+    suspend fun updateSubjectAttachedFiles(subjectId: Long, attachedFiles: List<AttachedFileItem>)
 
     @Transaction
     suspend fun updateSelectedLabGroups(selections: Map<Long, String?>) {
