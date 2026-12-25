@@ -6,6 +6,7 @@ import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import java.time.Duration
 import java.time.LocalTime
+import java.util.PriorityQueue
 
 data class ScheduleSolution(
     val labSelections: Map<Long, List<String>>, // subjectId -> List of equivalent lab group names
@@ -19,6 +20,22 @@ data class ScheduleSolution(
 )
 
 object ConflictSolver {
+
+    private const val DEFAULT_MAX_SOLUTIONS = 1000
+    private const val MAX_VISITED_NODES = 100_000
+    private const val WORK_WEEK_DAYS = 5
+    private const val MAX_COMPACTNESS_SCORE = 100.0
+    private const val MINUTES_PER_HOUR = 60.0
+    private const val DAY_COUNT = 7
+    private const val BITS_PER_WORD = 64
+    private const val BIT_INDEX_SHIFT = 6
+    private const val BIT_OFFSET_MASK = 63
+
+    private val solutionComparator: Comparator<ScheduleSolution> =
+        compareBy<ScheduleSolution> { it.overlappingSlotIds.size }
+            .thenBy { it.overlapsCount }
+            .thenByDescending { it.freeDaysCount }
+            .thenByDescending { it.compactnessScore }
 
     /**
      * Number of *distinct lab schedules* a subject offers, i.e. how many genuinely different
@@ -47,180 +64,744 @@ object ConflictSolver {
     fun findSolutions(subjects: List<SubjectWithSlots>): List<ScheduleSolution> {
         if (subjects.isEmpty()) return emptyList()
 
-        // 1. Separate subjects into those with choices (unpinned with >1 lab group) and fixed ones.
-        val subjectsWithChoices = subjects.filter { s ->
-            !s.subject.isDummy && s.subject.selectedLabGroup == null && run {
-                val labGroupCount = s.slots
-                    .filter { it.entryType == EntryType.LAB }
-                    .mapNotNull { it.labGroupName?.takeIf(String::isNotBlank) }
-                    .distinct()
-                    .size
-                labGroupCount > 1
+        val partitioned = partitionSubjects(subjects)
+        val solver = BranchAndBoundSolver(partitioned)
+        return solver.solve(DEFAULT_MAX_SOLUTIONS, MAX_VISITED_NODES)
+    }
+
+    private fun partitionSubjects(subjects: List<SubjectWithSlots>): PartitionedInput {
+        val fixedSlots = mutableListOf<Pair<Subject, ClassSlot>>()
+        val pinnedLabSelections = LinkedHashMap<Long, List<String>>()
+        val choices = mutableListOf<RawSubjectChoice>()
+
+        for (subjectWithSlots in subjects) {
+            val subject = subjectWithSlots.subject
+            val slots = subjectWithSlots.slots
+            val pinnedGroup = subject.selectedLabGroup
+            if (pinnedGroup != null) {
+                pinnedLabSelections[subject.id] = listOf(pinnedGroup)
+                addPinnedSlots(subject, slots, pinnedGroup, fixedSlots)
+            } else {
+                partitionUnpinnedSubject(subject, slots, fixedSlots, choices)
             }
         }
-        
-        val fixedSlots = subjects.flatMap { s ->
-            val pinnedGroup = s.subject.selectedLabGroup
-            if (pinnedGroup != null) {
-                // If a lab group is pinned/locked, include Theory slots AND only slots of the pinned Lab group
-                s.slots.filter { 
-                    it.entryType == EntryType.THEORY || it.labGroupName == pinnedGroup 
-                }.map { s.subject to it }
-            } else {
-                val labGroupCount = s.slots
-                    .filter { it.entryType == EntryType.LAB }
-                    .mapNotNull { it.labGroupName?.takeIf(String::isNotBlank) }
-                    .distinct()
-                    .size
 
-                if (labGroupCount <= 1) {
-                    // All slots for this subject are "fixed" (Theory or the only Lab group)
-                    s.slots.map { s.subject to it }
-                } else {
-                    // Only Theory slots are fixed; lab groups will be evaluated as choices
-                    s.slots.filter { it.entryType == EntryType.THEORY }.map { s.subject to it }
+        return PartitionedInput(fixedSlots, pinnedLabSelections, choices)
+    }
+
+    private fun addPinnedSlots(
+        subject: Subject,
+        slots: List<ClassSlot>,
+        pinnedGroup: String,
+        fixedSlots: MutableList<Pair<Subject, ClassSlot>>
+    ) {
+        for (slot in slots) {
+            if (slot.entryType == EntryType.THEORY || slot.labGroupName == pinnedGroup) {
+                fixedSlots.add(subject to slot)
+            }
+        }
+    }
+
+    private fun partitionUnpinnedSubject(
+        subject: Subject,
+        slots: List<ClassSlot>,
+        fixedSlots: MutableList<Pair<Subject, ClassSlot>>,
+        choices: MutableList<RawSubjectChoice>
+    ) {
+        val labGroups = groupNamedLabSlots(slots)
+        if (labGroups.size <= 1) {
+            for (slot in slots) {
+                fixedSlots.add(subject to slot)
+            }
+            return
+        }
+        for (slot in slots) {
+            if (slot.entryType == EntryType.THEORY) {
+                fixedSlots.add(subject to slot)
+            }
+        }
+        if (!subject.isDummy) {
+            val variants = buildUniqueVariants(subject, labGroups)
+            choices.add(RawSubjectChoice(subject, choices.size, variants))
+        }
+    }
+
+    private fun groupNamedLabSlots(slots: List<ClassSlot>): Map<String, List<ClassSlot>> {
+        val grouped = LinkedHashMap<String, MutableList<ClassSlot>>()
+        for (slot in slots) {
+            if (slot.entryType == EntryType.LAB) {
+                val name = slot.labGroupName?.takeIf(String::isNotBlank)
+                if (name != null) {
+                    grouped.getOrPut(name) { mutableListOf() }.add(slot)
                 }
             }
         }
-
-        val pinnedLabSelections = subjects.mapNotNull { s ->
-            val group = s.subject.selectedLabGroup
-            if (group != null) {
-                s.subject.id to listOf(group)
-            } else null
-        }.toMap()
-
-        // 2. Generate Cartesian product of UNIQUE lab schedules for unpinned subjects
-        val choices = subjectsWithChoices.map { s ->
-            val labGroups = s.slots
-                .filter { it.entryType == EntryType.LAB }
-                .mapNotNull { slot -> slot.labGroupName?.takeIf(String::isNotBlank)?.let { it to slot } }
-                .groupBy({ it.first }, { it.second })
-            
-            // Group lab group entries by their schedule signature
-            val scheduleToEntries = labGroups.entries.groupBy { entry ->
-                entry.value.map { it.dayOfWeek to (it.startTime to it.endTime) }.sortedBy { it.first }
-            }
-
-            scheduleToEntries.values.map { equivalentEntries ->
-                val groupNames = equivalentEntries.map { it.key }
-                val slots = equivalentEntries.first().value
-                s.subject.id to (groupNames to slots)
-            }
-        }
-
-        val allCombinations = cartesianProduct(choices)
-        val subjectsById = subjects.associateBy({ it.subject.id }, { it.subject })
-
-        // 3. Evaluate each combination
-        val solutions = allCombinations.map { combination ->
-            val combinationLabSelections = combination.associate { it.first to it.second.first }
-            val labSelections = pinnedLabSelections + combinationLabSelections
-
-            val chosenLabSlots = combination.flatMap { comb ->
-                val subject = subjectsById[comb.first] ?: return@flatMap emptyList()
-                comb.second.second.map { slot -> subject to slot }
-            }
-            
-            val totalSlots = fixedSlots + chosenLabSlots
-            evaluateSolution(labSelections, totalSlots)
-        }
-
-        // 4. Rank solutions: ALWAYS total overlaps (prioritizing fixing labs) ascending first
-        return solutions.sortedWith(
-            compareBy<ScheduleSolution> { it.overlappingSlotIds.size }
-                .thenBy { it.overlapsCount }
-                .thenByDescending { it.freeDaysCount }
-                .thenByDescending { it.compactnessScore }
-        )
+        return grouped
     }
 
-    private fun evaluateSolution(
-        labSelections: Map<Long, List<String>>,
-        slots: List<Pair<Subject, ClassSlot>>
-    ): ScheduleSolution {
-        var overlapsCount = 0
-        var theoryOverlapsCount = 0
-        val overlappingSlotIds = mutableSetOf<Long>()
-        val evaluationSlots = slots.filter { !it.first.isDummy }
-        val slotsByDay = evaluationSlots.groupBy { it.second.dayOfWeek }
-        
-        var totalGapMinutes = 0
-        var activeDays = 0
+    private fun buildUniqueVariants(
+        subject: Subject,
+        labGroups: Map<String, List<ClassSlot>>
+    ): List<RawLabVariant> {
+        val bySignature = labGroups.entries.groupBy { entry ->
+            entry.value.map { it.dayOfWeek to (it.startTime to it.endTime) }.sortedBy { it.first }
+        }
+        return bySignature.values.map { equivalentEntries ->
+            val groupNames = equivalentEntries.map { it.key }
+            val representativeSlots = equivalentEntries.first().value
+            val pairedSlots = representativeSlots.map { subject to it }
+            RawLabVariant(groupNames, pairedSlots)
+        }
+    }
 
-        slotsByDay.forEach { (_, daySlots) ->
-            activeDays++
-            val sortedSlots = daySlots.sortedBy { it.second.startTime }
-            
-            // Check overlaps
-            for (i in sortedSlots.indices) {
-                for (j in i + 1 until sortedSlots.size) {
-                    val pair1 = sortedSlots[i]
-                    val pair2 = sortedSlots[j]
-                    val s1 = pair1.second
-                    val s2 = pair2.second
-                    
-                    if (!s1.isIgnored && !s2.isIgnored && 
-                        pair1.first.semester == pair2.first.semester &&
-                        s1.startTime < s2.endTime && s2.startTime < s1.endTime) {
-                        val isTheoryTheory = s1.entryType == EntryType.THEORY && s2.entryType == EntryType.THEORY
-                        if (isTheoryTheory) {
-                            theoryOverlapsCount++
-                        } else {
-                            overlapsCount++
+    private fun slotsOverlapOnSameDay(
+        subject1: Subject,
+        slot1: ClassSlot,
+        subject2: Subject,
+        slot2: ClassSlot
+    ): Boolean {
+        if (slot1.isIgnored || slot2.isIgnored) return false
+        if (subject1.semester != subject2.semester) return false
+        return slot1.startTime < slot2.endTime && slot2.startTime < slot1.endTime
+    }
+
+    private fun setBit(bits: LongArray, bitIndex: Int) {
+        bits[bitIndex ushr BIT_INDEX_SHIFT] =
+            bits[bitIndex ushr BIT_INDEX_SHIFT] or (1L shl (bitIndex and BIT_OFFSET_MASK))
+    }
+
+    private fun orInto(dest: LongArray, src: LongArray) {
+        for (i in dest.indices) {
+            dest[i] = dest[i] or src[i]
+        }
+    }
+
+    private fun popcount(bits: LongArray): Int {
+        var total = 0
+        for (word in bits) {
+            total += java.lang.Long.bitCount(word)
+        }
+        return total
+    }
+
+    private class RawLabVariant(
+        val groupNames: List<String>,
+        val pairedSlots: List<Pair<Subject, ClassSlot>>
+    )
+
+    private class RawSubjectChoice(
+        val subject: Subject,
+        val originalIndex: Int,
+        val variants: List<RawLabVariant>
+    )
+
+    private class PartitionedInput(
+        val fixedSlots: List<Pair<Subject, ClassSlot>>,
+        val pinnedLabSelections: Map<Long, List<String>>,
+        val rawChoices: List<RawSubjectChoice>
+    )
+
+    private class IndexedVariant(
+        val groupNames: List<String>,
+        val pairedSlots: List<Pair<Subject, ClassSlot>>,
+        val slotsByDay: Array<List<Pair<Subject, ClassSlot>>>,
+        val fixedOverlapsCount: Int,
+        val fixedOverlapBits: LongArray?,
+        val fixedOverlapSlotCount: Int
+    )
+
+    private class IndexedChoice(
+        val subject: Subject,
+        val originalIndex: Int,
+        val variants: List<IndexedVariant>,
+        val conflictFreeCount: Int
+    )
+
+    private class OverlapDelta(
+        val count: Int,
+        val bits: LongArray?
+    )
+
+    private class CandidateLeaf(
+        val variantIndices: IntArray,
+        val overlappingSlotCount: Int,
+        val overlapsCount: Int
+    )
+
+    private class BranchAndBoundSolver(
+        private val input: PartitionedInput
+    ) {
+        private val fixedNonDummyByDay: Array<List<Pair<Subject, ClassSlot>>>
+        private val slotBitIndex: Map<Long, Int>
+        private val wordCount: Int
+        private val baseOverlapBits: LongArray
+        private val baseOverlapSlotCount: Int
+        private val baseOverlapsCount: Int
+        private val orderedChoices: List<IndexedChoice>
+        private val pairOverlaps: Array<Array<Array<Array<OverlapDelta?>>>>
+        private val remainingMinFixedOverlaps: IntArray
+        private val originalOrderToSearchDepth: IntArray
+
+        init {
+            fixedNonDummyByDay = groupAndSortByDay(input.fixedSlots.filter { !it.first.isDummy })
+            slotBitIndex = assignBitIndices(fixedNonDummyByDay, input.rawChoices)
+            wordCount = (slotBitIndex.size + BITS_PER_WORD - 1) ushr BIT_INDEX_SHIFT
+
+            val baseBits = LongArray(wordCount)
+            baseOverlapsCount = computeFixedBaseline(fixedNonDummyByDay, baseBits)
+            baseOverlapBits = baseBits
+            baseOverlapSlotCount = popcount(baseBits)
+
+            orderedChoices = buildOrderedChoices(input.rawChoices)
+            pairOverlaps = precomputePairwiseOverlaps(orderedChoices)
+            remainingMinFixedOverlaps = computeRemainingMinOverlaps(orderedChoices)
+
+            originalOrderToSearchDepth = IntArray(orderedChoices.size)
+            for (depth in orderedChoices.indices) {
+                originalOrderToSearchDepth[orderedChoices[depth].originalIndex] = depth
+            }
+        }
+
+        fun solve(maxSolutions: Int, maxVisitedNodes: Int): List<ScheduleSolution> {
+            if (orderedChoices.isEmpty()) {
+                return listOf(materializeSolution(IntArray(0)))
+            }
+
+            val topLeaves = runSearch(maxSolutions, maxVisitedNodes)
+            val solutions = ArrayList<ScheduleSolution>(topLeaves.size)
+            for (leaf in topLeaves) {
+                solutions.add(materializeSolution(leaf.variantIndices))
+            }
+            solutions.sortWith(solutionComparator)
+            return solutions
+        }
+
+        private fun groupAndSortByDay(
+            slots: List<Pair<Subject, ClassSlot>>
+        ): Array<List<Pair<Subject, ClassSlot>>> {
+            val buckets = Array(DAY_COUNT) { mutableListOf<Pair<Subject, ClassSlot>>() }
+            for (pair in slots) {
+                buckets[pair.second.dayOfWeek.ordinal].add(pair)
+            }
+            return Array(DAY_COUNT) { day ->
+                val list = buckets[day]
+                if (list.size > 1) {
+                    list.sortBy { it.second.startTime }
+                }
+                list
+            }
+        }
+
+        private fun assignBitIndices(
+            fixedByDay: Array<List<Pair<Subject, ClassSlot>>>,
+            choices: List<RawSubjectChoice>
+        ): Map<Long, Int> {
+            val map = HashMap<Long, Int>()
+            for (daySlots in fixedByDay) {
+                for ((_, slot) in daySlots) {
+                    if (!slot.isIgnored) {
+                        map.putIfAbsent(slot.id, map.size)
+                    }
+                }
+            }
+            for (choice in choices) {
+                for (variant in choice.variants) {
+                    for ((_, slot) in variant.pairedSlots) {
+                        if (!slot.isIgnored) {
+                            map.putIfAbsent(slot.id, map.size)
                         }
-                        overlappingSlotIds.add(s1.id)
-                        overlappingSlotIds.add(s2.id)
+                    }
+                }
+            }
+            return map
+        }
+
+        private fun computeFixedBaseline(
+            fixedByDay: Array<List<Pair<Subject, ClassSlot>>>,
+            outBits: LongArray
+        ): Int {
+            var nonTheoryOverlaps = 0
+            for (daySlots in fixedByDay) {
+                nonTheoryOverlaps += accumulateFixedDayBaseline(daySlots, outBits)
+            }
+            return nonTheoryOverlaps
+        }
+
+        private fun accumulateFixedDayBaseline(
+            daySlots: List<Pair<Subject, ClassSlot>>,
+            outBits: LongArray
+        ): Int {
+            var nonTheoryOverlaps = 0
+            for (i in daySlots.indices) {
+                val (subj1, s1) = daySlots[i]
+                if (s1.isIgnored) continue
+                for (j in i + 1 until daySlots.size) {
+                    val (subj2, s2) = daySlots[j]
+                    if (s2.startTime >= s1.endTime) break
+                    if (slotsOverlapOnSameDay(subj1, s1, subj2, s2)) {
+                        val isTheoryTheory =
+                            s1.entryType == EntryType.THEORY && s2.entryType == EntryType.THEORY
+                        if (!isTheoryTheory) {
+                            nonTheoryOverlaps++
+                        }
+                        recordSlotBits(outBits, s1.id, s2.id)
+                    }
+                }
+            }
+            return nonTheoryOverlaps
+        }
+
+        private fun buildOrderedChoices(rawChoices: List<RawSubjectChoice>): List<IndexedChoice> {
+            val indexed = rawChoices.map { rawChoice ->
+                val variants = rawChoice.variants.map { rawVariant ->
+                    buildIndexedVariant(rawVariant)
+                }.sortedWith(
+                    compareBy<IndexedVariant> { it.fixedOverlapSlotCount }
+                        .thenBy { it.fixedOverlapsCount }
+                )
+                val conflictFree = variants.count { it.fixedOverlapsCount == 0 }
+                IndexedChoice(
+                    subject = rawChoice.subject,
+                    originalIndex = rawChoice.originalIndex,
+                    variants = variants,
+                    conflictFreeCount = conflictFree
+                )
+            }
+            return indexed.sortedWith(
+                compareBy<IndexedChoice> { it.conflictFreeCount }
+                    .thenBy { it.variants.size }
+            )
+        }
+
+        private fun buildIndexedVariant(rawVariant: RawLabVariant): IndexedVariant {
+            val byDay = groupAndSortByDay(rawVariant.pairedSlots)
+            val accumulator = OverlapAccumulator()
+
+            for (day in 0 until DAY_COUNT) {
+                val variantDaySlots = byDay[day]
+                if (variantDaySlots.isNotEmpty()) {
+                    accumulateIntraVariantOverlaps(variantDaySlots, accumulator)
+                    val fixedDaySlots = fixedNonDummyByDay[day]
+                    if (fixedDaySlots.isNotEmpty()) {
+                        accumulateVariantFixedOverlaps(variantDaySlots, fixedDaySlots, accumulator)
                     }
                 }
             }
 
-            // Calculate gaps (compactness)
-            // We only care about gaps between non-overlapping classes for "good" compactness
-            // A gap is space between end of one class and start of next.
-            var lastEnd: LocalTime? = null
-            sortedSlots.forEach { (_, slot) ->
-                if (lastEnd != null && slot.startTime > lastEnd) {
-                    totalGapMinutes += Duration.between(lastEnd, slot.startTime).toMinutes().toInt()
+            val bits = accumulator.bits
+            val slotCount = if (bits == null) 0 else popcount(bits)
+            return IndexedVariant(
+                groupNames = rawVariant.groupNames,
+                pairedSlots = rawVariant.pairedSlots,
+                slotsByDay = byDay,
+                fixedOverlapsCount = accumulator.count,
+                fixedOverlapBits = bits,
+                fixedOverlapSlotCount = slotCount
+            )
+        }
+
+        private fun accumulateIntraVariantOverlaps(
+            variantDaySlots: List<Pair<Subject, ClassSlot>>,
+            accumulator: OverlapAccumulator
+        ) {
+            for (i in variantDaySlots.indices) {
+                val (subj1, s1) = variantDaySlots[i]
+                if (s1.isIgnored) continue
+                for (j in i + 1 until variantDaySlots.size) {
+                    val (subj2, s2) = variantDaySlots[j]
+                    if (s2.startTime >= s1.endTime) break
+                    if (slotsOverlapOnSameDay(subj1, s1, subj2, s2)) {
+                        accumulator.record(s1.id, s2.id)
+                    }
                 }
-                if (lastEnd == null || slot.endTime > lastEnd) {
+            }
+        }
+
+        private fun accumulateVariantFixedOverlaps(
+            variantDaySlots: List<Pair<Subject, ClassSlot>>,
+            fixedDaySlots: List<Pair<Subject, ClassSlot>>,
+            accumulator: OverlapAccumulator
+        ) {
+            for ((vSubj, vSlot) in variantDaySlots) {
+                if (vSlot.isIgnored) continue
+                for ((fSubj, fSlot) in fixedDaySlots) {
+                    if (fSlot.startTime >= vSlot.endTime) break
+                    if (slotsOverlapOnSameDay(vSubj, vSlot, fSubj, fSlot)) {
+                        accumulator.record(vSlot.id, fSlot.id)
+                    }
+                }
+            }
+        }
+
+        private inner class OverlapAccumulator {
+            var count: Int = 0
+            var bits: LongArray? = null
+
+            fun record(id1: Long, id2: Long) {
+                count++
+                val targetBits = bits ?: LongArray(wordCount).also { bits = it }
+                recordSlotBits(targetBits, id1, id2)
+            }
+        }
+
+        private fun precomputePairwiseOverlaps(
+            choices: List<IndexedChoice>
+        ): Array<Array<Array<Array<OverlapDelta?>>>> {
+            val n = choices.size
+            return Array(n) { s1 ->
+                val v1Count = choices[s1].variants.size
+                Array(v1Count) { v1 ->
+                    val variant1 = choices[s1].variants[v1]
+                    Array(n) { s2 ->
+                        if (s2 <= s1) {
+                            emptyArray()
+                        } else {
+                            val v2Count = choices[s2].variants.size
+                            Array(v2Count) { v2 ->
+                                computeVariantPairOverlap(variant1, choices[s2].variants[v2])
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun computeVariantPairOverlap(
+            variant1: IndexedVariant,
+            variant2: IndexedVariant
+        ): OverlapDelta? {
+            var count = 0
+            var bits: LongArray? = null
+            for (day in 0 until DAY_COUNT) {
+                val slots1 = variant1.slotsByDay[day]
+                val slots2 = variant2.slotsByDay[day]
+                if (slots1.isEmpty() || slots2.isEmpty()) continue
+                for ((subj1, s1) in slots1) {
+                    if (s1.isIgnored) continue
+                    for ((subj2, s2) in slots2) {
+                        if (s2.startTime >= s1.endTime) break
+                        if (slotsOverlapOnSameDay(subj1, s1, subj2, s2)) {
+                            count++
+                            val targetBits = bits ?: LongArray(wordCount).also { bits = it }
+                            recordSlotBits(targetBits, s1.id, s2.id)
+                        }
+                    }
+                }
+            }
+            return if (count == 0) null else OverlapDelta(count, bits)
+        }
+
+        private fun computeRemainingMinOverlaps(choices: List<IndexedChoice>): IntArray {
+            val n = choices.size
+            val suffix = IntArray(n + 1)
+            for (i in n - 1 downTo 0) {
+                val minFixed = choices[i].variants.minOfOrNull { it.fixedOverlapsCount } ?: 0
+                suffix[i] = suffix[i + 1] + minFixed
+            }
+            return suffix
+        }
+
+        private fun recordSlotBits(bits: LongArray, id1: Long, id2: Long) {
+            slotBitIndex[id1]?.let { setBit(bits, it) }
+            slotBitIndex[id2]?.let { setBit(bits, it) }
+        }
+
+        private fun runSearch(maxSolutions: Int, maxVisitedNodes: Int): List<CandidateLeaf> {
+            val session = SearchSession(maxSolutions, maxVisitedNodes)
+            session.dfs(0, baseOverlapBits.copyOf(), baseOverlapsCount)
+            return session.results()
+        }
+
+        private inner class SearchSession(
+            private val maxSolutions: Int,
+            private val maxVisitedNodes: Int
+        ) {
+            private val depthCount = orderedChoices.size
+            private val heap = PriorityQueue<CandidateLeaf>(
+                maxSolutions + 1,
+                compareByDescending<CandidateLeaf> { it.overlappingSlotCount }
+                    .thenByDescending { it.overlapsCount }
+            )
+            private val chosenVariants = IntArray(depthCount)
+            private val bitsScratch = Array(depthCount) { d ->
+                Array(orderedChoices[d].variants.size) { LongArray(wordCount) }
+            }
+            private val slotScoreScratch = Array(depthCount) { d -> IntArray(orderedChoices[d].variants.size) }
+            private val pairScoreScratch = Array(depthCount) { d -> IntArray(orderedChoices[d].variants.size) }
+            private val orderScratch = Array(depthCount) { d -> IntArray(orderedChoices[d].variants.size) }
+            private var visitedNodes = 0
+            private var stopEarly = false
+
+            fun results(): List<CandidateLeaf> = heap.toList()
+
+            fun dfs(depth: Int, currentBits: LongArray, currentOverlaps: Int) {
+                if (stopEarly || visitedNodes >= maxVisitedNodes) return
+                visitedNodes++
+
+                if (depth == depthCount) {
+                    recordLeaf(currentBits, currentOverlaps)
+                    return
+                }
+
+                val vCount = evaluateVariantsAtDepth(depth, currentBits, currentOverlaps)
+                val order = orderScratch[depth]
+                val depthBits = bitsScratch[depth]
+                val depthSlotScores = slotScoreScratch[depth]
+                val depthPairScores = pairScoreScratch[depth]
+                val remainingMin = remainingMinFixedOverlaps[depth + 1]
+
+                for (i in 0 until vCount) {
+                    if (stopEarly || visitedNodes >= maxVisitedNodes) return
+                    val v = order[i]
+                    val lbSlots = depthSlotScores[v]
+                    val lbPairs = depthPairScores[v] + remainingMin
+                    if (heap.size >= maxSolutions && isWorseThanWorst(lbSlots, lbPairs)) {
+                        continue
+                    }
+                    chosenVariants[depth] = v
+                    dfs(depth + 1, depthBits[v], depthPairScores[v])
+                }
+            }
+
+            private fun recordLeaf(currentBits: LongArray, currentOverlaps: Int) {
+                val slotCount = popcount(currentBits)
+                if (heap.size < maxSolutions) {
+                    heap.add(CandidateLeaf(chosenVariants.copyOf(), slotCount, currentOverlaps))
+                } else if (isStrictlyBetterThanWorst(slotCount, currentOverlaps)) {
+                    heap.poll()
+                    heap.add(CandidateLeaf(chosenVariants.copyOf(), slotCount, currentOverlaps))
+                }
+                if (heap.size == maxSolutions && worstMatchesBaseline()) {
+                    stopEarly = true
+                }
+            }
+
+            private fun evaluateVariantsAtDepth(
+                depth: Int,
+                currentBits: LongArray,
+                currentOverlaps: Int
+            ): Int {
+                val variants = orderedChoices[depth].variants
+                val vCount = variants.size
+                val depthBits = bitsScratch[depth]
+                val depthSlotScores = slotScoreScratch[depth]
+                val depthPairScores = pairScoreScratch[depth]
+                val order = orderScratch[depth]
+
+                for (v in 0 until vCount) {
+                    val variant = variants[v]
+                    val nextBits = depthBits[v]
+                    currentBits.copyInto(nextBits)
+                    variant.fixedOverlapBits?.let { orInto(nextBits, it) }
+
+                    var nextOverlaps = currentOverlaps + variant.fixedOverlapsCount
+                    for (prevDepth in 0 until depth) {
+                        val delta = pairOverlaps[prevDepth][chosenVariants[prevDepth]][depth][v]
+                        if (delta != null) {
+                            nextOverlaps += delta.count
+                            delta.bits?.let { orInto(nextBits, it) }
+                        }
+                    }
+
+                    depthSlotScores[v] = popcount(nextBits)
+                    depthPairScores[v] = nextOverlaps
+                    order[v] = v
+                }
+
+                if (vCount > 1) {
+                    sortVariantOrder(order, vCount, depthSlotScores, depthPairScores)
+                }
+                return vCount
+            }
+
+            private fun isWorseThanWorst(slotCount: Int, pairCount: Int): Boolean {
+                val worst = heap.peek() ?: return false
+                return slotCount > worst.overlappingSlotCount ||
+                    (slotCount == worst.overlappingSlotCount && pairCount > worst.overlapsCount)
+            }
+
+            private fun isStrictlyBetterThanWorst(slotCount: Int, pairCount: Int): Boolean {
+                val worst = heap.peek() ?: return true
+                return slotCount < worst.overlappingSlotCount ||
+                    (slotCount == worst.overlappingSlotCount && pairCount < worst.overlapsCount)
+            }
+
+            private fun worstMatchesBaseline(): Boolean {
+                val worst = heap.peek() ?: return false
+                return worst.overlappingSlotCount == baseOverlapSlotCount &&
+                    worst.overlapsCount == baseOverlapsCount
+            }
+        }
+
+        private fun sortVariantOrder(
+            order: IntArray,
+            count: Int,
+            slotScores: IntArray,
+            pairScores: IntArray
+        ) {
+            for (i in 1 until count) {
+                val key = order[i]
+                val keySlots = slotScores[key]
+                val keyPairs = pairScores[key]
+                var j = i - 1
+                while (j >= 0) {
+                    val candidate = order[j]
+                    val candSlots = slotScores[candidate]
+                    val candPairs = pairScores[candidate]
+                    val isBetter = keySlots < candSlots || (keySlots == candSlots && keyPairs < candPairs)
+                    if (!isBetter) break
+                    order[j + 1] = candidate
+                    j--
+                }
+                order[j + 1] = key
+            }
+        }
+
+        private fun materializeSolution(variantIndices: IntArray): ScheduleSolution {
+            val labSelections = LinkedHashMap<Long, List<String>>(
+                input.pinnedLabSelections.size + orderedChoices.size
+            )
+            labSelections.putAll(input.pinnedLabSelections)
+
+            var chosenSlotsTotal = 0
+            for (originalIdx in originalOrderToSearchDepth.indices) {
+                val depth = originalOrderToSearchDepth[originalIdx]
+                val choice = orderedChoices[depth]
+                val variant = choice.variants[variantIndices[depth]]
+                labSelections[choice.subject.id] = variant.groupNames
+                chosenSlotsTotal += variant.pairedSlots.size
+            }
+
+            val totalSlots = ArrayList<Pair<Subject, ClassSlot>>(input.fixedSlots.size + chosenSlotsTotal)
+            totalSlots.addAll(input.fixedSlots)
+            for (originalIdx in originalOrderToSearchDepth.indices) {
+                val depth = originalOrderToSearchDepth[originalIdx]
+                val variant = orderedChoices[depth].variants[variantIndices[depth]]
+                totalSlots.addAll(variant.pairedSlots)
+            }
+
+            return evaluateFromPresortedDays(labSelections, totalSlots, variantIndices)
+        }
+
+        private fun evaluateFromPresortedDays(
+            labSelections: Map<Long, List<String>>,
+            totalSlots: List<Pair<Subject, ClassSlot>>,
+            variantIndices: IntArray
+        ): ScheduleSolution {
+            val stats = DayEvaluationStats()
+            val mergedDaySlots = ArrayList<Pair<Subject, ClassSlot>>()
+
+            for (day in 0 until DAY_COUNT) {
+                val daySlots = buildSortedDaySlots(day, variantIndices, mergedDaySlots)
+                if (daySlots.isEmpty()) continue
+                stats.activeDays++
+                accumulateDayOverlaps(daySlots, stats)
+                stats.totalGapMinutes += computeDayGapMinutes(daySlots)
+            }
+
+            val compactnessScore = if (stats.totalGapMinutes == 0) {
+                MAX_COMPACTNESS_SCORE
+            } else {
+                MAX_COMPACTNESS_SCORE / (1.0 + stats.totalGapMinutes / MINUTES_PER_HOUR)
+            }
+
+            return ScheduleSolution(
+                labSelections = labSelections,
+                overlapsCount = stats.overlapsCount,
+                theoryOverlapsCount = stats.theoryOverlapsCount,
+                overlappingSlotIds = stats.overlappingSlotIds,
+                freeDaysCount = WORK_WEEK_DAYS - stats.activeDays,
+                compactnessScore = compactnessScore,
+                totalSlots = totalSlots
+            )
+        }
+
+        private fun accumulateDayOverlaps(
+            daySlots: List<Pair<Subject, ClassSlot>>,
+            stats: DayEvaluationStats
+        ) {
+            for (i in daySlots.indices) {
+                val (subj1, s1) = daySlots[i]
+                if (s1.isIgnored) continue
+                for (j in i + 1 until daySlots.size) {
+                    val (subj2, s2) = daySlots[j]
+                    if (s2.startTime >= s1.endTime) break
+                    if (slotsOverlapOnSameDay(subj1, s1, subj2, s2)) {
+                        val isTheoryTheory =
+                            s1.entryType == EntryType.THEORY && s2.entryType == EntryType.THEORY
+                        if (isTheoryTheory) {
+                            stats.theoryOverlapsCount++
+                        } else {
+                            stats.overlapsCount++
+                        }
+                        stats.overlappingSlotIds.add(s1.id)
+                        stats.overlappingSlotIds.add(s2.id)
+                    }
+                }
+            }
+        }
+
+        private class DayEvaluationStats {
+            var overlapsCount: Int = 0
+            var theoryOverlapsCount: Int = 0
+            val overlappingSlotIds: MutableSet<Long> = mutableSetOf()
+            var totalGapMinutes: Int = 0
+            var activeDays: Int = 0
+        }
+
+        private fun buildSortedDaySlots(
+            day: Int,
+            variantIndices: IntArray,
+            scratch: ArrayList<Pair<Subject, ClassSlot>>
+        ): List<Pair<Subject, ClassSlot>> {
+            val fixedForDay = fixedNonDummyByDay[day]
+            var hasChosenForDay = false
+            for (depth in orderedChoices.indices) {
+                if (orderedChoices[depth].variants[variantIndices[depth]].slotsByDay[day].isNotEmpty()) {
+                    hasChosenForDay = true
+                    break
+                }
+            }
+            if (!hasChosenForDay) return fixedForDay
+
+            scratch.clear()
+            scratch.addAll(fixedForDay)
+            for (depth in orderedChoices.indices) {
+                val chosenDaySlots = orderedChoices[depth].variants[variantIndices[depth]].slotsByDay[day]
+                for (pair in chosenDaySlots) {
+                    insertSortedByStartTime(scratch, pair)
+                }
+            }
+            return scratch
+        }
+
+        private fun insertSortedByStartTime(
+            list: ArrayList<Pair<Subject, ClassSlot>>,
+            item: Pair<Subject, ClassSlot>
+        ) {
+            val startTime = item.second.startTime
+            var index = list.size
+            list.add(item)
+            while (index > 0 && list[index - 1].second.startTime > startTime) {
+                list[index] = list[index - 1]
+                index--
+            }
+            list[index] = item
+        }
+
+        private fun computeDayGapMinutes(daySlots: List<Pair<Subject, ClassSlot>>): Int {
+            var gapMinutes = 0
+            var lastEnd: LocalTime? = null
+            for ((_, slot) in daySlots) {
+                val prevEnd = lastEnd
+                if (prevEnd != null && slot.startTime > prevEnd) {
+                    gapMinutes += Duration.between(prevEnd, slot.startTime).toMinutes().toInt()
+                }
+                if (prevEnd == null || slot.endTime > prevEnd) {
                     lastEnd = slot.endTime
                 }
             }
+            return gapMinutes
         }
-
-        // Score compactness: 1 / (1 + totalGapMinutes) or similar.
-        // Or just use negative gap minutes for sorting.
-        val compactnessScore = if (totalGapMinutes == 0) 100.0 else 100.0 / (1.0 + totalGapMinutes / 60.0)
-
-        return ScheduleSolution(
-            labSelections = labSelections,
-            overlapsCount = overlapsCount,
-            theoryOverlapsCount = theoryOverlapsCount,
-            overlappingSlotIds = overlappingSlotIds,
-            freeDaysCount = 5 - activeDays, // Assuming 5-day week
-            compactnessScore = compactnessScore,
-            totalSlots = slots
-        )
-    }
-
-    private fun <T> cartesianProduct(lists: List<List<T>>): List<List<T>> {
-        if (lists.isEmpty()) return listOf(emptyList())
-        var result = lists[0].map { listOf(it) }
-        for (i in 1 until lists.size) {
-            val nextList = lists[i]
-            val newResult = mutableListOf<List<T>>()
-            for (acc in result) {
-                for (item in nextList) {
-                    newResult.add(acc + item)
-                    // Cap at 1000 combinations to prevent memory/performance issues
-                    if (newResult.size >= 1000) break
-                }
-                if (newResult.size >= 1000) break
-            }
-            result = newResult
-            if (result.size >= 1000) break
-        }
-        return result
     }
 }

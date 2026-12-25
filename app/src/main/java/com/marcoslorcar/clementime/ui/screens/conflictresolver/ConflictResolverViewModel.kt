@@ -73,9 +73,10 @@ class ConflictResolverViewModel internal constructor(
     ) { subjects, prefMode, onboardingEnabled, seenPriorities, seenApply ->
         try {
             val solutions = ConflictSolver.findSolutions(subjects)
+            val selectedLabGroupBySubjectId = subjects.associate { it.subject.id to it.subject.selectedLabGroup }
             val mappedSolutions = solutions.map { solution ->
                 val isCurrent = solution.labSelections.isNotEmpty() && solution.labSelections.all { (subId, groups) ->
-                    val selected = subjects.find { it.subject.id == subId }?.subject?.selectedLabGroup
+                    val selected = selectedLabGroupBySubjectId[subId]
                     selected != null && groups.contains(selected)
                 }
                 solution.copy(isCurrent = isCurrent)

@@ -145,4 +145,78 @@ class ConflictResolverViewModelTest {
         assertEquals(0, state.solutions[0].overlapsCount)
         collectJob.cancel()
     }
+
+    @Test
+    fun `isCurrent marks matching multi-subject solution with equivalent lab groups`() = runTest {
+        val sub1 = Subject(
+            id = 1L,
+            name = "Sub 1",
+            code = "S1",
+            color = 0,
+            isActive = true,
+            selectedLabGroup = "L2"
+        )
+        val sub2 = Subject(
+            id = 2L,
+            name = "Sub 2",
+            code = "S2",
+            color = 0,
+            isActive = true,
+            selectedLabGroup = "G1"
+        )
+        val s1Lab1 = ClassSlot(
+            id = 1L,
+            subjectId = 1L,
+            dayOfWeek = DayOfWeek.MONDAY,
+            startTime = LocalTime.of(9, 0),
+            endTime = LocalTime.of(10, 0),
+            entryType = EntryType.LAB,
+            labGroupName = "L1"
+        )
+        val s1Lab2 = ClassSlot(
+            id = 2L,
+            subjectId = 1L,
+            dayOfWeek = DayOfWeek.MONDAY,
+            startTime = LocalTime.of(9, 0),
+            endTime = LocalTime.of(10, 0),
+            entryType = EntryType.LAB,
+            labGroupName = "L2"
+        )
+        val s2Lab1 = ClassSlot(
+            id = 3L,
+            subjectId = 2L,
+            dayOfWeek = DayOfWeek.TUESDAY,
+            startTime = LocalTime.of(10, 0),
+            endTime = LocalTime.of(11, 0),
+            entryType = EntryType.LAB,
+            labGroupName = "G1"
+        )
+        val s2Lab2 = ClassSlot(
+            id = 4L,
+            subjectId = 2L,
+            dayOfWeek = DayOfWeek.WEDNESDAY,
+            startTime = LocalTime.of(10, 0),
+            endTime = LocalTime.of(11, 0),
+            entryType = EntryType.LAB,
+            labGroupName = "G2"
+        )
+
+        fakeDao.subjectsFlow.value = listOf(
+            SubjectWithSlots(sub1, listOf(s1Lab1, s1Lab2)),
+            SubjectWithSlots(sub2, listOf(s2Lab1, s2Lab2))
+        )
+
+        val viewModel = ConflictResolverViewModel(
+            dao = fakeDao,
+            settingsRepository = fakeSettingsRepository,
+            solverDispatcher = testDispatcher
+        )
+        val collectJob = launch { viewModel.uiState.collect {} }
+        testDispatcher.scheduler.advanceUntilIdle()
+        val state = viewModel.uiState.value
+
+        assertEquals(1, state.solutions.size)
+        assertEquals(true, state.solutions[0].isCurrent)
+        collectJob.cancel()
+    }
 }
