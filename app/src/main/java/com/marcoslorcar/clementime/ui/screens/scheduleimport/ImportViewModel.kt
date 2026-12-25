@@ -31,6 +31,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,6 +89,8 @@ class ImportViewModel internal constructor(
 
     private val _uiState = MutableStateFlow<ImportUiState>(ImportUiState.LoadingLibrary)
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
+
+    private var conflictCalculationJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -249,6 +253,7 @@ class ImportViewModel internal constructor(
     }
 
     fun loadFile(context: Context, file: ImportFile) {
+        cancelConflictCalculation()
         viewModelScope.launch {
             _uiState.value = ImportUiState.Parsing
             try {
@@ -376,10 +381,14 @@ class ImportViewModel internal constructor(
     }
 
     fun resetToLibrary(context: Context) {
+        cancelConflictCalculation()
         loadLibrary(context)
     }
 
     fun toggleSubjectSelection(subject: JsonSubject, groupName: String) {
+        var selectionToEvaluate: Set<SelectedSubject>? = null
+        var existingToEvaluate: List<SubjectWithSlots> = emptyList()
+
         _uiState.update { currentState ->
             if (currentState is ImportUiState.Selection) {
                 val selectedSubject = SelectedSubject(subject, groupName)
@@ -389,17 +398,32 @@ class ImportViewModel internal constructor(
                 } else {
                     updatedSelection.add(selectedSubject)
                 }
+                val immutableSelection = updatedSelection.toSet()
+                selectionToEvaluate = immutableSelection
+                existingToEvaluate = currentState.existingSubjects
                 currentState.copy(
-                    selectedSubjects = updatedSelection,
-                    conflictStatus = calculateConflictStatus(updatedSelection, currentState.existingSubjects)
+                    selectedSubjects = immutableSelection,
+                    conflictStatus = if (immutableSelection.isEmpty()) {
+                        ConflictStatus.None
+                    } else {
+                        currentState.conflictStatus
+                    }
                 )
             } else {
+                selectionToEvaluate = null
                 currentState
             }
+        }
+
+        selectionToEvaluate?.let { selected ->
+            scheduleConflictCalculation(selected, existingToEvaluate)
         }
     }
 
     fun toggleAllSubjects(targetSubjects: Collection<SelectedSubject>) {
+        var selectionToEvaluate: Set<SelectedSubject>? = null
+        var existingToEvaluate: List<SubjectWithSlots> = emptyList()
+
         _uiState.update { currentState ->
             if (currentState is ImportUiState.Selection) {
                 val updatedSelection = currentState.selectedSubjects.toMutableSet()
@@ -409,13 +433,25 @@ class ImportViewModel internal constructor(
                 } else {
                     updatedSelection.addAll(targetSubjects)
                 }
+                val immutableSelection = updatedSelection.toSet()
+                selectionToEvaluate = immutableSelection
+                existingToEvaluate = currentState.existingSubjects
                 currentState.copy(
-                    selectedSubjects = updatedSelection,
-                    conflictStatus = calculateConflictStatus(updatedSelection, currentState.existingSubjects)
+                    selectedSubjects = immutableSelection,
+                    conflictStatus = if (immutableSelection.isEmpty()) {
+                        ConflictStatus.None
+                    } else {
+                        currentState.conflictStatus
+                    }
                 )
             } else {
+                selectionToEvaluate = null
                 currentState
             }
+        }
+
+        selectionToEvaluate?.let { selected ->
+            scheduleConflictCalculation(selected, existingToEvaluate)
         }
     }
 
@@ -424,6 +460,7 @@ class ImportViewModel internal constructor(
     }
 
     fun deselectAll() {
+        cancelConflictCalculation()
         _uiState.update { currentState ->
             if (currentState is ImportUiState.Selection) {
                 currentState.copy(
@@ -432,6 +469,35 @@ class ImportViewModel internal constructor(
                 )
             } else {
                 currentState
+            }
+        }
+    }
+
+    private fun cancelConflictCalculation() {
+        conflictCalculationJob?.cancel()
+        conflictCalculationJob = null
+    }
+
+    private fun scheduleConflictCalculation(
+        selected: Set<SelectedSubject>,
+        existing: List<SubjectWithSlots>
+    ) {
+        cancelConflictCalculation()
+        if (selected.isEmpty()) return
+
+        conflictCalculationJob = viewModelScope.launch(defaultDispatcher) {
+            val computedStatus = calculateConflictStatus(selected, existing)
+            ensureActive()
+            _uiState.update { current ->
+                if (
+                    current is ImportUiState.Selection &&
+                    current.selectedSubjects == selected &&
+                    current.existingSubjects == existing
+                ) {
+                    current.copy(conflictStatus = computedStatus)
+                } else {
+                    current
+                }
             }
         }
     }
@@ -532,6 +598,7 @@ class ImportViewModel internal constructor(
     fun confirmImport() {
         val currentState = _uiState.value
         if (currentState is ImportUiState.Selection) {
+            cancelConflictCalculation()
             viewModelScope.launch {
                 _uiState.value = ImportUiState.Importing
                 try {
