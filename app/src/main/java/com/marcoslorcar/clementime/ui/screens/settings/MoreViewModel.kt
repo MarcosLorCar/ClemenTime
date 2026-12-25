@@ -33,6 +33,7 @@ import java.time.LocalTime
 import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,15 +78,35 @@ sealed interface ExportStatus {
 
 @HiltViewModel
 class MoreViewModel
-@Inject
-constructor(
+internal constructor(
     private val settingsRepository: SettingsRepository,
     private val scheduleDao: ScheduleDao,
     private val jsonScheduleParser: JsonScheduleParser,
     private val importRepository: ImportRepository,
     private val apiService: GitHubScheduleApiService? = null,
     @param:ApplicationContext private val context: Context? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        settingsRepository: SettingsRepository,
+        scheduleDao: ScheduleDao,
+        jsonScheduleParser: JsonScheduleParser,
+        importRepository: ImportRepository,
+        apiService: GitHubScheduleApiService?,
+        @ApplicationContext context: Context?,
+    ) : this(
+        settingsRepository = settingsRepository,
+        scheduleDao = scheduleDao,
+        jsonScheduleParser = jsonScheduleParser,
+        importRepository = importRepository,
+        apiService = apiService,
+        context = context,
+        ioDispatcher = Dispatchers.IO,
+        defaultDispatcher = Dispatchers.Default,
+    )
 
     private data class LinkedFacultyInfo(
         val universityId: String = "",
@@ -151,9 +172,9 @@ constructor(
             )
         }
 
-    private val subjectCountsBySemesterFlow =
-        scheduleDao.getAllSubjectsWithSlots().map { subjects ->
-            subjects.groupingBy { it.subject.semester }.eachCount()
+    internal val subjectCountsBySemesterFlow =
+        scheduleDao.observeSubjectCountsBySemester().map { counts ->
+            counts.associate { it.semester to it.count }
         }
 
     private val appearanceSettings =
@@ -432,6 +453,7 @@ constructor(
                         settingsRepository = settingsRepository,
                         importRepository = importRepository,
                         apiService = apiService,
+                        defaultDispatcher = defaultDispatcher,
                     )
                 _isCheckingUpdates.value = false
                 if (syncResult.diffs.isNotEmpty()) {
@@ -456,15 +478,17 @@ constructor(
         _showDiffBottomSheet.value = false
     }
 
-    private suspend fun saveCurrentRemoteSubjectHashes(semester: Int, remoteSlots: List<JsonFlatSlot>) {
+    internal suspend fun saveCurrentRemoteSubjectHashes(semester: Int, remoteSlots: List<JsonFlatSlot>) {
         if (remoteSlots.isEmpty()) return
         val activeSubjects = importRepository.getExistingActiveSubjects(semester)
         val subjectHashes =
-            ScheduleDiffChecker.computeRemoteSubjectHashes(
-                existingSubjects = activeSubjects,
-                remoteSlots = remoteSlots,
-                currentSemester = semester,
-            )
+            withContext(defaultDispatcher) {
+                ScheduleDiffChecker.computeRemoteSubjectHashes(
+                    existingSubjects = activeSubjects,
+                    remoteSlots = remoteSlots,
+                    currentSemester = semester,
+                )
+            }
         settingsRepository.setLastRemoteSubjectHashes(semester, subjectHashes)
     }
 
@@ -531,17 +555,17 @@ constructor(
         }
     }
 
-    private fun snapTo30Minutes(time: LocalTime): LocalTime {
-        return when (time.minute) {
-            in 0..14 -> time.withMinute(0)
-            in 15..44 -> time.withMinute(30)
-            else -> time.plusHours(1).withMinute(0)
-        }
-    }
-
     fun setGithubRepoBaseUrl(url: String) {
         viewModelScope.launch {
             settingsRepository.setGithubRepoBaseUrl(url)
+        }
+    }
+
+    internal suspend fun serializeExportJson(): String {
+        val subjects = scheduleDao.getAllSubjectsWithSlots().first()
+        val periodConfig = settingsRepository.periodConfigFlow.first()
+        return withContext(defaultDispatcher) {
+            jsonScheduleParser.exportToJson(subjects, periodConfig.type)
         }
     }
 
@@ -549,11 +573,9 @@ constructor(
         viewModelScope.launch {
             onResult(ExportStatus.Exporting)
             try {
-                val subjects = scheduleDao.getAllSubjectsWithSlots().first()
-                val periodConfig = settingsRepository.periodConfigFlow.first()
-                val jsonString = jsonScheduleParser.exportToJson(subjects, periodConfig.type)
+                val jsonString = serializeExportJson()
 
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     context.contentResolver.openOutputStream(customUri)?.use { out ->
                         out.write(jsonString.toByteArray())
                     }
@@ -584,6 +606,13 @@ constructor(
         }
     }
 
+    internal suspend fun generateFullYearIcs(boundaries: List<LocalDate>): String {
+        val semesters = buildIcsExportData(boundaries)
+        return withContext(defaultDispatcher) {
+            IcsExporter.generateIcsContent(semesters)
+        }
+    }
+
     fun exportFullYearToIcs(
         context: Context,
         customUri: Uri,
@@ -593,10 +622,9 @@ constructor(
         viewModelScope.launch {
             onResult(ExportStatus.Exporting)
             try {
-                val semesters = buildIcsExportData(boundaries)
-                val icsString = IcsExporter.generateIcsContent(semesters)
+                val icsString = generateFullYearIcs(boundaries)
 
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     context.contentResolver.openOutputStream(customUri)?.use { out ->
                         out.write(icsString.toByteArray())
                     }
@@ -609,18 +637,31 @@ constructor(
             }
         }
     }
+}
 
-    private fun filterIcsSlots(
-        subjects: List<com.marcoslorcar.clementime.data.SubjectWithSlots>
-    ): List<com.marcoslorcar.clementime.data.SubjectWithSlots> {
-        return subjects.map { sws ->
-            sws.copy(
-                slots =
-                    sws.slots.filter { slot ->
-                        !slot.isIgnored &&
-                            (slot.entryType == EntryType.THEORY || slot.labGroupName == sws.subject.selectedLabGroup)
-                    }
-            )
-        }
+private const val SNAP_LOWER_BOUND_MINUTE = 14
+private const val SNAP_MID_START_MINUTE = 15
+private const val SNAP_MID_END_MINUTE = 44
+private const val HALF_HOUR_MINUTE = 30
+
+private fun snapTo30Minutes(time: LocalTime): LocalTime {
+    return when (time.minute) {
+        in 0..SNAP_LOWER_BOUND_MINUTE -> time.withMinute(0)
+        in SNAP_MID_START_MINUTE..SNAP_MID_END_MINUTE -> time.withMinute(HALF_HOUR_MINUTE)
+        else -> time.plusHours(1).withMinute(0)
+    }
+}
+
+private fun filterIcsSlots(
+    subjects: List<com.marcoslorcar.clementime.data.SubjectWithSlots>
+): List<com.marcoslorcar.clementime.data.SubjectWithSlots> {
+    return subjects.map { sws ->
+        sws.copy(
+            slots =
+                sws.slots.filter { slot ->
+                    !slot.isIgnored &&
+                        (slot.entryType == EntryType.THEORY || slot.labGroupName == sws.subject.selectedLabGroup)
+                }
+        )
     }
 }

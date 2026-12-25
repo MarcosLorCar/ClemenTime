@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -311,7 +312,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun getCachedRemoteSlotsForSemester_returnsEmptyWhenContextIsNull() {
+    fun getCachedRemoteSlotsForSemester_returnsEmptyWhenContextIsNull() = runTest {
         val repository = ImportRepository(dao = FakeScheduleDao())
         val slots =
             repository.getCachedRemoteSlotsForSemester(
@@ -450,7 +451,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun cacheRemoteSlotsInDir_retainsAll8AcademicPeriodsAndEvictsBeyondCap() {
+    fun cacheRemoteSlotsInDir_retainsAll8AcademicPeriodsAndEvictsBeyondCap() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_cache_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
@@ -488,7 +489,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun getCachedRemoteSlotsForSemesterInDir_resolvesTrimesterAndCustomTermCodesWithoutMetadata() {
+    fun getCachedRemoteSlotsForSemesterInDir_resolvesTrimesterAndCustomTermCodesWithoutMetadata() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_term_cache_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
@@ -867,6 +868,9 @@ class ImportRepositoryTest {
         assertEquals(15, settings.dayStartMinuteFlow.value)
         assertEquals(22, settings.dayEndHourFlow.value)
         assertEquals(0, settings.dayEndMinuteFlow.value)
+        assertEquals(2, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
+        // Only the 2 matching reads in importTimetableSubjects; zero calls for hour fitting.
+        assertEquals(2, fakeDao.getAllSubjectsWithSlotsCalls)
     }
 
     @Test
@@ -913,6 +917,8 @@ class ImportRepositoryTest {
         assertEquals(0, settings.dayStartMinuteFlow.value)
         assertEquals(9, settings.dayEndHourFlow.value)
         assertEquals(30, settings.dayEndMinuteFlow.value)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
     }
 
     @Test
@@ -1195,6 +1201,439 @@ class ImportRepositoryTest {
         assertEquals(listOf(activeSem1), grouped[1]?.map { it.subject })
         assertEquals(listOf(activeSem2), grouped[2]?.map { it.subject })
         assertEquals(1, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+    }
+
+    @Test
+    fun applySlotDiffs_prefersActiveSubjectOverInactiveSubjectWithSameKeyAndFallback() = runTest {
+        val inactiveKeySubj =
+            Subject(
+                id = 1L,
+                code = "SO",
+                name = "Sistemas Operativos",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1A",
+                isActive = false,
+                semester = 1,
+            )
+        val activeKeySubj = inactiveKeySubj.copy(id = 2L, isActive = true)
+        val inactiveFallbackSubj =
+            Subject(
+                id = 3L,
+                code = "ALG",
+                name = "Álgebra",
+                color = 0xFF2196F3.toInt(),
+                courseGroup = "1A",
+                isActive = false,
+                semester = 1,
+            )
+        val activeFallbackSubj = inactiveFallbackSubj.copy(id = 4L, isActive = true)
+        val fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(inactiveKeySubj, emptyList()),
+                        SubjectWithSlots(activeKeySubj, emptyList()),
+                        SubjectWithSlots(inactiveFallbackSubj, emptyList()),
+                        SubjectWithSlots(activeFallbackSubj, emptyList()),
+                    )
+            )
+        val repository = ImportRepository(dao = fakeDao)
+
+        val remoteSlots =
+            listOf(
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Lunes",
+                    horaInicio = "09:00",
+                    horaFin = "10:30",
+                    codigo = "SO",
+                    asignatura = "Sistemas Operativos",
+                    tipo = "Teoría",
+                    aula = "A1.1",
+                ),
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Martes",
+                    horaInicio = "10:30",
+                    horaFin = "12:00",
+                    codigo = "ALG",
+                    asignatura = "Álgebra",
+                    tipo = "Teoría",
+                    aula = "B2.2",
+                ),
+            )
+        val diffs =
+            listOf(
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "SO",
+                    subjectName = "Sistemas Operativos",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = ScheduleDiffChecker.subjectKey("SO", "Sistemas Operativos", "1A"),
+                ),
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "ALG",
+                    subjectName = "Álgebra",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = "",
+                ),
+            )
+
+        val applied = repository.applySlotDiffs(diffs = diffs, remoteSlots = remoteSlots, semester = 1)
+
+        assertEquals(2, applied)
+        assertEquals(listOf(2L, 4L), fakeDao.upsertedSubjects.map { it.first.id })
+    }
+
+    @Test
+    fun applySlotDiffs_fallbackCodeVsNamePicksEarlierPrioritySubject() = runTest {
+        val earlierNameMatch =
+            Subject(
+                id = 10L,
+                code = "OTHER",
+                name = "Cálculo Avanzado",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1A",
+                isActive = true,
+                semester = 1,
+            )
+        val laterCodeMatch =
+            Subject(
+                id = 20L,
+                code = "CALC",
+                name = "Otra Materia",
+                color = 0xFF2196F3.toInt(),
+                courseGroup = "1A",
+                isActive = true,
+                semester = 1,
+            )
+        val inactiveNameMatch =
+            Subject(
+                id = 30L,
+                code = "OLD",
+                name = "Física",
+                color = 0xFFFF9800.toInt(),
+                courseGroup = "1A",
+                isActive = false,
+                semester = 1,
+            )
+        val activeCodeMatch =
+            Subject(
+                id = 40L,
+                code = "FIS",
+                name = "Mecánica",
+                color = 0xFF9C27B0.toInt(),
+                courseGroup = "1A",
+                isActive = true,
+                semester = 1,
+            )
+        val fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(inactiveNameMatch, emptyList()),
+                        SubjectWithSlots(earlierNameMatch, emptyList()),
+                        SubjectWithSlots(laterCodeMatch, emptyList()),
+                        SubjectWithSlots(activeCodeMatch, emptyList()),
+                    )
+            )
+        val repository = ImportRepository(dao = fakeDao)
+
+        val remoteSlots =
+            listOf(
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Lunes",
+                    horaInicio = "09:00",
+                    horaFin = "10:30",
+                    codigo = "OTHER",
+                    asignatura = "Cálculo Avanzado",
+                    tipo = "Teoría",
+                    aula = "C1",
+                ),
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Martes",
+                    horaInicio = "10:30",
+                    horaFin = "12:00",
+                    codigo = "FIS",
+                    asignatura = "Mecánica",
+                    tipo = "Teoría",
+                    aula = "F1",
+                ),
+            )
+        val diffs =
+            listOf(
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "CALC",
+                    subjectName = "Cálculo Avanzado",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = "",
+                ),
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "FIS",
+                    subjectName = "Física",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = "",
+                ),
+            )
+
+        val applied = repository.applySlotDiffs(diffs = diffs, remoteSlots = remoteSlots, semester = 1)
+
+        assertEquals(2, applied)
+        assertEquals(listOf(10L, 40L), fakeDao.upsertedSubjects.map { it.first.id })
+    }
+
+    @Test
+    fun applySlotDiffs_deduplicatesSlotsMatchingBothCodeAndAsignaturaInOriginalOrder() = runTest {
+        val subject =
+            Subject(
+                id = 10L,
+                code = "SO",
+                name = "Sistemas Operativos",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1º A",
+                isActive = true,
+                semester = 1,
+            )
+        val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
+        val repository = ImportRepository(dao = fakeDao)
+
+        val remoteSlots =
+            listOf(
+                JsonFlatSlot(
+                    grupo = "Grado 1.-A",
+                    cuatrimestre = "1C",
+                    dia = "Lunes",
+                    horaInicio = "09:00",
+                    horaFin = "10:30",
+                    codigo = null,
+                    asignatura = "Sistemas Operativos",
+                    tipo = "Teoría",
+                    aula = "A1",
+                ),
+                JsonFlatSlot(
+                    grupo = "Grado 1.-A",
+                    cuatrimestre = "1C",
+                    dia = "Martes",
+                    horaInicio = "10:00",
+                    horaFin = "11:30",
+                    codigo = "so",
+                    asignatura = "Sistemas Operativos",
+                    tipo = "Teoría",
+                    aula = "A2",
+                ),
+                JsonFlatSlot(
+                    grupo = "Grado 1.-A",
+                    cuatrimestre = "1C",
+                    dia = "Miércoles",
+                    horaInicio = "11:00",
+                    horaFin = "12:30",
+                    codigo = "SO",
+                    asignatura = "SO",
+                    tipo = "Laboratorio",
+                    aula = "A3",
+                ),
+                JsonFlatSlot(
+                    grupo = "Grado 1.-B",
+                    cuatrimestre = "1C",
+                    dia = "Jueves",
+                    horaInicio = "12:00",
+                    horaFin = "13:30",
+                    codigo = "SO",
+                    asignatura = "Sistemas Operativos",
+                    tipo = "Teoría",
+                    aula = "A4",
+                ),
+                JsonFlatSlot(
+                    grupo = "",
+                    cuatrimestre = "1C",
+                    dia = "Viernes",
+                    horaInicio = "13:00",
+                    horaFin = "14:30",
+                    codigo = "SO",
+                    asignatura = "Sistemas Operativos",
+                    tipo = "Teoría",
+                    aula = "A5",
+                ),
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "2C",
+                    dia = "Lunes",
+                    horaInicio = "15:00",
+                    horaFin = "16:30",
+                    codigo = "SO",
+                    asignatura = "Sistemas Operativos",
+                    tipo = "Teoría",
+                    aula = "A6",
+                ),
+            )
+        val diffs =
+            listOf(
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "SO",
+                    subjectName = "Sistemas Operativos",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = ScheduleDiffChecker.subjectKey("SO", "Sistemas Operativos", "1º A"),
+                )
+            )
+
+        val applied = repository.applySlotDiffs(diffs = diffs, remoteSlots = remoteSlots, semester = 1)
+
+        assertEquals(1, applied)
+        val (_, updatedSlots) = fakeDao.upsertedSubjects.single()
+        assertEquals(listOf("A1", "A2", "A3", "A5"), updatedSlots.map { it.classroom })
+    }
+
+    @Test
+    fun applySlotDiffs_updatesMultipleSubjectsWithMixedKeyCodeAndNameMatching() = runTest {
+        val subjByKey =
+            Subject(
+                id = 1L,
+                code = "SO",
+                name = "Sistemas Operativos",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1A",
+                isActive = true,
+                semester = 1,
+            )
+        val subjByCode =
+            Subject(
+                id = 2L,
+                code = "BD1",
+                name = "Bases de Datos I",
+                color = 0xFF2196F3.toInt(),
+                courseGroup = "2B",
+                isActive = true,
+                semester = 1,
+            )
+        val subjByName =
+            Subject(
+                id = 3L,
+                code = "LOCAL_ONLY",
+                name = "Redes de Computadores",
+                color = 0xFFFF9800.toInt(),
+                courseGroup = null,
+                isActive = true,
+                semester = 1,
+            )
+        val fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(subjByKey, emptyList()),
+                        SubjectWithSlots(subjByCode, emptyList()),
+                        SubjectWithSlots(subjByName, emptyList()),
+                    )
+            )
+        val repository = ImportRepository(dao = fakeDao)
+
+        val remoteSlots =
+            listOf(
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Lunes",
+                    horaInicio = "09:00",
+                    horaFin = "10:30",
+                    codigo = "SO",
+                    asignatura = "Sistemas Operativos",
+                    tipo = "Teoría",
+                    aula = "SO-1",
+                ),
+                JsonFlatSlot(
+                    grupo = "2º B",
+                    cuatrimestre = "1C",
+                    dia = "Martes",
+                    horaInicio = "10:30",
+                    horaFin = "12:00",
+                    codigo = " bd1 ",
+                    asignatura = "Bases de Datos I",
+                    tipo = "Teoría",
+                    aula = "BD-1",
+                ),
+                JsonFlatSlot(
+                    grupo = "3A",
+                    cuatrimestre = "1C",
+                    dia = "Miércoles",
+                    horaInicio = "12:00",
+                    horaFin = "13:30",
+                    codigo = null,
+                    asignatura = "  redes de computadores ",
+                    tipo = "Teoría",
+                    aula = "RED-1",
+                ),
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Jueves",
+                    horaInicio = "16:00",
+                    horaFin = "17:30",
+                    codigo = "UNRELATED",
+                    asignatura = "Otra Asignatura",
+                    tipo = "Teoría",
+                    aula = "NO-1",
+                ),
+            )
+        val diffs =
+            listOf(
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "SO",
+                    subjectName = "Sistemas Operativos",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = ScheduleDiffChecker.subjectKey("SO", "Sistemas Operativos", "1A"),
+                ),
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "  bd1  ",
+                    subjectName = "Nombre Desactualizado",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                    subjectKey = "",
+                ),
+                com.marcoslorcar.clementime.utils.SlotDiff(
+                    subjectCode = "",
+                    subjectName = "  REDES DE COMPUTADORES  ",
+                    changeType = com.marcoslorcar.clementime.utils.DiffType.ADDED,
+                    subjectKey = "",
+                ),
+            )
+
+        val applied = repository.applySlotDiffs(diffs = diffs, remoteSlots = remoteSlots, semester = 1)
+
+        assertEquals(3, applied)
+        assertEquals(1, fakeDao.applySubjectSlotUpdatesCallCount)
+        val classroomsBySubjectId =
+            fakeDao.upsertedSubjects.associate { (subj, slots) ->
+                subj.id to slots.map { it.classroom }
+            }
+        assertEquals(listOf("SO-1"), classroomsBySubjectId[1L])
+        assertEquals(listOf("BD-1"), classroomsBySubjectId[2L])
+        assertEquals(listOf("RED-1"), classroomsBySubjectId[3L])
+    }
+
+    @Test
+    fun hasAnyStoredSubjects_delegatesToExistenceQueryWithoutLoadingFullSubjects() = runTest {
+        val emptyDao = FakeScheduleDao()
+        val emptyRepo = ImportRepository(dao = emptyDao)
+        assertFalse(emptyRepo.hasAnyStoredSubjects())
+        assertEquals(0, emptyDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, emptyDao.hasAnySubjectsCalls)
+
+        val populatedDao =
+            FakeScheduleDao(
+                listOf(
+                    SubjectWithSlots(
+                        Subject(id = 1L, code = "SO", name = "Operating Systems", color = 0, isActive = false),
+                        emptyList(),
+                    )
+                )
+            )
+        val populatedRepo = ImportRepository(dao = populatedDao)
+        assertTrue(populatedRepo.hasAnyStoredSubjects())
+        assertEquals(0, populatedDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, populatedDao.hasAnySubjectsCalls)
     }
 }
 

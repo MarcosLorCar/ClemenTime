@@ -10,7 +10,7 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
 import com.marcoslorcar.clementime.ui.model.ScheduleHours
-import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToSubjects
+import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToBounds
 import com.marcoslorcar.clementime.ui.model.scheduleDisplaySettings
 import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.model.toEntity
@@ -27,7 +27,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -244,7 +243,7 @@ constructor(
             val entity = slot.toEntity(slot.subjectId)
             if (entity != null) {
                 scheduleDao.updateSlot(entity)
-                settingsRepository.fitScheduleHoursToSubjects(scheduleDao.getAllSubjectsWithSlots().first())
+                settingsRepository.fitScheduleHoursToBounds(scheduleDao.getActiveVisibleSlotTimeBounds())
                 ScheduleWidgetUtils.updateWidget(context)
             }
         }
@@ -267,7 +266,7 @@ constructor(
     fun deleteSlot(slotId: Long) {
         viewModelScope.launch {
             scheduleDao.deleteSlotById(slotId)
-            settingsRepository.fitScheduleHoursToSubjects(scheduleDao.getAllSubjectsWithSlots().first())
+            settingsRepository.fitScheduleHoursToBounds(scheduleDao.getActiveVisibleSlotTimeBounds())
             ScheduleWidgetUtils.updateWidget(context)
         }
     }

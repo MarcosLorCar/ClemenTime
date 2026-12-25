@@ -47,6 +47,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,7 +70,6 @@ import java.time.Duration
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
@@ -254,7 +254,8 @@ fun ScheduleTimeline(
                     if (isToday) {
                         stringResource(R.string.empty_schedule_today)
                     } else {
-                        val dayName = dayOfWeek?.getDisplayName(TextStyle.FULL, Locale.getDefault()) ?: ""
+                        val locale = LocalLocale.current.platformLocale
+                        val dayName = dayOfWeek?.getDisplayName(TextStyle.FULL, locale).orEmpty()
                         stringResource(R.string.empty_schedule_day, dayName)
                     }
                 Text(

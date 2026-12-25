@@ -38,12 +38,15 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 
 data class SyncResult(
     val diffs: List<SlotDiff> = emptyList(),
@@ -119,7 +122,7 @@ constructor(
             val lastKnownHash: String,
         ) {
             val remoteHash: String
-                get() = summary?.hash ?: ""
+                get() = summary?.hash.orEmpty()
 
             val needsDownload: Boolean
                 get() =
@@ -185,8 +188,17 @@ constructor(
             apiService: GitHubScheduleApiService?,
             onExamChanges: (List<String>) -> Unit,
             onTimetableChanges: suspend (SyncResult) -> Unit,
+            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         ): Result {
-            val result = performLinkedSync(context, settingsRepository, importRepository, apiService, onExamChanges)
+            val result =
+                performLinkedSync(
+                    context = context,
+                    settingsRepository = settingsRepository,
+                    importRepository = importRepository,
+                    apiService = apiService,
+                    onExamChanges = onExamChanges,
+                    defaultDispatcher = defaultDispatcher,
+                )
             if (result.diffs.isNotEmpty()) onTimetableChanges(result)
             return if (result.hasTransientMismatch) Result.retry() else Result.success()
         }
@@ -196,7 +208,15 @@ constructor(
             settingsRepository: SettingsRepository,
             importRepository: ImportRepository,
             apiService: GitHubScheduleApiService?,
-        ): SyncResult = performLinkedSync(context, settingsRepository, importRepository, apiService)
+            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        ): SyncResult =
+            performLinkedSync(
+                context = context,
+                settingsRepository = settingsRepository,
+                importRepository = importRepository,
+                apiService = apiService,
+                defaultDispatcher = defaultDispatcher,
+            )
 
         private suspend fun performLinkedSync(
             context: Context?,
@@ -204,6 +224,7 @@ constructor(
             importRepository: ImportRepository,
             apiService: GitHubScheduleApiService?,
             onExamChanges: ((List<String>) -> Unit)? = null,
+            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         ): SyncResult {
             val syncMode = settingsRepository.syncModeFlow.first()
             if (syncMode == SyncMode.OFFLINE) return SyncResult()
@@ -240,14 +261,15 @@ constructor(
                         }
                     val timetableDeferred = async {
                         performTimetableSync(
-                            context,
-                            settingsRepository,
-                            importRepository,
-                            apiService,
-                            fetched.baseUrl,
-                            fetched.terms,
-                            faculty.universityId,
-                            faculty.facultyId,
+                            context = context,
+                            settingsRepository = settingsRepository,
+                            importRepository = importRepository,
+                            apiService = apiService,
+                            effectiveBaseUrl = fetched.baseUrl,
+                            summaries = fetched.terms,
+                            universityId = faculty.universityId,
+                            facultyId = faculty.facultyId,
+                            defaultDispatcher = defaultDispatcher,
                         )
                     }
                     examDeferred?.await() to timetableDeferred.await()
@@ -269,6 +291,7 @@ constructor(
             summaries: List<RemoteScheduleSummary>,
             universityId: String,
             facultyId: String,
+            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         ): SyncResult {
             val currentSemester = settingsRepository.currentSemesterFlow.first()
             val periodConfig = settingsRepository.periodConfigFlow.first()
@@ -342,6 +365,7 @@ constructor(
                         universityId = universityId,
                         facultyId = facultyId,
                         periodType = periodConfig.type,
+                        defaultDispatcher = defaultDispatcher,
                     )
                 if (result?.hasTransientMismatch == true) {
                     hadTransientMismatch = true
@@ -369,6 +393,7 @@ constructor(
             universityId: String,
             facultyId: String,
             periodType: com.marcoslorcar.clementime.data.PeriodType,
+            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         ): SyncResult? {
             val summary = candidate.summary ?: return null
             val semester = candidate.semester
@@ -411,22 +436,26 @@ constructor(
                     )
                 if (cachedSlots.isNotEmpty()) {
                     previousSubjectHashes =
-                        ScheduleDiffChecker.computeRemoteSubjectHashes(
-                            existingSubjects = existingActiveSubjects,
-                            remoteSlots = cachedSlots,
-                            currentSemester = semester,
-                        )
+                        withContext(defaultDispatcher) {
+                            ScheduleDiffChecker.computeRemoteSubjectHashes(
+                                existingSubjects = existingActiveSubjects,
+                                remoteSlots = cachedSlots,
+                                currentSemester = semester,
+                            )
+                        }
                     settingsRepository.setLastRemoteSubjectHashes(semester, previousSubjectHashes)
                 }
             }
 
             val evaluation =
-                ScheduleDiffChecker.evaluateRemoteSchedule(
-                    existingSubjects = existingActiveSubjects,
-                    remoteSlots = remoteSlots,
-                    currentSemester = semester,
-                    previousRemoteSubjectHashes = previousSubjectHashes,
-                )
+                withContext(defaultDispatcher) {
+                    ScheduleDiffChecker.evaluateRemoteSchedule(
+                        existingSubjects = existingActiveSubjects,
+                        remoteSlots = remoteSlots,
+                        currentSemester = semester,
+                        previousRemoteSubjectHashes = previousSubjectHashes,
+                    )
+                }
             val currentSubjectHashes = evaluation.currentSubjectHashes
             val diffs = evaluation.diffs
 

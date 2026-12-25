@@ -36,7 +36,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.Subject
@@ -71,7 +71,7 @@ fun AddEditSubjectScreen(
     onNavigateToSchedule: (DayOfWeek, Long?) -> Unit,
     viewModel: AddEditSubjectViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.isSaved) {
         if (uiState.isSaved) {
@@ -100,7 +100,7 @@ fun AddEditSubjectScreen(
         onOpenSlotEditor = viewModel::openSlotEditor,
         onCloseSlotEditor = viewModel::closeSlotEditor,
         onSaveSlotFromEditor = viewModel::saveSlotFromEditor,
-        onSaveSubjectWithoutExit = viewModel::saveSubjectWithoutExit,
+        onSaveNotesIfChanged = viewModel::saveNotesIfChanged,
         onSelectLabGroup = viewModel::selectLabGroup,
         onMarkLabTooltipSeen = viewModel::markLabSelectionTooltipSeen,
         onConfirmDeleteOriginal = viewModel::confirmDeleteOriginal,
@@ -133,7 +133,7 @@ fun AddEditSubjectContent(
     onOpenSlotEditor: (Int?) -> Unit,
     onCloseSlotEditor: () -> Unit,
     onSaveSlotFromEditor: (ClassSlotUiModel) -> Unit,
-    onSaveSubjectWithoutExit: () -> Unit = {},
+    onSaveNotesIfChanged: () -> Unit = {},
     onSelectLabGroup: (String?) -> Unit = {},
     onMarkLabTooltipSeen: () -> Unit = {},
     onConfirmDeleteOriginal: () -> Unit = {},
@@ -475,7 +475,7 @@ fun AddEditSubjectContent(
             onDismiss = {
                 showNotesSheet = false
                 if (!uiState.isEditMode) {
-                    onSaveSubjectWithoutExit()
+                    onSaveNotesIfChanged()
                 }
             },
         )
@@ -487,7 +487,8 @@ fun AddEditSubjectContent(
                 ?.takeIf { !uiState.isNewSubject && it > 0L }
                 ?.let { id ->
                     listOf(ExamSubjectOption(id = id, name = uiState.name, color = uiState.color))
-                } ?: emptyList()
+                }
+                .orEmpty()
         }
 
     if (savedSubjectOption.isNotEmpty()) {

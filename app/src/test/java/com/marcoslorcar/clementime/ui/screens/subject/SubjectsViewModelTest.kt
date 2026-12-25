@@ -1,17 +1,23 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
 import com.marcoslorcar.clementime.data.Exam
+import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -19,6 +25,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -72,6 +79,12 @@ class SubjectsViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private fun TestScope.createViewModel(dao: ScheduleDao = fakeDao): SubjectsViewModel {
+        val viewModel = SubjectsViewModel(dao, fakeSettingsRepository, null)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        return viewModel
+    }
+
     @Test
     fun searchQueryFiltering_filtersByNameAndCode() = runTest {
         val subjects =
@@ -88,29 +101,32 @@ class SubjectsViewModelTest {
             )
         fakeDao.subjectsFlow.value = subjects
 
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(2, viewModel.uiState.value.filteredSubjects.size)
 
         // Filter by code "SO"
         viewModel.onEvent(SubjectsUiEvent.SearchQueryChanged("SO"))
+        testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(1, viewModel.uiState.value.filteredSubjects.size)
         assertEquals("SO", viewModel.uiState.value.filteredSubjects.first().subject.code)
 
         // Filter by name "redes" (case-insensitive)
         viewModel.onEvent(SubjectsUiEvent.SearchQueryChanged("redes"))
+        testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(1, viewModel.uiState.value.filteredSubjects.size)
         assertEquals("RED", viewModel.uiState.value.filteredSubjects.first().subject.code)
 
         // Filter non-matching string
         viewModel.onEvent(SubjectsUiEvent.SearchQueryChanged("Math"))
+        testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(0, viewModel.uiState.value.filteredSubjects.size)
     }
 
     @Test
     fun toggleSubjectActive_invokesDaoUpdate() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         viewModel.onEvent(SubjectsUiEvent.ToggleSubjectActive(10L, false))
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -119,7 +135,7 @@ class SubjectsViewModelTest {
 
     @Test
     fun deleteSubject_invokesDaoDelete() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         viewModel.onEvent(SubjectsUiEvent.DeleteSubject(5L))
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -128,7 +144,7 @@ class SubjectsViewModelTest {
 
     @Test
     fun nukeAllSubjects_invokesDaoDeleteAll() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         viewModel.onEvent(SubjectsUiEvent.NukeAllSubjects)
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -137,7 +153,7 @@ class SubjectsViewModelTest {
 
     @Test
     fun toggleSubjectSelection_updatesState() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(42L))
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -154,7 +170,7 @@ class SubjectsViewModelTest {
 
     @Test
     fun deleteSelectedSubjects_invokesDaoDeleteSelected() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(10L))
         viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(20L))
         viewModel.onEvent(SubjectsUiEvent.DeleteSelectedSubjects)
@@ -166,7 +182,7 @@ class SubjectsViewModelTest {
 
     @Test
     fun enterSelectionMode_forcesSelectionMode() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         viewModel.onEvent(SubjectsUiEvent.EnterSelectionMode)
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -176,7 +192,7 @@ class SubjectsViewModelTest {
 
     @Test
     fun toggleGroupSelection_updatesSelectedIds() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         val ids = listOf(1L, 2L, 3L)
 
         // Select all
@@ -192,7 +208,7 @@ class SubjectsViewModelTest {
 
     @Test
     fun disableSelectedSubjects_updatesDaoAndClearsSelection() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(10L))
         viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(20L))
         viewModel.onEvent(SubjectsUiEvent.DisableSelectedSubjects)
@@ -205,18 +221,18 @@ class SubjectsViewModelTest {
 
     @Test
     fun dayStartAndEndTime_observedFromSettings() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
 
-        assertEquals(java.time.LocalTime.of(9, 0), viewModel.uiState.value.dayStartTime)
-        assertEquals(java.time.LocalTime.of(20, 0), viewModel.uiState.value.dayEndTime)
+        assertEquals(LocalTime.of(9, 0), viewModel.uiState.value.dayStartTime)
+        assertEquals(LocalTime.of(20, 0), viewModel.uiState.value.dayEndTime)
     }
 
     @Test
     fun announcementOpensCalendarAfterLoadingAndDoesNotToggleItOff() = runTest {
         val subject = Subject(id = 1L, name = "Álgebra", code = "ALG", color = 1, isActive = true)
         fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(subject, emptyList()))
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         viewModel.onEvent(SubjectsUiEvent.OpenExamCalendar)
         testDispatcher.scheduler.advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isExamsMode)
@@ -229,7 +245,7 @@ class SubjectsViewModelTest {
 
     @Test
     fun announcementLeavesEmptyInstallOnSubjectSetup() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         viewModel.onEvent(SubjectsUiEvent.OpenExamCalendar)
         testDispatcher.scheduler.advanceUntilIdle()
         assertFalse(viewModel.uiState.value.isExamsMode)
@@ -237,11 +253,12 @@ class SubjectsViewModelTest {
 
     @Test
     fun toggleExamsMode_requiresSubjectsAndClearsSelection() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
 
         // No subjects yet -> Exams mode stays unavailable
         viewModel.onEvent(SubjectsUiEvent.ToggleExamsMode)
+        testDispatcher.scheduler.advanceUntilIdle()
         assertFalse(viewModel.uiState.value.isExamsMode)
 
         // Once a subject exists, Exams mode toggles normally and clears selection
@@ -251,9 +268,11 @@ class SubjectsViewModelTest {
 
         viewModel.onEvent(SubjectsUiEvent.EnterSelectionMode)
         viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(1L))
+        testDispatcher.scheduler.advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isInSelectionMode)
 
         viewModel.onEvent(SubjectsUiEvent.ToggleExamsMode)
+        testDispatcher.scheduler.advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isExamsMode)
         assertFalse(viewModel.uiState.value.isInSelectionMode)
         assertEquals(emptySet<Long>(), viewModel.uiState.value.selectedSubjectIds)
@@ -311,7 +330,7 @@ class SubjectsViewModelTest {
                 initialExams = exams,
             )
 
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
 
         // Semester 1 shows only active subject's exams (excludes inactive subject #2) and defaults to Ordinaria
@@ -371,7 +390,7 @@ class SubjectsViewModelTest {
                 initialExams = exams,
             )
 
-        val firstVm = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val firstVm = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals("Ordinaria", firstVm.uiState.value.examConvocatoriaFilter)
 
@@ -381,7 +400,7 @@ class SubjectsViewModelTest {
         assertNull(firstVm.uiState.value.examConvocatoriaFilter)
         assertEquals(EXAM_CONVOCATORIA_ALL, fakeSettingsRepository.selectedExamConvocatoriaSubject.value)
 
-        val secondVm = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val secondVm = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
         assertNull(secondVm.uiState.value.examConvocatoriaFilter)
         assertEquals(listOf(10L, 11L), secondVm.uiState.value.filteredExams.map { it.exam.id })
@@ -389,7 +408,7 @@ class SubjectsViewModelTest {
         // Selecting Extraordinaria persists across recreation as well
         secondVm.onEvent(SubjectsUiEvent.SelectExamConvocatoria("Extraordinaria"))
         testDispatcher.scheduler.advanceUntilIdle()
-        val thirdVm = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val thirdVm = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals("Extraordinaria", thirdVm.uiState.value.examConvocatoriaFilter)
         assertEquals(listOf(11L), thirdVm.uiState.value.filteredExams.map { it.exam.id })
@@ -416,7 +435,7 @@ class SubjectsViewModelTest {
                 initialExams = listOf(remoteExam),
             )
 
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(1, viewModel.uiState.value.exams.size)
 
@@ -460,7 +479,7 @@ class SubjectsViewModelTest {
 
     @Test
     fun facultyLinkedAndExamFeedFlags_observedFromSettings() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertFalse(viewModel.uiState.value.isFacultyLinked)
@@ -476,13 +495,248 @@ class SubjectsViewModelTest {
 
     @Test
     fun examViewMode_defaultsToCalendarAndUpdatesOnSelectEvent() = runTest {
-        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(ExamViewMode.CALENDAR, viewModel.uiState.value.examViewMode)
 
         viewModel.onEvent(SubjectsUiEvent.SelectExamViewMode(ExamViewMode.LIST))
+        testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(ExamViewMode.LIST, viewModel.uiState.value.examViewMode)
 
         viewModel.onEvent(SubjectsUiEvent.SelectExamViewMode(ExamViewMode.CALENDAR))
+        testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(ExamViewMode.CALENDAR, viewModel.uiState.value.examViewMode)
+    }
+
+    @Test
+    fun startupEmitsSingleConsolidatedReadyStateAndUsesSemesterScopedQueries() = runTest {
+        val sem1Subject =
+            Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
+        val sem2Subject = Subject(id = 2L, name = "Redes", code = "RED", color = 2, isActive = true, semester = 2)
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(sem1Subject, emptyList()),
+                        SubjectWithSlots(sem2Subject, emptyList()),
+                    )
+            )
+
+        val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
+        val observedStates = mutableListOf<SubjectsUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { observedStates.add(it) }
+        }
+
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val readyStates = observedStates.filterNot { it.isLoading }
+        assertEquals(1, readyStates.size)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(listOf(1), fakeDao.allSubjectsBySemesterCalls)
+        assertEquals(1, fakeDao.observeSubjectSemestersCalls)
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf(sem1Subject), state.subjects.map { it.subject })
+        assertTrue(state.hasAnySubjects)
+        assertTrue(state.hasMultipleSubjects)
+    }
+
+    @Test
+    fun semesterSwitchQueriesTargetSemesterDropsMismatchedIntermediateStatesAndClearsSelection() = runTest {
+        val sem1Subject =
+            Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
+        val sem2Subject = Subject(id = 2L, name = "Redes", code = "RED", color = 2, isActive = true, semester = 2)
+        val sem1Exam =
+            Exam(
+                id = 10L,
+                subjectId = 1L,
+                convocatoria = "Ordinaria",
+                date = LocalDate.of(2026, 12, 17),
+                startTime = LocalTime.of(9, 0),
+                rooms = "Aula 1",
+            )
+        val sem2Exam =
+            Exam(
+                id = 20L,
+                subjectId = 2L,
+                convocatoria = "Ordinaria",
+                date = LocalDate.of(2027, 5, 20),
+                startTime = LocalTime.of(12, 0),
+                rooms = "Aula 2",
+            )
+        val delegateDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(sem1Subject, emptyList()),
+                        SubjectWithSlots(sem2Subject, emptyList()),
+                    ),
+                initialExams = listOf(sem1Exam, sem2Exam),
+            )
+        val releaseSem2Subjects = CompletableDeferred<Unit>()
+        val releaseSem2Exams = CompletableDeferred<Unit>()
+        val delayedDao =
+            object : ScheduleDao by delegateDao {
+                override fun getAllSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
+                    val base = delegateDao.getAllSubjectsWithSlotsBySemester(semester)
+                    return if (semester == 2) base.onStart { releaseSem2Subjects.await() } else base
+                }
+
+                override fun observeVisibleExamsBySemester(semester: Int) =
+                    delegateDao.observeVisibleExamsBySemester(semester).let { base ->
+                        if (semester == 2) base.onStart { releaseSem2Exams.await() } else base
+                    }
+            }
+
+        val viewModel = SubjectsViewModel(delayedDao, fakeSettingsRepository, null)
+        val observedStates = mutableListOf<SubjectsUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { observedStates.add(it) }
+        }
+
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(1L))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(setOf(1L), viewModel.uiState.value.selectedSubjectIds)
+
+        viewModel.onEvent(SubjectsUiEvent.SemesterChanged(2))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(emptySet<Long>(), viewModel.uiState.value.selectedSubjectIds)
+
+        // Release subjects first while exams for semester 2 are still pending: no mismatched state may be emitted.
+        releaseSem2Subjects.complete(Unit)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(
+            observedStates
+                .filterNot { it.isLoading }
+                .all { state ->
+                    state.subjects.all { it.subject.semester == state.selectedSemester } &&
+                        state.exams.all { exam ->
+                            (state.selectedSemester == 1 && exam.exam.subjectId == 1L) ||
+                                (state.selectedSemester == 2 && exam.exam.subjectId == 2L)
+                        }
+                }
+        )
+
+        releaseSem2Exams.complete(Unit)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.selectedSemester)
+        assertEquals(listOf(sem2Subject), viewModel.uiState.value.subjects.map { it.subject })
+        assertEquals(listOf(20L), viewModel.uiState.value.exams.map { it.exam.id })
+        assertEquals(0, delegateDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(listOf(1, 2), delegateDao.allSubjectsBySemesterCalls)
+    }
+
+    @Test
+    fun unrelatedUiTogglesPreserveFilteredSubjectsAndExamsListReferences() = runTest {
+        val s1 = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
+        val s2 = Subject(id = 2L, name = "Bases de Datos", code = "BD", color = 2, isActive = false, semester = 1)
+        val exams =
+            listOf(
+                Exam(
+                    id = 10L,
+                    subjectId = 1L,
+                    convocatoria = "Ordinaria",
+                    date = LocalDate.of(2026, 12, 17),
+                    startTime = LocalTime.of(9, 0),
+                    rooms = "Aula 1",
+                ),
+                Exam(
+                    id = 11L,
+                    subjectId = 1L,
+                    convocatoria = "Parcial",
+                    date = LocalDate.of(2026, 11, 10),
+                    startTime = LocalTime.of(10, 0),
+                    rooms = "Aula 2",
+                ),
+            )
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects = listOf(SubjectWithSlots(s1, emptyList()), SubjectWithSlots(s2, emptyList())),
+                initialExams = exams,
+            )
+
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val initialState = viewModel.uiState.value
+        val initialFilteredSubjects = initialState.filteredSubjects
+        val initialActiveSubjects = initialState.activeSubjectsInSelectedSemester
+        val initialConvocatorias = initialState.examConvocatorias
+        val initialFilteredExams = initialState.filteredExams
+
+        val unrelatedEvents =
+            listOf(
+                SubjectsUiEvent.ToggleTools,
+                SubjectsUiEvent.ToggleSemesterSwitcher,
+                SubjectsUiEvent.CloseSemesterSwitcher,
+                SubjectsUiEvent.EnterSelectionMode,
+                SubjectsUiEvent.ToggleSubjectSelection(1L),
+                SubjectsUiEvent.ClearSelection,
+                SubjectsUiEvent.ToggleExamsMode,
+                SubjectsUiEvent.SelectExamViewMode(ExamViewMode.LIST),
+                SubjectsUiEvent.SelectExamViewMode(ExamViewMode.CALENDAR),
+                SubjectsUiEvent.ToggleExamsMode,
+                SubjectsUiEvent.ToggleTools,
+            )
+
+        for (event in unrelatedEvents) {
+            viewModel.onEvent(event)
+            testDispatcher.scheduler.advanceUntilIdle()
+            val state = viewModel.uiState.value
+            assertSame(initialFilteredSubjects, state.filteredSubjects)
+            assertSame(initialActiveSubjects, state.activeSubjectsInSelectedSemester)
+            assertSame(initialConvocatorias, state.examConvocatorias)
+            assertSame(initialFilteredExams, state.filteredExams)
+        }
+
+        fakeSettingsRepository.highContrastSubject.value = true
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertSame(initialFilteredSubjects, viewModel.uiState.value.filteredSubjects)
+        assertSame(initialFilteredExams, viewModel.uiState.value.filteredExams)
+
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(listOf(1), fakeDao.allSubjectsBySemesterCalls)
+    }
+
+    @Test
+    fun globalPresenceReflectsOtherSemestersAndToggleSelectedActiveGuardsLoadedSubjects() = runTest {
+        val sem2First = Subject(id = 21L, name = "Redes", code = "RED", color = 1, isActive = true, semester = 2)
+        val sem2Second =
+            Subject(id = 22L, name = "Compiladores", code = "CMP", color = 2, isActive = false, semester = 2)
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(sem2First, emptyList()),
+                        SubjectWithSlots(sem2Second, emptyList()),
+                    )
+            )
+
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Semester 1 is empty, but global presence reflects subjects in semester 2
+        assertTrue(viewModel.uiState.value.subjects.isEmpty())
+        assertTrue(viewModel.uiState.value.hasAnySubjects)
+        assertFalse(viewModel.uiState.value.hasMultipleSubjects)
+
+        // ToggleSelectedSubjectsActive ignores stale IDs not present in loaded semester subjects
+        viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(999L))
+        viewModel.onEvent(SubjectsUiEvent.ToggleSelectedSubjectsActive)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(fakeDao.bulkUpdatedActiveStatus.isEmpty())
+        assertEquals(emptySet<Long>(), viewModel.uiState.value.selectedSubjectIds)
+
+        // Switching to semester 2 and toggling active operates on loaded subjects
+        viewModel.onEvent(SubjectsUiEvent.SemesterChanged(2))
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(21L))
+        viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(22L))
+        viewModel.onEvent(SubjectsUiEvent.ToggleSelectedSubjectsActive)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(true, fakeDao.bulkUpdatedActiveStatus[listOf(21L, 22L)])
     }
 }

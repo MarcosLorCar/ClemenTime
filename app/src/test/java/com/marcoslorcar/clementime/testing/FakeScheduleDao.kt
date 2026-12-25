@@ -1,9 +1,12 @@
 package com.marcoslorcar.clementime.testing
 
+import com.marcoslorcar.clementime.data.ActiveSlotTimeBounds
+import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.Exam
 import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.ScheduleDao
+import com.marcoslorcar.clementime.data.SemesterSubjectCount
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.importing.model.RemoteExamItem
@@ -13,6 +16,7 @@ import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -37,6 +41,12 @@ class FakeScheduleDao(
     var deleteSubjectsByIdsCalledWith: List<Long>? = null
     var updateSelectedLabGroupsCalledWith: Map<Long, String?>? = null
     var updateSubjectActiveStatusCallCount = 0
+    var updateSelectedLabGroupCallCount = 0
+    var updateSubjectNotesCallCount = 0
+    var updateSubjectAttachedFilesCallCount = 0
+    var getSubjectWithSlotsByIdCallCount = 0
+    var deleteSlotsForSubjectCallCount = 0
+    var insertSlotsCallCount = 0
     var upsertSubjectWithSlotsCallCount = 0
     var upsertSubjectsWithSlotsCallCount = 0
     var applySubjectSlotUpdatesCallCount = 0
@@ -45,7 +55,12 @@ class FakeScheduleDao(
     var getAllSubjectsWithSlotsBySemesterCallCount = 0
     var getAllSubjectsWithSlotsCalls = 0
     var observeSubjectSemestersCalls = 0
+    var observeSubjectCountsBySemesterCalls = 0
+    var getActiveSemestersCalls = 0
+    var hasAnySubjectsCalls = 0
+    var getActiveVisibleSlotTimeBoundsCalls = 0
     val activeSubjectsBySemesterCalls = mutableListOf<Int>()
+    val allSubjectsBySemesterCalls = mutableListOf<Int>()
 
     init {
         initialSubjects.forEach { (subject, subjectSlots) ->
@@ -157,6 +172,7 @@ class FakeScheduleDao(
 
     override fun getAllSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
         getAllSubjectsWithSlotsBySemesterCallCount++
+        allSubjectsBySemesterCalls.add(semester)
         return subjectsFlow.map { list -> list.filter { it.subject.semester == semester } }
     }
 
@@ -171,12 +187,46 @@ class FakeScheduleDao(
         return subjectsFlow.map { list -> list.map { it.subject.semester }.distinct() }
     }
 
+    override fun observeSubjectCountsBySemester(): Flow<List<SemesterSubjectCount>> {
+        observeSubjectCountsBySemesterCalls++
+        return subjectsFlow
+            .map { list ->
+                list
+                    .groupingBy { it.subject.semester }
+                    .eachCount()
+                    .entries
+                    .sortedBy { it.key }
+                    .map { (semester, count) -> SemesterSubjectCount(semester = semester, count = count) }
+            }
+            .distinctUntilChanged()
+    }
+
+    override suspend fun getActiveSemesters(): List<Int> {
+        getActiveSemestersCalls++
+        return subjectsFlow.value.filter { it.subject.isActive }.map { it.subject.semester }.distinct()
+    }
+
+    override suspend fun hasAnySubjects(): Boolean {
+        hasAnySubjectsCalls++
+        return subjectsFlow.value.isNotEmpty()
+    }
+
+    override suspend fun getActiveVisibleSlotTimeBounds(): ActiveSlotTimeBounds? {
+        getActiveVisibleSlotTimeBoundsCalls++
+        val visibleSlots = subjectsFlow.value.filter { it.subject.isActive }.flatMap { it.visibleSlots() }
+        return ActiveSlotTimeBounds(
+            earliestStart = visibleSlots.minOfOrNull { it.startTime },
+            latestEnd = visibleSlots.maxOfOrNull { it.endTime },
+        )
+    }
+
     override suspend fun getAllActiveSubjectsWithSlots(): List<SubjectWithSlots> {
         getAllActiveSubjectsWithSlotsCallCount++
         return subjectsFlow.value.filter { it.subject.isActive }.sortedBy { it.subject.name }
     }
 
     override fun getSubjectWithSlotsById(subjectId: Long): Flow<SubjectWithSlots?> {
+        getSubjectWithSlotsByIdCallCount++
         val found = subjects.find { it.id == subjectId }
         val foundSlots = slots.filter { it.subjectId == subjectId }
         return flowOf(found?.let { SubjectWithSlots(it, foundSlots) })
@@ -200,10 +250,51 @@ class FakeScheduleDao(
     }
 
     override suspend fun updateSelectedLabGroup(subjectId: Long, labGroup: String?) {
+        updateSelectedLabGroupCallCount++
         val index = subjects.indexOfFirst { it.id == subjectId }
         if (index >= 0) {
             subjects[index] = subjects[index].copy(selectedLabGroup = labGroup)
         }
+        subjectsFlow.value =
+            subjectsFlow.value.map { sws ->
+                if (sws.subject.id == subjectId) {
+                    sws.copy(subject = sws.subject.copy(selectedLabGroup = labGroup))
+                } else {
+                    sws
+                }
+            }
+    }
+
+    override suspend fun updateSubjectNotes(subjectId: Long, notes: String) {
+        updateSubjectNotesCallCount++
+        val index = subjects.indexOfFirst { it.id == subjectId }
+        if (index >= 0) {
+            subjects[index] = subjects[index].copy(notes = notes)
+        }
+        subjectsFlow.value =
+            subjectsFlow.value.map { sws ->
+                if (sws.subject.id == subjectId) {
+                    sws.copy(subject = sws.subject.copy(notes = notes))
+                } else {
+                    sws
+                }
+            }
+    }
+
+    override suspend fun updateSubjectAttachedFiles(subjectId: Long, attachedFiles: List<AttachedFileItem>) {
+        updateSubjectAttachedFilesCallCount++
+        val index = subjects.indexOfFirst { it.id == subjectId }
+        if (index >= 0) {
+            subjects[index] = subjects[index].copy(attachedFiles = attachedFiles)
+        }
+        subjectsFlow.value =
+            subjectsFlow.value.map { sws ->
+                if (sws.subject.id == subjectId) {
+                    sws.copy(subject = sws.subject.copy(attachedFiles = attachedFiles))
+                } else {
+                    sws
+                }
+            }
     }
 
     override suspend fun updateSelectedLabGroups(selections: Map<Long, String?>) {
@@ -243,6 +334,7 @@ class FakeScheduleDao(
     }
 
     override suspend fun insertSlots(slots: List<ClassSlot>) {
+        insertSlotsCallCount++
         this.slots.addAll(slots)
     }
 
@@ -270,6 +362,7 @@ class FakeScheduleDao(
     }
 
     override suspend fun deleteSlotsForSubject(subjectId: Long) {
+        deleteSlotsForSubjectCallCount++
         if (slots.removeAll { it.subjectId == subjectId }) {
             syncSlotsInFlow()
         }

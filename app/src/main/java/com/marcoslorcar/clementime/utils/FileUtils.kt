@@ -115,7 +115,7 @@ fun openFile(context: Context, fileItem: AttachedFileItem) {
     val mimeType: String
 
     if (uri.scheme == "file" || uri.scheme.isNullOrEmpty()) {
-        val file = if (uri.scheme == "file") File(uri.path ?: "") else File(fileItem.uriString)
+        val file = if (uri.scheme == "file") File(uri.path.orEmpty()) else File(fileItem.uriString)
         if (!file.exists()) {
             Toast.makeText(context, context.getString(R.string.file_not_found_message), Toast.LENGTH_SHORT).show()
             return
@@ -159,7 +159,7 @@ fun isImageFile(context: Context, uriString: String): Boolean {
         if (uri.scheme == "content") {
             context.contentResolver.getType(uri)
         } else {
-            val file = if (uri.scheme == "file") File(uri.path ?: "") else File(uriString)
+            val file = if (uri.scheme == "file") File(uri.path.orEmpty()) else File(uriString)
             getMimeType(file)
         }
     if (mimeType?.startsWith("image/") == true) return true
@@ -175,7 +175,7 @@ fun isUriAccessible(context: Context, uriString: String): Boolean {
                     it.moveToFirst()
                 } ?: false
             } else {
-                val file = if (uri.scheme == "file") File(uri.path ?: "") else File(uriString)
+                val file = if (uri.scheme == "file") File(uri.path.orEmpty()) else File(uriString)
                 file.exists()
             }
         }

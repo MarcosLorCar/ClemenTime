@@ -37,54 +37,7 @@ class ClemenTimeFirebaseMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         runBlocking(Dispatchers.IO) {
             withTimeoutOrNull(10_000L) {
-                if (settingsRepository.syncModeFlow.first() == SyncMode.OFFLINE) {
-                    return@withTimeoutOrNull
-                }
-
-                val data = message.data
-                val incomingExamHash = data["hash_exams"]?.takeIf { it.isNotBlank() }
-                if (
-                    incomingExamHash != null &&
-                        (!incomingExamHash.equals(settingsRepository.getLastKnownExamsHash(), ignoreCase = true) ||
-                            settingsRepository.examsImportNeedsSyncFlow.first())
-                ) {
-                    ScheduleUpdateWorker.enqueueOneTimeWork(applicationContext, expedited = true)
-                    return@withTimeoutOrNull
-                }
-
-                val activeSemesters =
-                    scheduleDao
-                        .getAllSubjectsWithSlots()
-                        .first()
-                        .filter { it.subject.isActive }
-                        .map { it.subject.semester }
-                        .distinct()
-
-                val shouldSync = activeSemesters.any { semester ->
-                    val incomingHash =
-                        data.entries
-                            .firstOrNull { (key, _) ->
-                                key.startsWith("hash_", ignoreCase = true) &&
-                                    TermCodeParser.parseTermIndex(key.substringAfter("_")) == semester
-                            }
-                            ?.value
-                            ?: run {
-                                val payloadTerm = data["semester"] ?: data["term"]
-                                if (TermCodeParser.parseTermIndex(payloadTerm) == semester) {
-                                    data["hash"]
-                                } else {
-                                    null
-                                }
-                            }
-                    val lastKnownHash = settingsRepository.getLastKnownScheduleHashFlow(semester).first()
-                    if (incomingHash.isNullOrBlank()) {
-                        incomingExamHash == null
-                    } else {
-                        incomingHash != lastKnownHash
-                    }
-                }
-
-                if (shouldSync) {
+                if (shouldEnqueueSync(message.data, scheduleDao, settingsRepository)) {
                     ScheduleUpdateWorker.enqueueOneTimeWork(applicationContext, expedited = true)
                 }
             }
@@ -94,5 +47,51 @@ class ClemenTimeFirebaseMessagingService : FirebaseMessagingService() {
     override fun onDestroy() {
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        internal suspend fun shouldEnqueueSync(
+            data: Map<String, String>,
+            scheduleDao: ScheduleDao,
+            settingsRepository: SettingsRepository,
+        ): Boolean {
+            if (settingsRepository.syncModeFlow.first() == SyncMode.OFFLINE) {
+                return false
+            }
+
+            val incomingExamHash = data["hash_exams"]?.takeIf { it.isNotBlank() }
+            if (
+                incomingExamHash != null &&
+                    (!incomingExamHash.equals(settingsRepository.getLastKnownExamsHash(), ignoreCase = true) ||
+                        settingsRepository.examsImportNeedsSyncFlow.first())
+            ) {
+                return true
+            }
+
+            val activeSemesters = scheduleDao.getActiveSemesters()
+            return activeSemesters.any { semester ->
+                val incomingHash =
+                    data.entries
+                        .firstOrNull { (key, _) ->
+                            key.startsWith("hash_", ignoreCase = true) &&
+                                TermCodeParser.parseTermIndex(key.substringAfter("_")) == semester
+                        }
+                        ?.value
+                        ?: run {
+                            val payloadTerm = data["semester"] ?: data["term"]
+                            if (TermCodeParser.parseTermIndex(payloadTerm) == semester) {
+                                data["hash"]
+                            } else {
+                                null
+                            }
+                        }
+                val lastKnownHash = settingsRepository.getLastKnownScheduleHashFlow(semester).first()
+                if (incomingHash.isNullOrBlank()) {
+                    incomingExamHash == null
+                } else {
+                    incomingHash != lastKnownHash
+                }
+            }
+        }
     }
 }

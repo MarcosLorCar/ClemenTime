@@ -1,11 +1,14 @@
 package com.marcoslorcar.clementime.ui.components
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,18 +17,94 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.marcoslorcar.clementime.R
+import com.marcoslorcar.clementime.ui.theme.getThemeColorScheme
+import com.marcoslorcar.clementime.utils.fadingEdges
+
+internal fun resolveThemePreviewDarkMode(
+    themeMode: String,
+    systemIsDark: Boolean,
+): Boolean =
+    when (themeMode) {
+        "dark" -> true
+        "light" -> false
+        else -> systemIsDark
+    }
+
+internal fun shouldUseDynamicThemePreview(
+    themeId: String,
+    isInspectionMode: Boolean,
+    sdkInt: Int,
+): Boolean = themeId == "clementine" && !isInspectionMode && sdkInt >= Build.VERSION_CODES.S
+
+@Composable
+fun ThemePickerCarousel(
+    themeMode: String,
+    selectedTheme: String,
+    onThemeSelected: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val systemIsDark = isSystemInDarkTheme()
+    val isPreviewDark = resolveThemePreviewDarkMode(themeMode, systemIsDark)
+    val isInspection = LocalInspectionMode.current
+
+    val themes =
+        listOf(
+            "clementine" to stringResource(R.string.theme_clementine),
+            "blueberry" to stringResource(R.string.theme_blueberry),
+            "matcha" to stringResource(R.string.theme_matcha),
+            "espresso" to stringResource(R.string.theme_espresso),
+            "grape" to stringResource(R.string.theme_grape),
+        )
+
+    val themeListState = rememberLazyListState()
+    LazyRow(
+        state = themeListState,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp),
+        modifier = modifier.fillMaxWidth().fadingEdges(themeListState, horizontal = true),
+    ) {
+        items(themes) { (id, name) ->
+            val previewColorScheme =
+                if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        shouldUseDynamicThemePreview(id, isInspection, Build.VERSION.SDK_INT)
+                ) {
+                    if (isPreviewDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                } else {
+                    getThemeColorScheme(id, isPreviewDark)
+                }
+
+            AppSkeletonPreview(
+                name = name,
+                colorScheme = previewColorScheme,
+                isSelected = selectedTheme == id,
+                onClick = { onThemeSelected(id) },
+            )
+        }
+    }
+}
 
 @Composable
 fun AppSkeletonPreview(

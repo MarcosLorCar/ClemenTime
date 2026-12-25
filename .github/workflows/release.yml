@@ -22,9 +22,7 @@ on:
           - skip
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -34,6 +32,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    outputs:
+      tag_name: ${{ steps.info.outputs.tag_name }}
+      version_name: ${{ steps.info.outputs.version_name }}
+      is_prerelease: ${{ steps.info.outputs.is_prerelease }}
+      play_track: ${{ steps.info.outputs.play_track }}
+      play_status: ${{ steps.info.outputs.play_status }}
     steps:
       - name: Checkout Code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,15 +117,13 @@ jobs:
 
           echo "Resolved release: tag=$TAG_NAME version=$VERSION_NAME prerelease=$IS_PRERELEASE play_track=$TRACK ($PLAY_STATUS)"
 
-      - name: Verify Required Release Secrets
-        id: secrets_check
+      - name: Verify Required Build Secrets
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-          PLAY_STORE_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
         run: |
           MISSING=""
           for var in GOOGLE_SERVICES_JSON ANDROID_KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
@@ -130,22 +132,25 @@ jobs:
             fi
           done
           if [ -n "$MISSING" ]; then
-            echo "::error::Missing required release secret(s):$MISSING"
+            echo "::error::Missing required build secret(s):$MISSING"
             exit 1
           fi
 
-          if [ -n "$PLAY_STORE_SERVICE_ACCOUNT_JSON" ]; then
-            echo "has_play_credentials=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_play_credentials=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::PLAY_STORE_SERVICE_ACCOUNT_JSON secret is not configured; skipping automated Google Play upload."
-          fi
+      - name: Lint Python Scripts (ruff)
+        run: |
+          python3 -m pip install --quiet ruff
+          ruff check .
 
-      - name: Validate Schedule Pipeline & Run Unit Tests
+      - name: Validate Schedule Pipeline & Run Python Tests
         run: |
           python3 process_schedules.py --all --strict --dist-dir "$RUNNER_TEMP/dist-check"
           python3 -m unittest discover -s schedules/script -p "test_*.py"
-          ./gradlew test
+
+      - name: Run Android Verification (Unit Tests, Lint, Detekt)
+        run: |
+          ./gradlew testDebugUnitTest
+          ./gradlew lintDebug
+          ./gradlew detektDebug detektTest detektDebugScreenshotTestSourceSet
 
       - name: Configure google-services.json
         env:
@@ -161,22 +166,66 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > release.jks
 
       - name: Build Release APK & AAB
-        run: |
-          ./gradlew assembleRelease bundleRelease -PversionName="${{ steps.info.outputs.version_name }}"
-          mkdir -p build/release_assets
-          cp app/build/outputs/apk/release/app-release.apk "build/release_assets/ClemenTime-${{ steps.info.outputs.tag_name }}.apk"
-          (cd build/release_assets && sha256sum "ClemenTime-${{ steps.info.outputs.tag_name }}.apk" > SHA256SUMS.txt)
         env:
+          VERSION_NAME: ${{ steps.info.outputs.version_name }}
+          TAG_NAME: ${{ steps.info.outputs.tag_name }}
           KEYSTORE_PATH: ../release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew assembleRelease bundleRelease -PversionName="$VERSION_NAME"
+          mkdir -p build/release_assets
+          cp app/build/outputs/apk/release/app-release.apk "build/release_assets/ClemenTime-${TAG_NAME}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "build/release_assets/ClemenTime-${TAG_NAME}.aab"
+          (cd build/release_assets && sha256sum "ClemenTime-${TAG_NAME}.apk" "ClemenTime-${TAG_NAME}.aab" > SHA256SUMS.txt)
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ClemenTime-${{ steps.info.outputs.tag_name }}
+          path: |
+            build/release_assets/*.apk
+            build/release_assets/SHA256SUMS.txt
+            build/release_assets/ClemenTime-*.aab
+            app/build/outputs/mapping/release/mapping.txt
+          retention-days: 7
+
+      - name: Clean up Keystore
+        if: always()
+        run: rm -f release.jks
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Download Build Artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ClemenTime-${{ needs.build.outputs.tag_name }}
+          path: .
 
       # Tag the commit only after tests and release build pass (when manually dispatched with a new version)
       - name: Create Git Tag (manual dispatch with version input)
         if: github.event_name == 'workflow_dispatch' && github.event.inputs.version != ''
+        env:
+          TAG_NAME: ${{ needs.build.outputs.tag_name }}
         run: |
-          TAG_NAME="${{ steps.info.outputs.tag_name }}"
           if git show-ref --verify --quiet "refs/tags/$TAG_NAME"; then
             if [ "$(git rev-parse "refs/tags/$TAG_NAME^{commit}")" != "$(git rev-parse HEAD)" ]; then
               echo "::error::Tag $TAG_NAME points to a different commit."
@@ -191,50 +240,45 @@ jobs:
           fi
 
       - name: Generate Release Notes
-        run: |
-          python3 scripts/generate_release_notes.py \
-            --to-ref "${{ steps.info.outputs.tag_name }}" \
-            --output-dir build/release_notes
-
-          echo "## 📱 Google Play Release Notes" >> "$GITHUB_STEP_SUMMARY"
-          echo "Track: \`${{ steps.info.outputs.play_track }}\` (\`${{ steps.info.outputs.play_status }}\`)" >> "$GITHUB_STEP_SUMMARY"
-          echo "### 🇪🇸 Spanish (es-ES)" >> "$GITHUB_STEP_SUMMARY"
-          echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          cat build/release_notes/whatsnew/whatsnew-es-ES >> "$GITHUB_STEP_SUMMARY"
-          echo '' >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-          echo "### 🇬🇧 English (en-US)" >> "$GITHUB_STEP_SUMMARY"
-          echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          cat build/release_notes/whatsnew/whatsnew-en-US >> "$GITHUB_STEP_SUMMARY"
-          echo '' >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
         env:
+          TAG_NAME: ${{ needs.build.outputs.tag_name }}
+          PLAY_TRACK: ${{ needs.build.outputs.play_track }}
+          PLAY_STATUS: ${{ needs.build.outputs.play_status }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_ALT: ${{ secrets.GEMINI_API_KEY_ALT }}
+        run: |
+          python3 scripts/generate_release_notes.py \
+            --to-ref "$TAG_NAME" \
+            --output-dir build/release_notes
 
-      - name: Upload Artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ClemenTime-${{ steps.info.outputs.tag_name }}
-          path: |
-            build/release_assets/*.apk
-            build/release_assets/SHA256SUMS.txt
-            app/build/outputs/bundle/release/*.aab
-            app/build/outputs/mapping/release/mapping.txt
-            build/release_notes/**
-          retention-days: 7
+          {
+            echo "## 📱 Google Play Release Notes"
+            echo "Track: \`$PLAY_TRACK\` (\`$PLAY_STATUS\`)"
+            echo "### 🇪🇸 Spanish (es-ES)"
+            echo '```text'
+            cat build/release_notes/whatsnew/whatsnew-es-ES
+            echo ''
+            echo '```'
+            echo "### 🇬🇧 English (en-US)"
+            echo '```text'
+            cat build/release_notes/whatsnew/whatsnew-en-US
+            echo ''
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Attest Build Provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: build/release_assets/ClemenTime-*.apk
+          subject-path: |
+            build/release_assets/ClemenTime-*.apk
+            build/release_assets/ClemenTime-*.aab
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
-          tag_name: ${{ steps.info.outputs.tag_name }}
+          tag_name: ${{ needs.build.outputs.tag_name }}
           body_path: build/release_notes/github_release.md
-          prerelease: ${{ steps.info.outputs.is_prerelease == 'true' }}
+          prerelease: ${{ needs.build.outputs.is_prerelease == 'true' }}
           files: |
             build/release_assets/ClemenTime-*.apk
             build/release_assets/SHA256SUMS.txt
@@ -242,18 +286,27 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check Google Play Credentials
+        id: play_credentials
+        if: needs.build.outputs.play_track != 'skip'
+        env:
+          PLAY_STORE_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$PLAY_STORE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "has_play_credentials=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_play_credentials=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::PLAY_STORE_SERVICE_ACCOUNT_JSON secret is not configured; skipping automated Google Play upload."
+          fi
+
       - name: Upload to Google Play
-        if: steps.info.outputs.play_track != 'skip' && steps.secrets_check.outputs.has_play_credentials == 'true'
+        if: needs.build.outputs.play_track != 'skip' && steps.play_credentials.outputs.has_play_credentials == 'true'
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
           packageName: com.marcoslorcar.clementime
-          releaseFiles: app/build/outputs/bundle/release/*.aab
+          releaseFiles: build/release_assets/ClemenTime-*.aab
           mappingFile: app/build/outputs/mapping/release/mapping.txt
-          track: ${{ steps.info.outputs.play_track }}
-          status: ${{ steps.info.outputs.play_status }}
+          track: ${{ needs.build.outputs.play_track }}
+          status: ${{ needs.build.outputs.play_status }}
           whatsNewDirectory: build/release_notes/whatsnew
-
-      - name: Clean up Keystore
-        if: always()
-        run: rm -f release.jks

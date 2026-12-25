@@ -402,7 +402,7 @@ open class SettingsRepository private constructor(private val settingsStore: () 
                     if (storedId.isNullOrBlank() && resolvedId == LEGACY_FALLBACK_UNIVERSITY_ID) {
                         "UCLM"
                     } else {
-                        storedName ?: ""
+                        storedName.orEmpty()
                     }
                 }
             }
@@ -424,7 +424,7 @@ open class SettingsRepository private constructor(private val settingsStore: () 
                     if (storedId.isNullOrBlank() && resolvedId == LEGACY_FALLBACK_FACULTY_ID) {
                         "Escuela Superior de Informática (ESI)"
                     } else {
-                        storedName ?: ""
+                        storedName.orEmpty()
                     }
                 }
             }
@@ -536,9 +536,11 @@ open class SettingsRepository private constructor(private val settingsStore: () 
         editPreferences { preferences ->
             val key = lastRemoteSubjectHashesKey(semester)
             val existing =
-                preferences[key]?.let { raw ->
-                    runCatching { Json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
-                } ?: emptyMap()
+                preferences[key]
+                    ?.let { raw ->
+                        runCatching { Json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
+                    }
+                    .orEmpty()
             val merged = existing + hashes
             preferences[key] = Json.encodeToString(merged)
         }
