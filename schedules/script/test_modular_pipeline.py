@@ -29,7 +29,7 @@ from schedules.script.contract import (
     default_period_path,
 )
 from schedules.script.pipeline import format_batch_summary, run_batch_pipeline, validate_specs
-from schedules.script.publication import publish_batch
+from schedules.script.publication import publish_batch, safe_dist_target
 from schedules.script.registry import registered_faculties
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "esi"
@@ -264,6 +264,50 @@ class TestModularPipeline(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "Symlink|Conflicting or unsafe"):
             validate_specs((SPEC,), self.dist.resolve())
+
+    def test_safe_dist_target_validates_paths_and_rejects_symlinks(self):
+        self.dist.mkdir(parents=True, exist_ok=True)
+        dist_resolved = self.dist.resolve()
+
+        self.assertEqual(safe_dist_target(self.dist, "1C.json"), dist_resolved / "1C.json")
+        self.assertEqual(
+            safe_dist_target(self.dist, "mock-university/mock-faculty/P3.json"),
+            dist_resolved / "mock-university/mock-faculty/P3.json",
+        )
+
+        for unsafe_path in (
+            "",
+            ".",
+            "./P3.json",
+            "mock-university/./P3.json",
+            "mock-university//mock-faculty/P3.json",
+            "mock-university/mock-faculty/P3.json/",
+            "../outside.json",
+            "mock-university/../outside.json",
+            "/abs/P3.json",
+            "mock-university\\mock-faculty\\P3.json",
+            "\\P3.json",
+        ):
+            with self.subTest(unsafe_path=unsafe_path):
+                self.assertIsNone(safe_dist_target(self.dist, unsafe_path))
+
+        outside = self.root / "outside"
+        outside.mkdir()
+        outside_file = outside / "target.json"
+        outside_file.write_text("[]", encoding="utf-8")
+
+        dir_link = self.dist / "linked-dir"
+        file_link = self.dist / "linked-file.json"
+        try:
+            dir_link.symlink_to(outside, target_is_directory=True)
+            file_link.symlink_to(outside_file)
+        except OSError:
+            with patch.object(Path, "is_symlink", side_effect=lambda self=None: True):
+                self.assertIsNone(safe_dist_target(self.dist, "mock-university/P3.json"))
+            return
+
+        self.assertIsNone(safe_dist_target(self.dist, "linked-dir/P3.json"))
+        self.assertIsNone(safe_dist_target(self.dist, "linked-file.json"))
 
     def test_failed_replacement_restores_previous_files(self):
         self.run_csv()

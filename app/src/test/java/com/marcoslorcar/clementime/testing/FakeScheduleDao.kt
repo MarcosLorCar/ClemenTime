@@ -242,12 +242,6 @@ class FakeScheduleDao(
         subjectsFlow.value = subjectsFlow.value.filterNot { it.subject.id == subjectId }
     }
 
-    override suspend fun insertSlot(slot: ClassSlot): Long {
-        val id = if (slot.id == 0L) (slots.size + 1).toLong() else slot.id
-        slots.add(slot.copy(id = id))
-        return id
-    }
-
     override suspend fun insertSlots(slots: List<ClassSlot>) {
         this.slots.addAll(slots)
     }
@@ -265,12 +259,6 @@ class FakeScheduleDao(
         val index = slots.indexOfFirst { it.id == slotId }
         if (index >= 0) {
             slots[index] = slots[index].copy(isIgnored = isIgnored)
-            syncSlotsInFlow()
-        }
-    }
-
-    override suspend fun deleteSlot(slot: ClassSlot) {
-        if (slots.removeIf { it.id == slot.id }) {
             syncSlotsInFlow()
         }
     }

@@ -29,12 +29,20 @@ def read_json(path: Path, default):
         return default
 
 
-def _safe_dist_target(dist: Path, relative_path: str) -> Path | None:
+def safe_dist_target(dist: Path, relative_path: str) -> Path | None:
+    if "\\" in relative_path:
+        return None
     try:
         pure = PurePosixPath(relative_path)
     except ValueError:
         return None
-    if pure.is_absolute() or ".." in pure.parts or "." in pure.parts or relative_path != pure.as_posix():
+    if (
+        not pure.parts
+        or pure.is_absolute()
+        or ".." in pure.parts
+        or "." in pure.parts
+        or relative_path != pure.as_posix()
+    ):
         return None
     dist_resolved = dist.resolve()
     cursor = dist_resolved
@@ -43,7 +51,8 @@ def _safe_dist_target(dist: Path, relative_path: str) -> Path | None:
         if cursor.is_symlink():
             return None
     target = dist_resolved / pure
-    if target.resolve() != target or not target.resolve().is_relative_to(dist_resolved):
+    resolved_target = target.resolve()
+    if resolved_target != target or not resolved_target.is_relative_to(dist_resolved):
         return None
     return target
 
@@ -253,7 +262,7 @@ def _apply_staged_changes(
         for index, name in enumerate(sorted(files_to_remove)):
             if name in files_to_write:
                 continue
-            target = _safe_dist_target(dist_resolved, name)
+            target = safe_dist_target(dist_resolved, name)
             if target is None or not target.is_file():
                 continue
             backup = staging / f"rm-{index}"

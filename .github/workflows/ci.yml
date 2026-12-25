@@ -139,7 +139,7 @@ jobs:
 
   test-and-build:
     needs: [python-checks, android]
-    if: always()
+    if: always() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

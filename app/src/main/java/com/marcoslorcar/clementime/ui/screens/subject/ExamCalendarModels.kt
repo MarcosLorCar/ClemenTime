@@ -129,35 +129,15 @@ private fun buildCalendarDay(
     scopeDayExams: List<ExamWithSubject>,
 ): ExamCalendarDay {
     val isPast = date.isBefore(today)
-    val sorted = dayExams.sortedWith(compareBy({ it.exam.startTime }, { it.exam.id }))
-    val detectConflicts = !isPast && sorted.isNotEmpty()
-    val visibleIds = sorted.mapTo(mutableSetOf()) { it.exam.id }
-    val sameTimeIds =
-        if (detectConflicts) {
-            scopeDayExams
-                .groupBy { it.exam.startTime }
-                .values
-                .filter { it.size > 1 }
-                .flatten()
-                .map { it.exam.id }
-                .filterTo(mutableSetOf()) { it in visibleIds }
-        } else {
-            emptySet()
-        }
-    val conflict =
-        when {
-            sameTimeIds.isNotEmpty() -> ExamConflict.SAME_TIME
-            detectConflicts && scopeDayExams.size > 1 -> ExamConflict.SAME_DAY
-            else -> ExamConflict.NONE
-        }
+    val group = examDateGroup(date, dayExams, scopeDayExams, detectConflicts = !isPast)
     return ExamCalendarDay(
         date = date,
         inCurrentMonth = YearMonth.from(date) == month,
         isToday = date == today,
         isPast = isPast,
-        exams = sorted,
-        conflict = conflict,
-        sameTimeExamIds = sameTimeIds,
+        exams = group.exams,
+        conflict = group.conflict,
+        sameTimeExamIds = group.sameTimeExamIds,
     )
 }
 

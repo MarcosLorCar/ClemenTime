@@ -122,16 +122,17 @@ fun buildExamSections(
     return ExamSections(upcoming, past)
 }
 
-private fun examDateGroup(
+internal fun examDateGroup(
     date: LocalDate,
     dayExams: List<ExamWithSubject>,
     scopeDayExams: List<ExamWithSubject>,
     detectConflicts: Boolean,
 ): ExamDateGroup {
     val sorted = dayExams.sortedWith(compareBy({ it.exam.startTime }, { it.exam.id }))
-    val visibleIds = sorted.map { it.exam.id }.toSet()
+    val shouldDetectConflicts = detectConflicts && sorted.isNotEmpty()
     val sameTimeIds =
-        if (detectConflicts) {
+        if (shouldDetectConflicts) {
+            val visibleIds = sorted.mapTo(mutableSetOf()) { it.exam.id }
             scopeDayExams
                 .groupBy { it.exam.startTime }
                 .values
@@ -145,7 +146,7 @@ private fun examDateGroup(
     val conflict =
         when {
             sameTimeIds.isNotEmpty() -> ExamConflict.SAME_TIME
-            detectConflicts && scopeDayExams.size > 1 -> ExamConflict.SAME_DAY
+            shouldDetectConflicts && scopeDayExams.size > 1 -> ExamConflict.SAME_DAY
             else -> ExamConflict.NONE
         }
     return ExamDateGroup(date, sorted, conflict, sameTimeIds, conflictCount = scopeDayExams.size)
