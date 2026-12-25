@@ -506,7 +506,7 @@ class ImportViewModelTest {
     }
 
     @Test
-    fun conflictCheck_runsOffMainThreadOnComputationDispatcher() {
+    fun conflictCheck_runsOffMainThreadOnDefaultDispatcher() {
         val queuedDispatcher = QueuedTestDispatcher()
         val theorySlot = com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
             dayOfWeek = "MONDAY", startTime = "09:00", endTime = "11:00", entryType = "THEORY"
@@ -535,7 +535,7 @@ class ImportViewModelTest {
         assertEquals(ConflictStatus.None, beforeCompute.conflictStatus)
         assertEquals(1, queuedDispatcher.pendingCount)
 
-        // Running computationDispatcher publishes the result.
+        // Running defaultDispatcher publishes the result.
         queuedDispatcher.runAll()
         val afterCompute = viewModel.uiState.value as ImportUiState.Selection
         assertEquals(ConflictStatus.Valid, afterCompute.conflictStatus)
@@ -769,13 +769,13 @@ class ImportViewModelTest {
         }
         val selectedHeavy = heavySubjects.map { SelectedSubject(it, "1º A") }
 
-        val computationDispatcher = StandardTestDispatcher()
+        val defaultDispatcher = StandardTestDispatcher()
         val viewModel = ImportViewModel(
             repository = mockRepository,
             parser = JsonScheduleParser(),
             context = null,
             settingsRepository = fakeSettingsRepository,
-            defaultDispatcher = computationDispatcher
+            defaultDispatcher = defaultDispatcher
         )
         val stateFlow = getUiStateFlow(viewModel)
         stateFlow.value = ImportUiState.Selection(
@@ -797,7 +797,7 @@ class ImportViewModelTest {
             viewModel.toggleSubjectSelection(heavySubjects.last(), "1º A")
             viewModel.toggleSubjectSelection(heavySubjects.last(), "1º A")
         }
-        computationDispatcher.scheduler.advanceUntilIdle()
+        defaultDispatcher.scheduler.advanceUntilIdle()
 
         // Measure synchronous calculateConflictStatus baseline
         val syncBaselineTimesNs = LongArray(10)
@@ -839,7 +839,7 @@ class ImportViewModelTest {
         }
 
         // Advance background dispatcher and verify exact parity with synchronous baseline
-        computationDispatcher.scheduler.advanceUntilIdle()
+        defaultDispatcher.scheduler.advanceUntilIdle()
         assertEquals(expectedStatus, (viewModel.uiState.value as ImportUiState.Selection).conflictStatus)
 
         syncBaselineTimesNs.sort()
