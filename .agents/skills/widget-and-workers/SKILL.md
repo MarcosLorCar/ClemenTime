@@ -12,7 +12,7 @@ description: >-
 - The Glance widget does **not** observe Room or Flow directly.
 - Anything mutating schedule data MUST call `ScheduleWidgetUtils.updateWidget(context)`.
 - ViewModels that write to the DAO already do this; any new mutation paths must follow this pattern.
-- `ScheduleWidgetUtils.updateWidget` runs immediately (no `delay(...)` settlement workarounds — Room `suspend` transactions are already committed when they return) and handles exceptions inside its coroutine while rethrowing `CancellationException`.
+- `ScheduleWidgetUtils.updateWidget` runs on `Dispatchers.IO` using a single-flight coalescing loop (no `delay(...)` settlement workarounds — Room `suspend` transactions are already committed when they return), skips `scheduleMidnightAlarm` when no widgets are pinned, and handles exceptions inside its coroutine while rethrowing `CancellationException`. `MainActivity.onStart` calls `ScheduleWidgetUtils.updateWidgetIfDateChanged(this)` to skip redundant same-day foreground resume refreshes.
 
 ## Background Schedule Sync, FCM & WorkManager
 
