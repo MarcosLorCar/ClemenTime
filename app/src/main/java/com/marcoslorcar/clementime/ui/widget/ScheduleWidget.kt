@@ -115,9 +115,10 @@ class ScheduleWidget : GlanceAppWidget() {
         }
     }
 
-    suspend fun updateAll(context: Context) {
+    suspend fun updateAll(context: Context): Int {
         val manager = GlanceAppWidgetManager(context)
         val glanceIds = manager.getGlanceIds(ScheduleWidget::class.java)
+        if (glanceIds.isEmpty()) return 0
         val todayStr = java.time.LocalDate.now().toString()
         glanceIds.forEach { glanceId ->
             updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
@@ -131,6 +132,7 @@ class ScheduleWidget : GlanceAppWidget() {
             }
             update(context, glanceId)
         }
+        return glanceIds.size
     }
 }
 

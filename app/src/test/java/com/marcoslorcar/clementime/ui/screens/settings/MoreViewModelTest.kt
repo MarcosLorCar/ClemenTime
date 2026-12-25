@@ -7,9 +7,12 @@ import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
+import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.TrackingDispatcher
+import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
 import com.marcoslorcar.clementime.utils.IcsExporter
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -19,6 +22,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -195,6 +199,128 @@ class MoreViewModelTest {
         assertTrue(ics.contains("SUMMARY:Period 2"))
         assertTrue(ics.contains("SUMMARY:Period 3"))
     }
+
+    @Test
+    fun exportAndHashingHelpers_dispatchOffMainThread() {
+        val mainDispatcher = newNamedSingleThreadDispatcher("test-main-more")
+        val ioDelegate = newNamedSingleThreadDispatcher("test-io-more")
+        val defaultDelegate = newNamedSingleThreadDispatcher("test-default-more")
+        val ioTracker = TrackingDispatcher(ioDelegate)
+        val defaultTracker = TrackingDispatcher(defaultDelegate)
+        try {
+            runBlocking(mainDispatcher) {
+                val slot = ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), entryType = EntryType.THEORY)
+                fakeDao.subjectsFlow.value = listOf(
+                    SubjectWithSlots(
+                        Subject(1L, "SO", "Sistemas Operativos", 0, courseGroup = "1A", isActive = true, semester = 1),
+                        listOf(slot)
+                    )
+                )
+                val parser = JsonScheduleParser()
+                val repo = ImportRepository(
+                    dao = fakeDao,
+                    parser = parser,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+                val viewModel = MoreViewModel(
+                    settingsRepository = fakeSettings,
+                    scheduleDao = fakeDao,
+                    jsonScheduleParser = parser,
+                    importRepository = repo,
+                    context = null,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+
+                val exportedJson = viewModel.serializeExportJson()
+                assertTrue(exportedJson.contains("Sistemas Operativos"))
+                assertEquals(1, defaultTracker.dispatchCount.get())
+                assertEquals(listOf("test-default-more"), defaultTracker.executedThreadNames)
+
+                val exportedIcs = viewModel.generateFullYearIcs(
+                    listOf(LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 15))
+                )
+                assertTrue(exportedIcs.contains("SUMMARY:Sistemas Operativos"))
+                assertEquals(2, defaultTracker.dispatchCount.get())
+
+                val remoteSlots = listOf(
+                    JsonFlatSlot(
+                        grupo = "1A",
+                        cuatrimestre = "1C",
+                        dia = "Lunes",
+                        horaInicio = "09:00",
+                        horaFin = "10:00",
+                        asignatura = "Sistemas Operativos",
+                        codigo = "SO",
+                        tipo = "teoría"
+                    )
+                )
+                viewModel.saveCurrentRemoteSubjectHashes(1, remoteSlots)
+                assertEquals(3, defaultTracker.dispatchCount.get())
+                assertTrue(ioTracker.dispatchCount.get() >= 1)
+                assertTrue(fakeSettings.savedRemoteSubjectHashes[1].orEmpty().isNotEmpty())
+                assertTrue(defaultTracker.executedThreadNames.all { it == "test-default-more" })
+                assertTrue(Thread.currentThread().name.startsWith("test-main-more"))
+            }
+        } finally {
+            mainDispatcher.close()
+            ioDelegate.close()
+            defaultDelegate.close()
+        }
+    }
+
+    @Test
+    fun subjectCountsBySemesterFlow_usesTargetedQueryAndIgnoresSlotOnlyWrites() = runTest {
+        val subject1 = Subject(1L, "S1", "Sub 1", 0, isActive = true, semester = 1)
+        val subject2 = Subject(2L, "S2", "Sub 2", 0, isActive = false, semester = 2)
+        val slot1 = ClassSlot(10L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0))
+        fakeDao = FakeScheduleDao(
+            listOf(
+                SubjectWithSlots(subject1, listOf(slot1)),
+                SubjectWithSlots(subject2, emptyList())
+            )
+        )
+        importRepository = ImportRepository(dao = fakeDao)
+        val viewModel = MoreViewModel(
+            settingsRepository = fakeSettings,
+            scheduleDao = fakeDao,
+            jsonScheduleParser = JsonScheduleParser(),
+            importRepository = importRepository,
+            context = null
+        )
+
+        val countEmissions = mutableListOf<Map<Int, Int>>()
+        val countsJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.subjectCountsBySemesterFlow.collect { countEmissions.add(it) }
+        }
+        val uiJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+
+        advanceUntilIdle()
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, fakeDao.observeSubjectCountsBySemesterCalls)
+        assertEquals(listOf(mapOf(1 to 1, 2 to 1)), countEmissions)
+        assertEquals(mapOf(1 to 1, 2 to 1), viewModel.uiState.value.subjectCountsBySemester)
+
+        // Slot-only writes must emit zero redundant updates to subjectCountsBySemesterFlow.
+        fakeDao.updateSlot(slot1.copy(startTime = LocalTime.of(8, 30), endTime = LocalTime.of(10, 30)))
+        fakeDao.deleteSlotById(slot1.id)
+        advanceUntilIdle()
+        assertEquals(1, countEmissions.size)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+
+        // Subject writes update counts accurately.
+        fakeDao.insertSubject(Subject(3L, "S3", "Sub 3", 0, isActive = true, semester = 2))
+        advanceUntilIdle()
+        assertEquals(listOf(mapOf(1 to 1, 2 to 1), mapOf(1 to 1, 2 to 2)), countEmissions)
+        assertEquals(mapOf(1 to 1, 2 to 2), viewModel.uiState.value.subjectCountsBySemester)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+
+        countsJob.cancel()
+        uiJob.cancel()
+    }
 }
 
 private class FakeSettingsRepositoryForMore : SettingsRepository(context = null) {
@@ -205,6 +331,7 @@ private class FakeSettingsRepositoryForMore : SettingsRepository(context = null)
     val topicPrefixFlow = MutableStateFlow("")
     val periodFlow = MutableStateFlow(PeriodConfig.DEFAULT)
     val semesterFlow = MutableStateFlow(1)
+    val savedRemoteSubjectHashes = mutableMapOf<Int, Map<String, String>>()
 
     override val selectedUniversityIdFlow: Flow<String> = uniIdFlow
     override val selectedFacultyIdFlow: Flow<String> = facIdFlow
@@ -220,5 +347,9 @@ private class FakeSettingsRepositoryForMore : SettingsRepository(context = null)
         if (semesterFlow.value > normalized.count) {
             semesterFlow.value = normalized.count
         }
+    }
+
+    override suspend fun setLastRemoteSubjectHashes(semester: Int, hashes: Map<String, String>) {
+        savedRemoteSubjectHashes[semester] = hashes
     }
 }

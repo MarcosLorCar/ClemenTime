@@ -4,6 +4,7 @@ import com.marcoslorcar.clementime.data.PeriodConfig
 import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.ImportSourceType
+import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.model.JsonGroup
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
 import com.marcoslorcar.clementime.data.importing.model.JsonYear
@@ -12,6 +13,8 @@ import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.TrackingDispatcher
+import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.ConflictStatus
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -32,6 +36,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.nio.file.Files
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ImportViewModelTest {
@@ -199,11 +204,11 @@ class ImportViewModelTest {
         val s2 = JsonSubject(code = "S2", name = "Sub 2", theorySlots = listOf(theorySlot))
         
         val viewModel = ImportViewModel(
-            mockRepository,
-            JsonScheduleParser(),
-            null,
-            fakeSettingsRepository,
-            testDispatcher
+            repository = mockRepository,
+            parser = JsonScheduleParser(),
+            context = null,
+            settingsRepository = fakeSettingsRepository,
+            defaultDispatcher = testDispatcher
         )
         val stateField = ImportViewModel::class.java.getDeclaredField("_uiState")
         stateField.isAccessible = true
@@ -254,11 +259,11 @@ class ImportViewModelTest {
         val existing = listOf(com.marcoslorcar.clementime.data.SubjectWithSlots(existingSubject, listOf(existingSlot)))
 
         val viewModel = ImportViewModel(
-            mockRepository,
-            JsonScheduleParser(),
-            null,
-            fakeSettingsRepository,
-            testDispatcher
+            repository = mockRepository,
+            parser = JsonScheduleParser(),
+            context = null,
+            settingsRepository = fakeSettingsRepository,
+            defaultDispatcher = testDispatcher
         )
         val stateField = ImportViewModel::class.java.getDeclaredField("_uiState")
         stateField.isAccessible = true
@@ -508,11 +513,11 @@ class ImportViewModelTest {
         )
         val s1 = JsonSubject(code = "S1", name = "Sub 1", theorySlots = listOf(theorySlot))
         val viewModel = ImportViewModel(
-            mockRepository,
-            JsonScheduleParser(),
-            null,
-            fakeSettingsRepository,
-            queuedDispatcher
+            repository = mockRepository,
+            parser = JsonScheduleParser(),
+            context = null,
+            settingsRepository = fakeSettingsRepository,
+            defaultDispatcher = queuedDispatcher
         )
         val stateFlow = getUiStateFlow(viewModel)
         stateFlow.value = ImportUiState.Selection(
@@ -550,11 +555,11 @@ class ImportViewModelTest {
         val s3 = JsonSubject(code = "S3", name = "Sub 3", theorySlots = listOf(tuesdaySlot))
 
         val viewModel = ImportViewModel(
-            mockRepository,
-            JsonScheduleParser(),
-            null,
-            fakeSettingsRepository,
-            queuedDispatcher
+            repository = mockRepository,
+            parser = JsonScheduleParser(),
+            context = null,
+            settingsRepository = fakeSettingsRepository,
+            defaultDispatcher = queuedDispatcher
         )
         val stateFlow = getUiStateFlow(viewModel)
         stateFlow.value = ImportUiState.Selection(
@@ -611,11 +616,11 @@ class ImportViewModelTest {
         val s2 = JsonSubject(code = "S2", name = "Sub 2", theorySlots = listOf(theorySlot))
 
         val viewModel = ImportViewModel(
-            mockRepository,
-            JsonScheduleParser(),
-            null,
-            fakeSettingsRepository,
-            queuedDispatcher
+            repository = mockRepository,
+            parser = JsonScheduleParser(),
+            context = null,
+            settingsRepository = fakeSettingsRepository,
+            defaultDispatcher = queuedDispatcher
         )
         val stateFlow = getUiStateFlow(viewModel)
         stateFlow.value = ImportUiState.Selection(
@@ -660,11 +665,11 @@ class ImportViewModelTest {
         val queuedDispatcher = QueuedTestDispatcher()
         val recordingSettings = RecordingSettingsRepositoryForImport()
         val viewModel = ImportViewModel(
-            mockRepository,
-            JsonScheduleParser(),
-            null,
-            recordingSettings,
-            queuedDispatcher
+            repository = mockRepository,
+            parser = JsonScheduleParser(),
+            context = null,
+            settingsRepository = recordingSettings,
+            defaultDispatcher = queuedDispatcher
         )
         val stateFlow = getUiStateFlow(viewModel)
         stateFlow.value = ImportUiState.Selection(
@@ -705,11 +710,11 @@ class ImportViewModelTest {
             labVariants = mapOf("L1" to listOf(labOverlapSlot))
         )
         val viewModel = ImportViewModel(
-            mockRepository,
-            JsonScheduleParser(),
-            null,
-            fakeSettingsRepository,
-            testDispatcher
+            repository = mockRepository,
+            parser = JsonScheduleParser(),
+            context = null,
+            settingsRepository = fakeSettingsRepository,
+            defaultDispatcher = testDispatcher
         )
         val stateFlow = getUiStateFlow(viewModel)
         stateFlow.value = ImportUiState.Selection(
@@ -766,11 +771,11 @@ class ImportViewModelTest {
 
         val computationDispatcher = StandardTestDispatcher()
         val viewModel = ImportViewModel(
-            mockRepository,
-            JsonScheduleParser(),
-            null,
-            fakeSettingsRepository,
-            computationDispatcher
+            repository = mockRepository,
+            parser = JsonScheduleParser(),
+            context = null,
+            settingsRepository = fakeSettingsRepository,
+            defaultDispatcher = computationDispatcher
         )
         val stateFlow = getUiStateFlow(viewModel)
         stateFlow.value = ImportUiState.Selection(
@@ -855,6 +860,113 @@ class ImportViewModelTest {
             "Expected main-thread toggleAllSubjects ($medianAllMs ms) to be much faster than sync baseline ($medianSyncMs ms)",
             medianAllMs < medianSyncMs
         )
+    }
+
+    @Test
+    fun parseCustomScheduleFile_readsOnIoDispatcherAndParsesOnDefaultDispatcher() {
+        val tempFile = Files.createTempFile("clementime_custom_import", ".json").toFile()
+        val mainDispatcher = newNamedSingleThreadDispatcher("test-main-import")
+        val ioDelegate = newNamedSingleThreadDispatcher("test-io-import")
+        val defaultDelegate = newNamedSingleThreadDispatcher("test-default-import")
+        val ioTracker = TrackingDispatcher(ioDelegate)
+        val defaultTracker = TrackingDispatcher(defaultDelegate)
+        try {
+            tempFile.writeText("""{"title":"Custom File","subjects":[{"code":"SO","name":"Sistemas"}]}""")
+            runBlocking(mainDispatcher) {
+                val repo = ImportRepository(
+                    dao = FakeScheduleDao(),
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+                val viewModel = ImportViewModel(
+                    repository = repo,
+                    parser = JsonScheduleParser(),
+                    context = null,
+                    settingsRepository = fakeSettingsRepository,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+
+                val result = viewModel.parseCustomScheduleFile(tempFile.absolutePath)
+
+                assertTrue(result.isSuccess)
+                assertEquals("Custom File", result.getOrThrow().title)
+                assertEquals(1, ioTracker.dispatchCount.get())
+                assertEquals(1, defaultTracker.dispatchCount.get())
+                assertEquals(listOf("test-io-import"), ioTracker.executedThreadNames)
+                assertEquals(listOf("test-default-import"), defaultTracker.executedThreadNames)
+                assertTrue(Thread.currentThread().name.startsWith("test-main-import"))
+            }
+        } finally {
+            mainDispatcher.close()
+            ioDelegate.close()
+            defaultDelegate.close()
+            tempFile.delete()
+        }
+    }
+
+    @Test
+    fun computeRemoteSubjectHashesForSemester_dispatchesHashingOffMainThread() {
+        val mainDispatcher = newNamedSingleThreadDispatcher("test-main-hash")
+        val ioDelegate = newNamedSingleThreadDispatcher("test-io-hash")
+        val defaultDelegate = newNamedSingleThreadDispatcher("test-default-hash")
+        val ioTracker = TrackingDispatcher(ioDelegate)
+        val defaultTracker = TrackingDispatcher(defaultDelegate)
+        try {
+            runBlocking(mainDispatcher) {
+                val activeSubject = com.marcoslorcar.clementime.data.Subject(
+                    id = 1L,
+                    code = "SO",
+                    name = "Sistemas Operativos",
+                    color = 0,
+                    courseGroup = "1A",
+                    isActive = true,
+                    semester = 1
+                )
+                val dao = FakeScheduleDao(
+                    initialSubjects = listOf(
+                        com.marcoslorcar.clementime.data.SubjectWithSlots(activeSubject, emptyList())
+                    )
+                )
+                val repo = ImportRepository(
+                    dao = dao,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+                val viewModel = ImportViewModel(
+                    repository = repo,
+                    parser = JsonScheduleParser(),
+                    context = null,
+                    settingsRepository = fakeSettingsRepository,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+                val cachedSlots = listOf(
+                    JsonFlatSlot(
+                        grupo = "1A",
+                        cuatrimestre = "1C",
+                        dia = "Lunes",
+                        horaInicio = "09:00",
+                        horaFin = "11:00",
+                        asignatura = "Sistemas Operativos",
+                        codigo = "SO",
+                        tipo = "teoría"
+                    )
+                )
+
+                val hashes = viewModel.computeRemoteSubjectHashesForSemester(1, cachedSlots)
+
+                assertTrue(hashes.isNotEmpty())
+                assertEquals(1, ioTracker.dispatchCount.get())
+                assertEquals(1, defaultTracker.dispatchCount.get())
+                assertEquals(listOf("test-default-hash"), defaultTracker.executedThreadNames)
+                assertTrue(Thread.currentThread().name.startsWith("test-main-hash"))
+            }
+        } finally {
+            mainDispatcher.close()
+            ioDelegate.close()
+            defaultDelegate.close()
+        }
     }
 
     private fun getUiStateFlow(viewModel: ImportViewModel): MutableStateFlow<ImportUiState> {

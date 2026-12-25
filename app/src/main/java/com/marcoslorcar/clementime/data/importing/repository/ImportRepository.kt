@@ -24,10 +24,11 @@ import com.marcoslorcar.clementime.data.importing.parser.isLab
 import com.marcoslorcar.clementime.data.importing.parser.normalizeGroup
 import com.marcoslorcar.clementime.data.importing.parser.parseDayOfWeek
 import com.marcoslorcar.clementime.data.importing.parser.parseRemoteTime
-import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToSubjects
+import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToBounds
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import com.marcoslorcar.clementime.utils.SlotDiff
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
@@ -41,21 +42,41 @@ import java.time.format.DateTimeParseException
 import java.util.Locale
 import javax.inject.Inject
 
-class ImportRepository @Inject constructor(
+class ImportRepository internal constructor(
     private val dao: ScheduleDao,
     private val parser: JsonScheduleParser = JsonScheduleParser(),
     apiService: GitHubScheduleApiService? = null,
     json: Json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true },
-    private val settingsRepository: SettingsRepository? = null
+    private val settingsRepository: SettingsRepository? = null,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) {
-    private val remoteCache = RemoteScheduleCache(json)
+    @Inject
+    constructor(
+        dao: ScheduleDao,
+        parser: JsonScheduleParser,
+        apiService: GitHubScheduleApiService?,
+        json: Json,
+        settingsRepository: SettingsRepository?
+    ) : this(
+        dao = dao,
+        parser = parser,
+        apiService = apiService,
+        json = json,
+        settingsRepository = settingsRepository,
+        ioDispatcher = Dispatchers.IO,
+        defaultDispatcher = Dispatchers.Default
+    )
+
+    private val remoteCache = RemoteScheduleCache(json, ioDispatcher)
     private val remoteFetcher = RemoteScheduleFetcher(apiService, parser, json, remoteCache)
 
-    fun parseJsonString(jsonContent: String): Result<ScheduleJsonSchema> {
-        return parser.parseJson(jsonContent)
-    }
+    suspend fun parseJsonString(jsonContent: String): Result<ScheduleJsonSchema> =
+        withContext(defaultDispatcher) {
+            parser.parseJson(jsonContent)
+        }
 
-    suspend fun listAvailableImportFiles(context: Context): List<ImportFile> = withContext(Dispatchers.IO) {
+    suspend fun listAvailableImportFiles(context: Context): List<ImportFile> = withContext(ioDispatcher) {
         val list = mutableListOf<ImportFile>()
 
         // Check local imports directory
@@ -78,7 +99,7 @@ class ImportRepository @Inject constructor(
         list
     }
 
-    suspend fun saveJsonFile(context: Context, uri: Uri): Result<ImportFile> = withContext(Dispatchers.IO) {
+    suspend fun saveJsonFile(context: Context, uri: Uri): Result<ImportFile> = withContext(ioDispatcher) {
         try {
             val jsonString = context.contentResolver.openInputStream(uri)?.use { stream ->
                 stream.bufferedReader().readText()
@@ -103,7 +124,7 @@ class ImportRepository @Inject constructor(
         }
     }
 
-    suspend fun deleteCustomImportFile(context: Context, filename: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun deleteCustomImportFile(context: Context, filename: String): Boolean = withContext(ioDispatcher) {
         val file = File(File(context.filesDir, "imports"), filename)
         if (file.exists() && !filename.contains("/") && !filename.contains("..")) {
             file.delete()
@@ -235,8 +256,8 @@ class ImportRepository @Inject constructor(
                 courseGroup = selected.courseGroup,
                 isActive = true,
                 defaultDurationMinutes = existing?.defaultDurationMinutes ?: 90,
-                notes = existing?.notes ?: "",
-                attachedFiles = existing?.attachedFiles ?: emptyList(),
+                notes = existing?.notes.orEmpty(),
+                attachedFiles = existing?.attachedFiles.orEmpty(),
                 selectedLabGroup = autoSelectedLabGroup,
                 semester = jsonSubject.semester ?: 1,
                 isDummy = jsonSubject.isDummy
@@ -249,7 +270,7 @@ class ImportRepository @Inject constructor(
         if (pendingUpserts.isNotEmpty()) {
             dao.upsertSubjectsWithSlots(pendingUpserts)
         }
-        settingsRepository?.fitScheduleHoursToSubjects(dao.getAllSubjectsWithSlots().first())
+        settingsRepository?.fitScheduleHoursToBounds(dao.getActiveVisibleSlotTimeBounds())
     }
 
     /** Returns how many subjects were actually updated. */
@@ -263,7 +284,7 @@ class ImportRepository @Inject constructor(
         context: Context? = null,
         rawBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
         periodType: PeriodType = PeriodType.SEMESTERS
-    ): Int = withContext(Dispatchers.IO) {
+    ): Int = withContext(ioDispatcher) {
         val diffsToApply = if (selectedSubjectKeys != null) {
             diffs.filter { diff ->
                 val groupKey = diff.subjectKey.ifBlank { diff.subjectCode.ifBlank { diff.subjectName } }
@@ -404,7 +425,7 @@ class ImportRepository @Inject constructor(
             )
         }
         if (appliedCount > 0) {
-            settingsRepository?.fitScheduleHoursToSubjects(dao.getAllSubjectsWithSlots().first())
+            settingsRepository?.fitScheduleHoursToBounds(dao.getActiveVisibleSlotTimeBounds())
         }
 
         if (appliedCount > 0 && context != null && downloadedSchedule != null) {
@@ -432,16 +453,16 @@ class ImportRepository @Inject constructor(
         appliedCount
     }
 
-    suspend fun getExistingActiveSubjects(semester: Int): List<SubjectWithSlots> = withContext(Dispatchers.IO) {
+    suspend fun getExistingActiveSubjects(semester: Int): List<SubjectWithSlots> = withContext(ioDispatcher) {
         dao.getActiveSubjectsWithSlotsBySemester(semester).first()
     }
 
-    suspend fun getAllExistingActiveSubjectsBySemester(): Map<Int, List<SubjectWithSlots>> = withContext(Dispatchers.IO) {
+    suspend fun getAllExistingActiveSubjectsBySemester(): Map<Int, List<SubjectWithSlots>> = withContext(ioDispatcher) {
         dao.getAllActiveSubjectsWithSlots().groupBy { it.subject.semester }
     }
 
-    suspend fun hasAnyStoredSubjects(): Boolean = withContext(Dispatchers.IO) {
-        dao.getAllSubjectsWithSlots().first().isNotEmpty()
+    suspend fun hasAnyStoredSubjects(): Boolean = withContext(ioDispatcher) {
+        dao.hasAnySubjects()
     }
 
     suspend fun clearAllSubjects() {
@@ -484,16 +505,19 @@ class ImportRepository @Inject constructor(
     suspend fun fetchRemoteScheduleSchema(context: Context, file: ImportFile): Result<ScheduleJsonSchema> =
         remoteFetcher.fetchRemoteScheduleSchema(context, file).map { it.withRemoteFaculty(file) }
 
-    fun getCachedRemoteSchedules(context: Context): List<CacheMetadata> =
+    suspend fun getCachedRemoteSchedules(context: Context): List<CacheMetadata> =
         remoteCache.readCacheMetadata(context)
 
-    fun hasCachedRemoteSchedule(context: Context, fileId: String): Boolean =
+    suspend fun hasCachedRemoteSchedule(context: Context, fileId: String): Boolean =
         remoteCache.hasCachedSchedule(context, fileId)
 
-    fun getCachedRemoteSlotsById(context: Context, fileId: String): List<JsonFlatSlot> =
+    suspend fun getCachedRemoteScheduleIds(context: Context): Set<String> =
+        remoteCache.getCachedScheduleIds(context)
+
+    suspend fun getCachedRemoteSlotsById(context: Context, fileId: String): List<JsonFlatSlot> =
         remoteCache.getCachedRemoteSlotsById(context, fileId)
 
-    fun getCachedRemoteSlotsForSemester(
+    suspend fun getCachedRemoteSlotsForSemester(
         context: Context?,
         semester: Int,
         universityId: String? = null,
@@ -503,13 +527,13 @@ class ImportRepository @Inject constructor(
         context, semester, universityId, facultyId, periodType
     )
 
-    fun clearRemoteCache(context: Context) = remoteCache.clearRemoteCache(context)
+    suspend fun clearRemoteCache(context: Context) = remoteCache.clearRemoteCache(context)
 
-    fun cacheRemoteSlots(
+    suspend fun cacheRemoteSlots(
         context: Context,
         fileId: String,
         title: String,
-        description: String?,
+        description: String? = null,
         remotePath: String,
         rawJson: String,
         updatedTime: String? = null,

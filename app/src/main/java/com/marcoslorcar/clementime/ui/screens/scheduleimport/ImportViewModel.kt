@@ -13,6 +13,7 @@ import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.ImportSourceType
+import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
 import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
@@ -74,7 +75,8 @@ class ImportViewModel internal constructor(
     private val parser: JsonScheduleParser,
     @ApplicationContext private val context: Context? = null,
     private val settingsRepository: SettingsRepository,
-    private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
 
     @Inject
@@ -83,7 +85,7 @@ class ImportViewModel internal constructor(
         parser: JsonScheduleParser,
         @ApplicationContext context: Context?,
         settingsRepository: SettingsRepository
-    ) : this(repository, parser, context, settingsRepository, Dispatchers.Default)
+    ) : this(repository, parser, context, settingsRepository, Dispatchers.IO, Dispatchers.Default)
 
     private val _uiState = MutableStateFlow<ImportUiState>(ImportUiState.LoadingLibrary)
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
@@ -137,6 +139,7 @@ class ImportViewModel internal constructor(
                 val baseUrl = repository.normalizeGitHubUrl(rawBaseUrl)
 
                 val cacheMetadata = repository.getCachedRemoteSchedules(context)
+                val cachedScheduleIds = repository.getCachedRemoteScheduleIds(context)
 
                 val activeUniId = settingsRepository.selectedUniversityIdFlow.firstOrDefault("")
                 val activeFacId = settingsRepository.selectedFacultyIdFlow.firstOrDefault("")
@@ -164,7 +167,7 @@ class ImportViewModel internal constructor(
                                                 (it.facultyId.isNullOrBlank() || it.facultyId.equals(faculty.id, ignoreCase = true))
                                         }
                                     val cacheId = cachedEntry?.id ?: scopedId
-                                    val cacheExists = repository.hasCachedRemoteSchedule(context, cacheId)
+                                    val cacheExists = cacheId in cachedScheduleIds
                                     val isCached = cachedEntry != null &&
                                         cachedEntry.hash == term.hash &&
                                         cacheExists
@@ -199,8 +202,8 @@ class ImportViewModel internal constructor(
                     },
                     onFailure = { _ ->
                         cacheMetadata.filter { entry ->
-                            repository.hasCachedRemoteSchedule(context, entry.id) ||
-                                (!entry.termId.isNullOrBlank() && repository.hasCachedRemoteSchedule(context, entry.termId))
+                            entry.id in cachedScheduleIds ||
+                                (!entry.termId.isNullOrBlank() && entry.termId in cachedScheduleIds)
                         }.map { entry ->
                             val isLinked = activeFacId.isNotBlank() &&
                                 entry.facultyId.equals(activeFacId, ignoreCase = true) &&
@@ -263,10 +266,7 @@ class ImportViewModel internal constructor(
                         if (filePath.isNullOrBlank()) {
                             Result.failure(IllegalArgumentException(context.getString(R.string.file_not_found_message)))
                         } else {
-                            val jsonString = withContext(Dispatchers.IO) {
-                                File(filePath).readText()
-                            }
-                            repository.parseJsonString(jsonString)
+                            parseCustomScheduleFile(filePath)
                         }
                     }
                 }
@@ -330,6 +330,27 @@ class ImportViewModel internal constructor(
                     context.getString(R.string.import_error_load_schedule, e.localizedMessage.orEmpty())
                 )
             }
+        }
+    }
+
+    internal suspend fun parseCustomScheduleFile(filePath: String): Result<ScheduleJsonSchema> {
+        val jsonString = withContext(ioDispatcher) {
+            File(filePath).readText()
+        }
+        return repository.parseJsonString(jsonString)
+    }
+
+    internal suspend fun computeRemoteSubjectHashesForSemester(
+        semester: Int,
+        cachedSlots: List<JsonFlatSlot>
+    ): Map<String, String> {
+        val activeInSem = repository.getExistingActiveSubjects(semester)
+        return withContext(defaultDispatcher) {
+            ScheduleDiffChecker.computeRemoteSubjectHashes(
+                existingSubjects = activeInSem,
+                remoteSlots = cachedSlots,
+                currentSemester = semester
+            )
         }
     }
 
@@ -464,7 +485,7 @@ class ImportViewModel internal constructor(
         cancelConflictCalculation()
         if (selected.isEmpty()) return
 
-        conflictCalculationJob = viewModelScope.launch(computationDispatcher) {
+        conflictCalculationJob = viewModelScope.launch(defaultDispatcher) {
             val computedStatus = calculateConflictStatus(selected, existing)
             ensureActive()
             _uiState.update { current ->
@@ -598,7 +619,7 @@ class ImportViewModel internal constructor(
                     }
                     if (targetFacultyId != null) {
                         settingsRepository.setSelectedFaculty(
-                            universityId = selectedFile.universityId ?: "",
+                            universityId = selectedFile.universityId.orEmpty(),
                             facultyId = targetFacultyId,
                             universityName = selectedFile.universityName,
                             facultyName = selectedFile.facultyName,
@@ -692,12 +713,7 @@ class ImportViewModel internal constructor(
                                     )
                                 }
                                 if (cachedSlots.isNotEmpty()) {
-                                    val activeInSem = repository.getExistingActiveSubjects(sem)
-                                    val subjectHashes = ScheduleDiffChecker.computeRemoteSubjectHashes(
-                                        existingSubjects = activeInSem,
-                                        remoteSlots = cachedSlots,
-                                        currentSemester = sem
-                                    )
+                                    val subjectHashes = computeRemoteSubjectHashesForSemester(sem, cachedSlots)
                                     settingsRepository.setLastRemoteSubjectHashes(sem, subjectHashes)
                                 }
                             }
