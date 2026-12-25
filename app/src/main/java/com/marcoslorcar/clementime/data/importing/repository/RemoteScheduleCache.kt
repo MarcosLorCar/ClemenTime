@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.io.IOException
 
 @Serializable
 data class CacheMetadata(
@@ -418,7 +419,11 @@ internal class RemoteScheduleCache(
             termId = termId ?: existingEntry?.termId
         )
 
-        if (existingEntry == null || existingEntry.hash != newHash || !cacheFile.exists()) {
+        val needsWrite = existingEntry == null ||
+            !existingEntry.hash.equals(newHash, ignoreCase = true) ||
+            !cacheFileMatchesHash(cacheFile, newHash)
+
+        if (needsWrite) {
             cacheFile.writeText(rawJson)
             metadataList.removeAll { it.id == fileId }
             metadataList.add(updatedEntry)
@@ -439,6 +444,15 @@ internal class RemoteScheduleCache(
         }
 
         writeCacheMetadataInDirSync(cacheDir, metadataList)
+    }
+
+    private fun cacheFileMatchesHash(cacheFile: File, expectedHash: String): Boolean {
+        if (!cacheFile.exists()) return false
+        return try {
+            cacheFile.readText().sha256().equals(expectedHash, ignoreCase = true)
+        } catch (ignore: IOException) {
+            false
+        }
     }
 
     internal suspend fun readCachedScheduleInDir(cacheDir: File, fileId: String): String? =
