@@ -1,17 +1,23 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
 import androidx.lifecycle.SavedStateHandle
+import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.Exam
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.utils.AttachmentInspector
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -316,5 +322,220 @@ class AddEditSubjectViewModelTest {
 
         assertEquals(LocalTime.of(8, 15), viewModel.uiState.value.dayStartTime)
         assertEquals(LocalTime.of(21, 45), viewModel.uiState.value.dayEndTime)
+    }
+
+    @Test
+    fun loadSubject_resolvesAttachmentMetadataOffMainThread_forImageNonImageAndInaccessible() {
+        val ioDispatcher = QueueingDispatcher()
+        val imageFile = AttachedFileItem(
+            id = "img-1",
+            name = "diagram.png",
+            fileType = "Image",
+            uriString = "/attachments/diagram.png",
+            fileSizeBytes = 2048L
+        )
+        val pdfFile = AttachedFileItem(
+            id = "pdf-1",
+            name = "syllabus.pdf",
+            fileType = "PDF",
+            uriString = "/attachments/syllabus.pdf",
+            fileSizeBytes = 4096L
+        )
+        val missingFile = AttachedFileItem(
+            id = "missing-1",
+            name = "deleted.pdf",
+            fileType = "PDF",
+            uriString = "/attachments/deleted.pdf",
+            fileSizeBytes = 1024L
+        )
+        val subject = Subject(
+            id = 42L,
+            code = "ALG",
+            name = "Algorithms",
+            color = 1,
+            isActive = true,
+            attachedFiles = listOf(imageFile, pdfFile, missingFile)
+        )
+        fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(subject, emptyList())))
+
+        val fakeInspector = RecordingAttachmentInspector(
+            ioDispatcher = ioDispatcher,
+            metadataById = mutableMapOf(
+                "img-1" to AttachmentMetadata(isAccessible = true, isImage = true, resolvedMimeType = "image/png"),
+                "pdf-1" to AttachmentMetadata(isAccessible = true, isImage = false, resolvedMimeType = "application/pdf"),
+                "missing-1" to AttachmentMetadata(isAccessible = false, isImage = false, resolvedMimeType = null)
+            )
+        )
+
+        val viewModel = AddEditSubjectViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("subjectId" to 42L)),
+            scheduleDao = fakeDao,
+            settingsRepository = fakeSettingsRepository,
+            attachmentInspector = fakeInspector
+        )
+
+        // Advance only Main dispatcher; IO work must NOT have executed synchronously on Main.
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(3, viewModel.uiState.value.attachedFiles.size)
+        assertEquals(0, fakeInspector.inspectionCount)
+        assertTrue(viewModel.uiState.value.attachmentMetadata.isEmpty())
+
+        // Now run queued IO work and deliver results back to Main.
+        ioDispatcher.runPending()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(3, fakeInspector.inspectionCount)
+        val metadata = viewModel.uiState.value.attachmentMetadata
+        assertEquals(
+            AttachmentMetadata(isAccessible = true, isImage = true, resolvedMimeType = "image/png"),
+            metadata["img-1"]
+        )
+        assertEquals(
+            AttachmentMetadata(isAccessible = true, isImage = false, resolvedMimeType = "application/pdf"),
+            metadata["pdf-1"]
+        )
+        assertEquals(
+            AttachmentMetadata(isAccessible = false, isImage = false, resolvedMimeType = null),
+            metadata["missing-1"]
+        )
+    }
+
+    @Test
+    fun addRenameAndRemoveAttachedFile_managesMetadataOffThreadWithoutRedundantInspection() {
+        val ioDispatcher = QueueingDispatcher()
+        val fakeInspector = RecordingAttachmentInspector(
+            ioDispatcher = ioDispatcher,
+            defaultProvider = { file ->
+                AttachmentMetadata(
+                    isAccessible = true,
+                    isImage = file.uriString.endsWith(".jpg"),
+                    resolvedMimeType = if (file.uriString.endsWith(".jpg")) "image/jpeg" else "application/pdf"
+                )
+            }
+        )
+        val viewModel = AddEditSubjectViewModel(
+            savedStateHandle = SavedStateHandle(),
+            scheduleDao = fakeDao,
+            settingsRepository = fakeSettingsRepository,
+            attachmentInspector = fakeInspector
+        )
+
+        viewModel.addAttachedFile("photo.jpg", "Image", "/attachments/photo.jpg", 512L)
+        val fileId = viewModel.uiState.value.attachedFiles.single().id
+
+        // Advance Main only: inspection must remain pending on IO dispatcher.
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, fakeInspector.inspectionCount)
+        assertNull(viewModel.uiState.value.attachmentMetadata[fileId])
+
+        // Advance IO then Main: metadata is populated.
+        ioDispatcher.runPending()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, fakeInspector.inspectionCount)
+        assertEquals(
+            AttachmentMetadata(isAccessible = true, isImage = true, resolvedMimeType = "image/jpeg"),
+            viewModel.uiState.value.attachmentMetadata[fileId]
+        )
+
+        // Rename preserves existing metadata without triggering another inspection.
+        viewModel.renameAttachedFile(fileId, "lecture_board.jpg")
+        ioDispatcher.runPending()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, fakeInspector.inspectionCount)
+        assertEquals("lecture_board.jpg", viewModel.uiState.value.attachedFiles.single().name)
+        assertEquals(
+            AttachmentMetadata(isAccessible = true, isImage = true, resolvedMimeType = "image/jpeg"),
+            viewModel.uiState.value.attachmentMetadata[fileId]
+        )
+
+        // Remove cleans up metadata entry.
+        viewModel.removeAttachedFile(fileId)
+        assertTrue(viewModel.uiState.value.attachedFiles.isEmpty())
+        assertTrue(viewModel.uiState.value.attachmentMetadata.isEmpty())
+    }
+
+    @Test
+    fun refreshAttachmentMetadata_rechecksAccessibilityOffThread() {
+        val ioDispatcher = QueueingDispatcher()
+        val file = AttachedFileItem(
+            id = "doc-1",
+            name = "lab.pdf",
+            fileType = "PDF",
+            uriString = "/attachments/lab.pdf"
+        )
+        val subject = Subject(
+            id = 9L,
+            code = "OS",
+            name = "Operating Systems",
+            color = 2,
+            isActive = true,
+            attachedFiles = listOf(file)
+        )
+        fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(subject, emptyList())))
+
+        val metadataMap = mutableMapOf(
+            "doc-1" to AttachmentMetadata(isAccessible = true, isImage = false, resolvedMimeType = "application/pdf")
+        )
+        val fakeInspector = RecordingAttachmentInspector(ioDispatcher = ioDispatcher, metadataById = metadataMap)
+
+        val viewModel = AddEditSubjectViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("subjectId" to 9L)),
+            scheduleDao = fakeDao,
+            settingsRepository = fakeSettingsRepository,
+            attachmentInspector = fakeInspector
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+        ioDispatcher.runPending()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.attachmentMetadata["doc-1"]?.isAccessible == true)
+
+        // Simulate external deletion of the underlying file, then reopen sheet -> refresh.
+        metadataMap["doc-1"] = AttachmentMetadata(isAccessible = false, isImage = false, resolvedMimeType = null)
+        viewModel.refreshAttachmentMetadata()
+
+        // Must not have executed synchronously on Main before IO runs.
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.attachmentMetadata["doc-1"]?.isAccessible == true)
+
+        ioDispatcher.runPending()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.attachmentMetadata["doc-1"]?.isAccessible == true)
+    }
+
+    private class QueueingDispatcher : CoroutineDispatcher() {
+        private val queue = ArrayDeque<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) {
+            queue.addLast(block)
+        }
+
+        fun runPending() {
+            while (queue.isNotEmpty()) {
+                queue.removeFirst().run()
+            }
+        }
+    }
+
+    private class RecordingAttachmentInspector(
+        private val ioDispatcher: CoroutineDispatcher,
+        private val metadataById: MutableMap<String, AttachmentMetadata> = mutableMapOf(),
+        private val defaultProvider: (AttachedFileItem) -> AttachmentMetadata = { AttachmentMetadata() }
+    ) : AttachmentInspector {
+        var inspectionCount: Int = 0
+            private set
+
+        override suspend fun inspect(fileItem: AttachedFileItem): AttachmentMetadata =
+            withContext(ioDispatcher) {
+                inspectionCount += 1
+                metadataById[fileItem.id] ?: defaultProvider(fileItem)
+            }
+
+        override suspend fun inspectAll(files: List<AttachedFileItem>): Map<String, AttachmentMetadata> =
+            withContext(ioDispatcher) {
+                files.associate { file ->
+                    inspectionCount += 1
+                    file.id to (metadataById[file.id] ?: defaultProvider(file))
+                }
+            }
     }
 }

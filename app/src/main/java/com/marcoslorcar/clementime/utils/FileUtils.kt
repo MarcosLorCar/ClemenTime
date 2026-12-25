@@ -12,6 +12,9 @@ import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.AttachedFileItem
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 import java.util.UUID
@@ -100,10 +103,27 @@ fun deleteOriginalDocument(context: Context, uri: Uri): Boolean {
     }.getOrDefault(false)
 }
 
-fun openFile(context: Context, fileItem: AttachedFileItem) {
+private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "svg")
+
+sealed interface OpenFilePreparationResult {
+    data class Ready(val intent: Intent) : OpenFilePreparationResult
+    data object FileNotFound : OpenFilePreparationResult
+}
+
+suspend fun prepareOpenFileIntent(
+    context: Context,
+    fileItem: AttachedFileItem,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+): OpenFilePreparationResult = withContext(ioDispatcher) {
+    prepareOpenFileIntentBlocking(context, fileItem)
+}
+
+internal fun prepareOpenFileIntentBlocking(
+    context: Context,
+    fileItem: AttachedFileItem
+): OpenFilePreparationResult {
     if (!isUriAccessible(context, fileItem.uriString)) {
-        Toast.makeText(context, context.getString(R.string.file_not_found_message), Toast.LENGTH_SHORT).show()
-        return
+        return OpenFilePreparationResult.FileNotFound
     }
 
     val uri = fileItem.uriString.toUri()
@@ -111,23 +131,20 @@ fun openFile(context: Context, fileItem: AttachedFileItem) {
     val mimeType: String
 
     if (uri.scheme == "file" || uri.scheme.isNullOrEmpty()) {
-        val file = if (uri.scheme == "file") File(uri.path ?: "") else File(fileItem.uriString)
+        val file = if (uri.scheme == "file") File(uri.path.orEmpty()) else File(fileItem.uriString)
         if (!file.exists()) {
-            Toast.makeText(context, context.getString(R.string.file_not_found_message), Toast.LENGTH_SHORT).show()
-            return
+            return OpenFilePreparationResult.FileNotFound
         }
         val authority = "${context.packageName}.fileprovider"
         viewUri = FileProvider.getUriForFile(context, authority, file)
         mimeType = getMimeType(file)
     } else {
         viewUri = uri
-        val crType = context.contentResolver.getType(uri)
-        mimeType = if (crType.isNullOrBlank() || crType == "*/*" || crType == "application/octet-stream") {
-            val ext = fileItem.name.substringAfterLast('.', "")
-            MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.lowercase()) ?: "*/*"
-        } else {
-            crType
-        }
+        mimeType = resolveContentMimeType(
+            contentResolverType = context.contentResolver.getType(uri),
+            fileName = fileItem.name,
+            extensionLookup = { ext -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) }
+        )
     }
 
     val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -136,14 +153,107 @@ fun openFile(context: Context, fileItem: AttachedFileItem) {
         clipData = ClipData.newRawUri("", viewUri)
     }
 
-    try {
-        val chooser = Intent.createChooser(intent, null).apply {
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return OpenFilePreparationResult.Ready(intent)
+}
+
+fun launchPreparedOpenFile(
+    context: Context,
+    result: OpenFilePreparationResult
+) {
+    when (result) {
+        OpenFilePreparationResult.FileNotFound -> {
+            Toast.makeText(
+                context,
+                context.getString(R.string.file_not_found_message),
+                Toast.LENGTH_SHORT
+            ).show()
         }
-        context.startActivity(chooser)
-    } catch (_: Exception) {
-        Toast.makeText(context, context.getString(R.string.no_apps_for_file_message), Toast.LENGTH_SHORT).show()
+        is OpenFilePreparationResult.Ready -> {
+            try {
+                val chooser = Intent.createChooser(result.intent, null).apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(chooser)
+            } catch (expected: Exception) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.no_apps_for_file_message),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
     }
+}
+
+suspend fun openFile(
+    context: Context,
+    fileItem: AttachedFileItem,
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    onAccessibilityChanged: ((Boolean) -> Unit)? = null
+) {
+    openFileWithSteps(
+        ioDispatcher = ioDispatcher,
+        mainDispatcher = mainDispatcher,
+        prepare = { prepareOpenFileIntentBlocking(context, fileItem) },
+        launch = { result ->
+            if (result is OpenFilePreparationResult.FileNotFound) {
+                onAccessibilityChanged?.invoke(false)
+            }
+            launchPreparedOpenFile(context, result)
+        }
+    )
+}
+
+internal suspend fun <T> openFileWithSteps(
+    ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    prepare: () -> T,
+    launch: (T) -> Unit
+) {
+    val prepared = withContext(ioDispatcher) {
+        prepare()
+    }
+    withContext(mainDispatcher) {
+        launch(prepared)
+    }
+}
+
+internal fun resolveContentMimeType(
+    contentResolverType: String?,
+    fileName: String,
+    extensionLookup: (String) -> String?
+): String {
+    return if (
+        contentResolverType.isNullOrBlank() ||
+        contentResolverType == "*/*" ||
+        contentResolverType == "application/octet-stream"
+    ) {
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        extensionLookup(ext) ?: "*/*"
+    } else {
+        contentResolverType
+    }
+}
+
+fun resolveAttachmentMimeType(context: Context, fileItem: AttachedFileItem): String {
+    val uri = fileItem.uriString.toUri()
+    return if (uri.scheme == "file" || uri.scheme.isNullOrEmpty()) {
+        val file = if (uri.scheme == "file") File(uri.path.orEmpty()) else File(fileItem.uriString)
+        getMimeType(file)
+    } else {
+        resolveContentMimeType(
+            contentResolverType = context.contentResolver.getType(uri),
+            fileName = fileItem.name,
+            extensionLookup = { ext -> MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) }
+        )
+    }
+}
+
+internal fun isImageMimeOrExtension(mimeType: String?, uriString: String): Boolean {
+    if (mimeType?.startsWith("image/") == true) return true
+    val ext = uriString.substringAfterLast('.', "").lowercase()
+    return ext in IMAGE_EXTENSIONS
 }
 
 fun isImageFile(context: Context, uriString: String): Boolean {
@@ -151,12 +261,10 @@ fun isImageFile(context: Context, uriString: String): Boolean {
     val mimeType = if (uri.scheme == "content") {
         context.contentResolver.getType(uri)
     } else {
-        val file = if (uri.scheme == "file") File(uri.path ?: "") else File(uriString)
+        val file = if (uri.scheme == "file") File(uri.path.orEmpty()) else File(uriString)
         getMimeType(file)
     }
-    if (mimeType?.startsWith("image/") == true) return true
-    val ext = uriString.substringAfterLast('.', "").lowercase()
-    return ext in listOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "svg")
+    return isImageMimeOrExtension(mimeType, uriString)
 }
 
 fun isUriAccessible(context: Context, uriString: String): Boolean {
