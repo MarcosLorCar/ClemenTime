@@ -10,15 +10,11 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
@@ -48,8 +44,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,12 +62,10 @@ import androidx.core.net.toUri
 import com.marcoslorcar.clementime.BuildConfig
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.SyncMode
-import com.marcoslorcar.clementime.ui.components.AppSkeletonPreview
+import com.marcoslorcar.clementime.ui.components.ThemePickerCarousel
 import com.marcoslorcar.clementime.ui.components.periodConfigSummaryLabel
 import com.marcoslorcar.clementime.ui.screens.subject.RadialTimePickerDialog
-import com.marcoslorcar.clementime.ui.theme.getThemeColorScheme
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetReceiver
-import com.marcoslorcar.clementime.utils.fadingEdges
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -125,48 +117,13 @@ internal fun MoreFeaturedSection(onImportClick: () -> Unit) {
 
 @Composable
 internal fun MoreThemeSection(uiState: MoreUiState, actions: MoreActions) {
-    val context = LocalContext.current
     MoreSectionTitle(R.string.theme_preview_title)
 
-    val themes = listOf(
-        "clementine" to stringResource(R.string.theme_clementine),
-        "blueberry" to stringResource(R.string.theme_blueberry),
-        "matcha" to stringResource(R.string.theme_matcha),
-        "espresso" to stringResource(R.string.theme_espresso),
-        "grape" to stringResource(R.string.theme_grape)
+    ThemePickerCarousel(
+        themeMode = uiState.themeMode,
+        selectedTheme = uiState.selectedTheme,
+        onThemeSelected = actions.onThemeSelected
     )
-
-    val themeListState = rememberLazyListState()
-    LazyRow(
-        state = themeListState,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        contentPadding = PaddingValues(horizontal = 4.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .fadingEdges(themeListState, horizontal = true)
-    ) {
-        items(themes) { (id, name) ->
-            val systemIsDark = androidx.compose.foundation.isSystemInDarkTheme()
-            val isPreviewDark = when (uiState.themeMode) {
-                "dark" -> true
-                "light" -> false
-                else -> systemIsDark
-            }
-            val isInspection = LocalInspectionMode.current
-            val previewColorScheme = if (id == "clementine" && !isInspection && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (isPreviewDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            } else {
-                getThemeColorScheme(id, isPreviewDark)
-            }
-
-            AppSkeletonPreview(
-                name = name,
-                colorScheme = previewColorScheme,
-                isSelected = uiState.selectedTheme == id,
-                onClick = { actions.onThemeSelected(id) }
-            )
-        }
-    }
 }
 
 @Composable
