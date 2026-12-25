@@ -132,6 +132,27 @@ class ScheduleViewModelTest {
         assertEquals(15, settings.dayStartMinuteFlow.value)
         assertEquals(9, settings.dayEndHourFlow.value)
         assertEquals(45, settings.dayEndMinuteFlow.value)
+        assertEquals(0, dao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, dao.getActiveVisibleSlotTimeBoundsCalls)
+
+        // Saving an updated slot fits persisted bounds without calling getAllSubjectsWithSlots.
+        viewModel.saveSlot(
+            com.marcoslorcar.clementime.ui.model.ClassSlotUiModel(
+                id = earlySlot.id,
+                subjectId = subject.id,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(7, 30),
+                endTime = LocalTime.of(11, 15),
+                entryType = EntryType.THEORY
+            )
+        )
+        advanceUntilIdle()
+        assertEquals(7, settings.dayStartHourFlow.value)
+        assertEquals(30, settings.dayStartMinuteFlow.value)
+        assertEquals(11, settings.dayEndHourFlow.value)
+        assertEquals(15, settings.dayEndMinuteFlow.value)
+        assertEquals(0, dao.getAllSubjectsWithSlotsCalls)
+        assertEquals(2, dao.getActiveVisibleSlotTimeBoundsCalls)
     }
 
     @Test

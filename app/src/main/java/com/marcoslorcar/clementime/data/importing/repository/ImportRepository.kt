@@ -24,7 +24,7 @@ import com.marcoslorcar.clementime.data.importing.parser.isLab
 import com.marcoslorcar.clementime.data.importing.parser.normalizeGroup
 import com.marcoslorcar.clementime.data.importing.parser.parseDayOfWeek
 import com.marcoslorcar.clementime.data.importing.parser.parseRemoteTime
-import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToSubjects
+import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToBounds
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import com.marcoslorcar.clementime.utils.SlotDiff
 import kotlinx.coroutines.CancellationException
@@ -256,8 +256,8 @@ class ImportRepository internal constructor(
                 courseGroup = selected.courseGroup,
                 isActive = true,
                 defaultDurationMinutes = existing?.defaultDurationMinutes ?: 90,
-                notes = existing?.notes ?: "",
-                attachedFiles = existing?.attachedFiles ?: emptyList(),
+                notes = existing?.notes.orEmpty(),
+                attachedFiles = existing?.attachedFiles.orEmpty(),
                 selectedLabGroup = autoSelectedLabGroup,
                 semester = jsonSubject.semester ?: 1,
                 isDummy = jsonSubject.isDummy
@@ -270,7 +270,7 @@ class ImportRepository internal constructor(
         if (pendingUpserts.isNotEmpty()) {
             dao.upsertSubjectsWithSlots(pendingUpserts)
         }
-        settingsRepository?.fitScheduleHoursToSubjects(dao.getAllSubjectsWithSlots().first())
+        settingsRepository?.fitScheduleHoursToBounds(dao.getActiveVisibleSlotTimeBounds())
     }
 
     /** Returns how many subjects were actually updated. */
@@ -425,7 +425,7 @@ class ImportRepository internal constructor(
             )
         }
         if (appliedCount > 0) {
-            settingsRepository?.fitScheduleHoursToSubjects(dao.getAllSubjectsWithSlots().first())
+            settingsRepository?.fitScheduleHoursToBounds(dao.getActiveVisibleSlotTimeBounds())
         }
 
         if (appliedCount > 0 && context != null && downloadedSchedule != null) {
@@ -462,7 +462,7 @@ class ImportRepository internal constructor(
     }
 
     suspend fun hasAnyStoredSubjects(): Boolean = withContext(ioDispatcher) {
-        dao.getAllSubjectsWithSlots().first().isNotEmpty()
+        dao.hasAnySubjects()
     }
 
     suspend fun clearAllSubjects() {

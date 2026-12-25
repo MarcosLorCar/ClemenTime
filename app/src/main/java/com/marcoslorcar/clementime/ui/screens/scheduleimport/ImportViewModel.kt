@@ -552,7 +552,7 @@ class ImportViewModel internal constructor(
                     }
                     if (targetFacultyId != null) {
                         settingsRepository.setSelectedFaculty(
-                            universityId = selectedFile.universityId ?: "",
+                            universityId = selectedFile.universityId.orEmpty(),
                             facultyId = targetFacultyId,
                             universityName = selectedFile.universityName,
                             facultyName = selectedFile.facultyName,
