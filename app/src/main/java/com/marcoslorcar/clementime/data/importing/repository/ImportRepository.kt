@@ -481,6 +481,12 @@ class ImportRepository internal constructor(
     suspend fun fetchRemoteScheduleSchema(context: Context, file: ImportFile): Result<ScheduleJsonSchema> =
         remoteFetcher.fetchRemoteScheduleSchema(context, file).map { it.withRemoteFaculty(file) }
 
+    internal suspend fun fetchRemoteScheduleSchemaInDir(
+        cacheDir: File,
+        file: ImportFile
+    ): Result<ScheduleJsonSchema> =
+        remoteFetcher.fetchRemoteScheduleSchemaInDir(cacheDir, file).map { it.withRemoteFaculty(file) }
+
     suspend fun getCachedRemoteSchedules(context: Context): List<CacheMetadata> =
         remoteCache.readCacheMetadata(context)
 
