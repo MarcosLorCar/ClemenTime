@@ -416,24 +416,13 @@ class ImportRepository internal constructor(
         }
 
         if (appliedCount > 0 && context != null && downloadedSchedule != null) {
-            val summary = downloadedSchedule.summary
-            val resolvedTermId = summary.id.ifBlank { TermCodeParser.formatTermCode(semester, periodType) }
-            val scopedId = if (universityId.isNotBlank() && effectiveFacultyId.isNotBlank()) {
-                "${universityId}_${effectiveFacultyId}_$resolvedTermId"
-            } else {
-                resolvedTermId
-            }
-            cacheRemoteSlots(
+            cacheDownloadedSchedule(
                 context = context,
-                fileId = scopedId,
-                title = summary.title,
-                description = summary.description,
-                remotePath = downloadedSchedule.url,
-                rawJson = downloadedSchedule.rawJson,
-                updatedTime = summary.updatedTime,
-                universityId = universityId.ifBlank { null },
-                facultyId = effectiveFacultyId.ifBlank { null },
-                termId = resolvedTermId
+                download = downloadedSchedule,
+                semester = semester,
+                periodType = periodType,
+                universityId = universityId,
+                facultyId = effectiveFacultyId
             )
         }
 
@@ -515,6 +504,22 @@ class ImportRepository internal constructor(
     )
 
     suspend fun clearRemoteCache(context: Context) = remoteCache.clearRemoteCache(context)
+
+    internal suspend fun cacheDownloadedSchedule(
+        context: Context,
+        download: RemoteScheduleFetcher.FlatScheduleDownload,
+        semester: Int,
+        periodType: PeriodType = PeriodType.SEMESTERS,
+        universityId: String? = null,
+        facultyId: String? = null
+    ) = remoteCache.cacheDownloadedSchedule(
+        context = context,
+        download = download,
+        semester = semester,
+        periodType = periodType,
+        universityId = universityId,
+        facultyId = facultyId
+    )
 
     suspend fun cacheRemoteSlots(
         context: Context,

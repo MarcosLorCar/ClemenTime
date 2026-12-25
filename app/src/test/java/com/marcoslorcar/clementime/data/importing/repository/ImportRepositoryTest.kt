@@ -455,6 +455,178 @@ class ImportRepositoryTest {
     }
 
     @Test
+    fun cacheDownloadedScheduleInDir_writesScopedKeyAndRoundTripsLookup() = runTest {
+        val tempDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_scoped_test").toFile()
+        try {
+            val cache = RemoteScheduleCache(Json)
+            val rawJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"09:00","hora_fin":"10:30","asignatura":"Sistemas Operativos","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
+            val download = RemoteScheduleFetcher.FlatScheduleDownload(
+                summary = RemoteScheduleSummary(
+                    id = "1C",
+                    title = "1st Semester",
+                    description = "ESI 1C",
+                    path = "uclm/esi/1C.json",
+                    hash = rawJson.sha256(),
+                    updatedTime = "2026-09-01T10:00:00Z"
+                ),
+                url = "https://example.test/dist/uclm/esi/1C.json",
+                rawJson = rawJson,
+                slots = Json.decodeFromString(rawJson)
+            )
+
+            cache.cacheDownloadedScheduleInDir(
+                cacheDir = tempDir,
+                download = download,
+                semester = 1,
+                periodType = com.marcoslorcar.clementime.data.PeriodType.SEMESTERS,
+                universityId = "uclm",
+                facultyId = "esi",
+                nowMillis = 12345L
+            )
+
+            val metadata = cache.readCacheMetadataInDir(tempDir).single()
+            assertEquals("uclm_esi_1C", metadata.id)
+            assertEquals("1st Semester", metadata.title)
+            assertEquals("ESI 1C", metadata.description)
+            assertEquals("https://example.test/dist/uclm/esi/1C.json", metadata.remotePath)
+            assertEquals("2026-09-01T10:00:00Z", metadata.updatedTime)
+            assertEquals("uclm", metadata.universityId)
+            assertEquals("esi", metadata.facultyId)
+            assertEquals("1C", metadata.termId)
+            assertEquals(rawJson.sha256(), metadata.hash)
+            assertEquals(12345L, metadata.lastUsed)
+            assertTrue(java.io.File(tempDir, "cache_uclm_esi_1C.json").exists())
+
+            val cachedSlots = cache.getCachedRemoteSlotsForSemesterInDir(
+                cacheDir = tempDir,
+                semester = 1,
+                universityId = "uclm",
+                facultyId = "esi",
+                periodType = com.marcoslorcar.clementime.data.PeriodType.SEMESTERS
+            )
+            assertEquals(1, cachedSlots.size)
+            assertEquals("SO", cachedSlots.single().codigo)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cacheDownloadedScheduleInDir_fallsBackToUnscopedKeyAndNullIdsWhenIdentifiersBlank() = runTest {
+        val tempDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_blank_ids_test").toFile()
+        try {
+            val cache = RemoteScheduleCache(Json)
+            val rawJson = """[{"cuatrimestre":"2C","dia":"Martes","hora_inicio":"10:00","hora_fin":"11:30","asignatura":"Redes","codigo":"RED","tipo":"teoría","grupo":"2A"}]"""
+            val download = RemoteScheduleFetcher.FlatScheduleDownload(
+                summary = RemoteScheduleSummary(
+                    id = "2C",
+                    title = "2nd Semester",
+                    path = "2C.json",
+                    hash = rawJson.sha256()
+                ),
+                url = "https://example.test/dist/2C.json",
+                rawJson = rawJson,
+                slots = Json.decodeFromString(rawJson)
+            )
+
+            cache.cacheDownloadedScheduleInDir(
+                cacheDir = tempDir,
+                download = download,
+                semester = 2,
+                universityId = "   ",
+                facultyId = "esi",
+                nowMillis = 2000L
+            )
+
+            val partialMetadata = cache.readCacheMetadataInDir(tempDir).single()
+            assertEquals("2C", partialMetadata.id)
+            assertNull(partialMetadata.universityId)
+            assertEquals("esi", partialMetadata.facultyId)
+            assertEquals("2C", partialMetadata.termId)
+            assertTrue(java.io.File(tempDir, "cache_2C.json").exists())
+
+            val blankDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_both_blank_test").toFile()
+            try {
+                cache.cacheDownloadedScheduleInDir(
+                    cacheDir = blankDir,
+                    download = download,
+                    semester = 2,
+                    universityId = "",
+                    facultyId = "  ",
+                    nowMillis = 4000L
+                )
+                val bothBlankMetadata = cache.readCacheMetadataInDir(blankDir).single()
+                assertEquals("2C", bothBlankMetadata.id)
+                assertNull(bothBlankMetadata.universityId)
+                assertNull(bothBlankMetadata.facultyId)
+                assertEquals("2C", bothBlankMetadata.termId)
+
+                val cachedSlots = cache.getCachedRemoteSlotsForSemesterInDir(
+                    cacheDir = blankDir,
+                    semester = 2,
+                    universityId = null,
+                    facultyId = null
+                )
+                assertEquals(1, cachedSlots.size)
+                assertEquals("RED", cachedSlots.single().codigo)
+            } finally {
+                blankDir.deleteRecursively()
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cacheDownloadedScheduleInDir_formatsTermCodeWhenSummaryIdIsBlankAndRoundTrips() = runTest {
+        val tempDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_blank_term_test").toFile()
+        try {
+            val cache = RemoteScheduleCache(Json)
+            val rawJson = """[{"cuatrimestre":"3T","dia":"Miércoles","hora_inicio":"11:00","hora_fin":"12:30","asignatura":"Optativa III","codigo":"OPT3","tipo":"teoría","grupo":"1A"}]"""
+            val download = RemoteScheduleFetcher.FlatScheduleDownload(
+                summary = RemoteScheduleSummary(
+                    id = "   ",
+                    title = "3rd Trimester",
+                    path = "uni/fac/3T.json",
+                    hash = rawJson.sha256()
+                ),
+                url = "https://example.test/dist/uni/fac/3T.json",
+                rawJson = rawJson,
+                slots = Json.decodeFromString(rawJson)
+            )
+
+            cache.cacheDownloadedScheduleInDir(
+                cacheDir = tempDir,
+                download = download,
+                semester = 3,
+                periodType = com.marcoslorcar.clementime.data.PeriodType.TRIMESTERS,
+                universityId = "uni",
+                facultyId = "fac",
+                nowMillis = 5000L
+            )
+
+            val metadata = cache.readCacheMetadataInDir(tempDir).single()
+            assertEquals("uni_fac_3T", metadata.id)
+            assertEquals("3T", metadata.termId)
+            assertEquals("uni", metadata.universityId)
+            assertEquals("fac", metadata.facultyId)
+            assertTrue(java.io.File(tempDir, "cache_uni_fac_3T.json").exists())
+
+            val cachedSlots = cache.getCachedRemoteSlotsForSemesterInDir(
+                cacheDir = tempDir,
+                semester = 3,
+                universityId = "uni",
+                facultyId = "fac",
+                periodType = com.marcoslorcar.clementime.data.PeriodType.TRIMESTERS
+            )
+            assertEquals(1, cachedSlots.size)
+            assertEquals("OPT3", cachedSlots.single().codigo)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun getCachedRemoteSlotsForSemesterInDir_resolvesTrimesterAndCustomTermCodesWithoutMetadata() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_term_cache_test").toFile()
         try {
