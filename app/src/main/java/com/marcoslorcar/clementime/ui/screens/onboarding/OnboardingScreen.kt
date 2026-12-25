@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,9 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -44,8 +40,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,9 +58,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marcoslorcar.clementime.R
-import com.marcoslorcar.clementime.ui.components.AppSkeletonPreview
-import com.marcoslorcar.clementime.ui.theme.getThemeColorScheme
-import com.marcoslorcar.clementime.utils.fadingEdges
+import com.marcoslorcar.clementime.ui.components.ThemePickerCarousel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -214,8 +206,6 @@ fun ThemePage(
     onThemeModeSelected: (String) -> Unit,
     onColorThemeSelected: (String) -> Unit
 ) {
-    val context = LocalContext.current
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -279,44 +269,11 @@ fun ThemePage(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        val themes = listOf(
-            "clementine" to stringResource(R.string.theme_clementine),
-            "blueberry" to stringResource(R.string.theme_blueberry),
-            "matcha" to stringResource(R.string.theme_matcha),
-            "espresso" to stringResource(R.string.theme_espresso),
-            "grape" to stringResource(R.string.theme_grape)
+        ThemePickerCarousel(
+            themeMode = themeMode,
+            selectedTheme = selectedTheme,
+            onThemeSelected = onColorThemeSelected
         )
-
-        val themeListState = rememberLazyListState()
-        LazyRow(
-            state = themeListState,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(horizontal = 4.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .fadingEdges(themeListState, horizontal = true)
-        ) {
-            items(themes) { (id, name) ->
-                val systemIsDark = androidx.compose.foundation.isSystemInDarkTheme()
-                val isPreviewDark = when (themeMode) {
-                    "dark" -> true
-                    "light" -> false
-                    else -> systemIsDark
-                }
-                val previewColorScheme = if (id == "clementine" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    if (isPreviewDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-                } else {
-                    getThemeColorScheme(id, isPreviewDark)
-                }
-
-                AppSkeletonPreview(
-                    name = name,
-                    colorScheme = previewColorScheme,
-                    isSelected = selectedTheme == id,
-                    onClick = { onColorThemeSelected(id) }
-                )
-            }
-        }
     }
 }
 
