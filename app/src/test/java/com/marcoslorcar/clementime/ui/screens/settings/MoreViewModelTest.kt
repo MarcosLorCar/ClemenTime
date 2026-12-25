@@ -195,6 +195,58 @@ class MoreViewModelTest {
         assertTrue(ics.contains("SUMMARY:Period 2"))
         assertTrue(ics.contains("SUMMARY:Period 3"))
     }
+
+    @Test
+    fun subjectCountsBySemesterFlow_usesTargetedQueryAndIgnoresSlotOnlyWrites() = runTest {
+        val subject1 = Subject(1L, "S1", "Sub 1", 0, isActive = true, semester = 1)
+        val subject2 = Subject(2L, "S2", "Sub 2", 0, isActive = false, semester = 2)
+        val slot1 = ClassSlot(10L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0))
+        fakeDao = FakeScheduleDao(
+            listOf(
+                SubjectWithSlots(subject1, listOf(slot1)),
+                SubjectWithSlots(subject2, emptyList())
+            )
+        )
+        importRepository = ImportRepository(dao = fakeDao)
+        val viewModel = MoreViewModel(
+            settingsRepository = fakeSettings,
+            scheduleDao = fakeDao,
+            jsonScheduleParser = JsonScheduleParser(),
+            importRepository = importRepository,
+            context = null
+        )
+
+        val countEmissions = mutableListOf<Map<Int, Int>>()
+        val countsJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.subjectCountsBySemesterFlow.collect { countEmissions.add(it) }
+        }
+        val uiJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect {}
+        }
+
+        advanceUntilIdle()
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, fakeDao.observeSubjectCountsBySemesterCalls)
+        assertEquals(listOf(mapOf(1 to 1, 2 to 1)), countEmissions)
+        assertEquals(mapOf(1 to 1, 2 to 1), viewModel.uiState.value.subjectCountsBySemester)
+
+        // Slot-only writes must emit zero redundant updates to subjectCountsBySemesterFlow.
+        fakeDao.updateSlot(slot1.copy(startTime = LocalTime.of(8, 30), endTime = LocalTime.of(10, 30)))
+        fakeDao.deleteSlotById(slot1.id)
+        advanceUntilIdle()
+        assertEquals(1, countEmissions.size)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+
+        // Subject writes update counts accurately.
+        fakeDao.insertSubject(Subject(3L, "S3", "Sub 3", 0, isActive = true, semester = 2))
+        advanceUntilIdle()
+        assertEquals(listOf(mapOf(1 to 1, 2 to 1), mapOf(1 to 1, 2 to 2)), countEmissions)
+        assertEquals(mapOf(1 to 1, 2 to 2), viewModel.uiState.value.subjectCountsBySemester)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+
+        countsJob.cancel()
+        uiJob.cancel()
+    }
 }
 
 private class FakeSettingsRepositoryForMore : SettingsRepository(context = null) {
