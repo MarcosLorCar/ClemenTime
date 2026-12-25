@@ -15,6 +15,7 @@ import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -89,7 +90,7 @@ open class SettingsRepository private constructor(
         defaultValue: T,
         mapper: (Preferences) -> T
     ): Flow<T> = try {
-        settingsStore()?.data?.map(mapper) ?: flowOf(defaultValue)
+        settingsStore()?.data?.map(mapper)?.distinctUntilChanged() ?: flowOf(defaultValue)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -115,55 +116,55 @@ open class SettingsRepository private constructor(
         editPreferences { preferences -> preferences[key] = value }
     }
 
-    open val themeFlow: Flow<String>
+    val themeFlow: Flow<String>
         get() = readPreference(themeKey, "system")
 
-    open val scrollableTabsFlow: Flow<Boolean>
+    val scrollableTabsFlow: Flow<Boolean>
         get() = readPreference(scrollableTabsKey, false)
 
-    open val showNowLineFlow: Flow<Boolean>
+    val showNowLineFlow: Flow<Boolean>
         get() = readPreference(showNowLineKey, true)
 
-    open val nowLineStyleFlow: Flow<String>
+    val nowLineStyleFlow: Flow<String>
         get() = readPreference(nowLineStyleKey, "discrete")
 
-    open val highContrastFlow: Flow<Boolean>
+    val highContrastFlow: Flow<Boolean>
         get() = readPreference(highContrastKey, false)
 
-    open val selectedThemeFlow: Flow<String>
+    val selectedThemeFlow: Flow<String>
         get() = readPreference(selectedThemeKey, "clementine")
 
-    open val githubRepoBaseUrlFlow: Flow<String>
+    val githubRepoBaseUrlFlow: Flow<String>
         get() = readPreference(githubRepoBaseUrlKey, DEFAULT_GITHUB_REPO_BASE_URL)
 
-    open val isOnboardingCompletedFlow: Flow<Boolean>
+    val isOnboardingCompletedFlow: Flow<Boolean>
         get() = readPreference(isOnboardingCompletedKey, false)
 
-    open val onboardingTooltipsEnabledFlow: Flow<Boolean>
+    val onboardingTooltipsEnabledFlow: Flow<Boolean>
         get() = readPreference(onboardingTooltipsEnabledKey, true)
 
-    open val hasSeenImportConflictTooltipFlow: Flow<Boolean>
+    val hasSeenImportConflictTooltipFlow: Flow<Boolean>
         get() = readPreference(hasSeenImportConflictTooltipKey, false)
 
-    open val hasSeenOptimizerTooltipFlow: Flow<Boolean>
+    val hasSeenOptimizerTooltipFlow: Flow<Boolean>
         get() = readPreference(hasSeenOptimizerTooltipKey, false)
 
-    open val hasSeenResolverPrioritiesTooltipFlow: Flow<Boolean>
+    val hasSeenResolverPrioritiesTooltipFlow: Flow<Boolean>
         get() = readPreference(hasSeenResolverPrioritiesTooltipKey, false)
 
-    open val hasSeenResolverApplyTooltipFlow: Flow<Boolean>
+    val hasSeenResolverApplyTooltipFlow: Flow<Boolean>
         get() = readPreference(hasSeenResolverApplyTooltipKey, false)
 
-    open val hasSeenImportPreviewTooltipFlow: Flow<Boolean>
+    val hasSeenImportPreviewTooltipFlow: Flow<Boolean>
         get() = readPreference(hasSeenImportPreviewTooltipKey, false)
 
-    open val hasSeenLabSelectionTooltipFlow: Flow<Boolean>
+    val hasSeenLabSelectionTooltipFlow: Flow<Boolean>
         get() = readPreference(hasSeenLabSelectionTooltipKey, false)
 
-    open val currentSemesterFlow: Flow<Int>
+    val currentSemesterFlow: Flow<Int>
         get() = readPreference(currentSemesterKey, 1)
 
-    open val periodConfigFlow: Flow<PeriodConfig>
+    val periodConfigFlow: Flow<PeriodConfig>
         get() = readPreference(PeriodConfig.DEFAULT) { preferences ->
             val type = preferences[periodTypeKey]?.let { raw ->
                 runCatching { PeriodType.valueOf(raw) }.getOrNull()
@@ -172,25 +173,25 @@ open class SettingsRepository private constructor(
             PeriodConfig.normalized(type, count)
         }
 
-    open val hasManuallyChangedSemesterFlow: Flow<Boolean>
+    val hasManuallyChangedSemesterFlow: Flow<Boolean>
         get() = readPreference(hasManuallyChangedSemesterKey, false)
 
-    open val wasSemesterAutoChangedFlow: Flow<Boolean>
+    val wasSemesterAutoChangedFlow: Flow<Boolean>
         get() = readPreference(wasSemesterAutoChangedKey, false)
 
-    open val dayStartHourFlow: Flow<Int>
+    val dayStartHourFlow: Flow<Int>
         get() = readPreference(dayStartHourKey, 8)
 
-    open val dayStartMinuteFlow: Flow<Int>
+    val dayStartMinuteFlow: Flow<Int>
         get() = readPreference(dayStartMinuteKey, 30)
 
-    open val dayEndHourFlow: Flow<Int>
+    val dayEndHourFlow: Flow<Int>
         get() = readPreference(dayEndHourKey, 21)
 
-    open val dayEndMinuteFlow: Flow<Int>
+    val dayEndMinuteFlow: Flow<Int>
         get() = readPreference(dayEndMinuteKey, 30)
 
-    open fun getLastKnownScheduleHashFlow(semester: Int): Flow<String> =
+    fun getLastKnownScheduleHashFlow(semester: Int): Flow<String> =
         readPreference(lastKnownScheduleHashKey(semester), "")
 
     /**
@@ -199,27 +200,27 @@ open class SettingsRepository private constructor(
      * ignored: the diff sheet re-runs the sync to repopulate itself, so marking a version
      * "seen" on notify would leave the sheet empty when the user taps through.
      */
-    open fun getLastNotifiedScheduleHashFlow(semester: Int): Flow<String> =
+    fun getLastNotifiedScheduleHashFlow(semester: Int): Flow<String> =
         readPreference(lastNotifiedScheduleHashKey(semester), "")
 
-    open val lastScheduleSyncTimestampFlow: Flow<Long>
+    val lastScheduleSyncTimestampFlow: Flow<Long>
         get() = readPreference(lastScheduleSyncTimestampKey, 0L)
 
-    open suspend fun setThemeMode(theme: String) = writePreference(themeKey, theme)
+    suspend fun setThemeMode(theme: String) = writePreference(themeKey, theme)
 
-    open suspend fun setGithubRepoBaseUrl(baseUrl: String) = writePreference(githubRepoBaseUrlKey, baseUrl)
+    suspend fun setGithubRepoBaseUrl(baseUrl: String) = writePreference(githubRepoBaseUrlKey, baseUrl)
 
-    open suspend fun setScrollableTabs(scrollable: Boolean) = writePreference(scrollableTabsKey, scrollable)
+    suspend fun setScrollableTabs(scrollable: Boolean) = writePreference(scrollableTabsKey, scrollable)
 
-    open suspend fun setShowNowLine(show: Boolean) = writePreference(showNowLineKey, show)
+    suspend fun setShowNowLine(show: Boolean) = writePreference(showNowLineKey, show)
 
-    open suspend fun setNowLineStyle(style: String) = writePreference(nowLineStyleKey, style)
+    suspend fun setNowLineStyle(style: String) = writePreference(nowLineStyleKey, style)
 
-    open suspend fun setHighContrast(enabled: Boolean) = writePreference(highContrastKey, enabled)
+    suspend fun setHighContrast(enabled: Boolean) = writePreference(highContrastKey, enabled)
 
-    open suspend fun setSelectedTheme(theme: String) = writePreference(selectedThemeKey, theme)
+    suspend fun setSelectedTheme(theme: String) = writePreference(selectedThemeKey, theme)
 
-    open suspend fun setOnboardingCompleted(completed: Boolean) = editPreferences { prefs ->
+    suspend fun setOnboardingCompleted(completed: Boolean) = editPreferences { prefs ->
         prefs[isOnboardingCompletedKey] = completed
         // New installations have just seen onboarding. Existing users lack this marker on upgrade.
         if (completed) prefs[seenWhatsNewKey] = WHATS_NEW_ID
@@ -242,25 +243,25 @@ open class SettingsRepository private constructor(
 
     suspend fun markExamCalendarHintSeen() = writePreference(seenExamCalendarHintKey, true)
 
-    open suspend fun setOnboardingTooltipsEnabled(enabled: Boolean) =
+    suspend fun setOnboardingTooltipsEnabled(enabled: Boolean) =
         writePreference(onboardingTooltipsEnabledKey, enabled)
 
-    open suspend fun setHasSeenImportConflictTooltip(seen: Boolean) =
+    suspend fun setHasSeenImportConflictTooltip(seen: Boolean) =
         writePreference(hasSeenImportConflictTooltipKey, seen)
 
-    open suspend fun setHasSeenOptimizerTooltip(seen: Boolean) =
+    suspend fun setHasSeenOptimizerTooltip(seen: Boolean) =
         writePreference(hasSeenOptimizerTooltipKey, seen)
 
-    open suspend fun setHasSeenResolverPrioritiesTooltip(seen: Boolean) =
+    suspend fun setHasSeenResolverPrioritiesTooltip(seen: Boolean) =
         writePreference(hasSeenResolverPrioritiesTooltipKey, seen)
 
-    open suspend fun setHasSeenResolverApplyTooltip(seen: Boolean) =
+    suspend fun setHasSeenResolverApplyTooltip(seen: Boolean) =
         writePreference(hasSeenResolverApplyTooltipKey, seen)
 
-    open suspend fun setHasSeenImportPreviewTooltip(seen: Boolean) =
+    suspend fun setHasSeenImportPreviewTooltip(seen: Boolean) =
         writePreference(hasSeenImportPreviewTooltipKey, seen)
 
-    open suspend fun setHasSeenLabSelectionTooltip(seen: Boolean) =
+    suspend fun setHasSeenLabSelectionTooltip(seen: Boolean) =
         writePreference(hasSeenLabSelectionTooltipKey, seen)
 
     open suspend fun setCurrentSemester(semester: Int) = writePreference(currentSemesterKey, semester)
@@ -277,18 +278,18 @@ open class SettingsRepository private constructor(
         }
     }
 
-    open suspend fun setHasManuallyChangedSemester(hasChanged: Boolean) =
+    suspend fun setHasManuallyChangedSemester(hasChanged: Boolean) =
         writePreference(hasManuallyChangedSemesterKey, hasChanged)
 
-    open suspend fun setWasSemesterAutoChanged(autoChanged: Boolean) =
+    suspend fun setWasSemesterAutoChanged(autoChanged: Boolean) =
         writePreference(wasSemesterAutoChangedKey, autoChanged)
 
-    open suspend fun setDayStartTime(hour: Int, minute: Int) = editPreferences { preferences ->
+    suspend fun setDayStartTime(hour: Int, minute: Int) = editPreferences { preferences ->
         preferences[dayStartHourKey] = hour
         preferences[dayStartMinuteKey] = minute
     }
 
-    open suspend fun setDayEndTime(hour: Int, minute: Int) = editPreferences { preferences ->
+    suspend fun setDayEndTime(hour: Int, minute: Int) = editPreferences { preferences ->
         preferences[dayEndHourKey] = hour
         preferences[dayEndMinuteKey] = minute
     }
@@ -306,7 +307,7 @@ open class SettingsRepository private constructor(
         }
     }
 
-    open suspend fun resetOnboardingAndTooltips() = editPreferences { preferences ->
+    suspend fun resetOnboardingAndTooltips() = editPreferences { preferences ->
         preferences.remove(isOnboardingCompletedKey)
         preferences.remove(onboardingTooltipsEnabledKey)
         preferences.remove(seenExamCalendarHintKey)
@@ -321,12 +322,12 @@ open class SettingsRepository private constructor(
     open suspend fun setLastKnownScheduleHash(semester: Int, hash: String) =
         writePreference(lastKnownScheduleHashKey(semester), hash)
 
-    open val lastKnownExamsHashFlow: Flow<String>
+    val lastKnownExamsHashFlow: Flow<String>
         get() = readPreference(lastKnownExamsHashKey, "")
 
     suspend fun getLastKnownExamsHash(): String = lastKnownExamsHashFlow.first()
 
-    open suspend fun setLastKnownExamsHash(hash: String) = editPreferences { preferences ->
+    suspend fun setLastKnownExamsHash(hash: String) = editPreferences { preferences ->
         preferences[lastKnownExamsHashKey] = hash
         preferences.remove(examsImportNeedsSyncKey)
     }
@@ -334,10 +335,10 @@ open class SettingsRepository private constructor(
     internal val examsImportNeedsSyncFlow: Flow<Boolean>
         get() = readPreference(examsImportNeedsSyncKey, false)
 
-    open val selectedExamConvocatoriaFlow: Flow<String?>
+    val selectedExamConvocatoriaFlow: Flow<String?>
         get() = readPreference<String?>(null) { preferences -> preferences[selectedExamConvocatoriaKey] }
 
-    open suspend fun setSelectedExamConvocatoria(convocatoria: String) =
+    suspend fun setSelectedExamConvocatoria(convocatoria: String) =
         writePreference(selectedExamConvocatoriaKey, convocatoria)
 
     internal suspend fun getLinkedExamFaculty(): RemoteImportFaculty =
@@ -356,13 +357,13 @@ open class SettingsRepository private constructor(
         }
     }
 
-    open suspend fun setLastNotifiedScheduleHash(semester: Int, hash: String) =
+    suspend fun setLastNotifiedScheduleHash(semester: Int, hash: String) =
         writePreference(lastNotifiedScheduleHashKey(semester), hash)
 
-    open suspend fun setLastScheduleSyncTimestamp(timestamp: Long) =
+    suspend fun setLastScheduleSyncTimestamp(timestamp: Long) =
         writePreference(lastScheduleSyncTimestampKey, timestamp)
 
-    open val selectedUniversityIdFlow: Flow<String>
+    val selectedUniversityIdFlow: Flow<String>
         get() = readPreference("") { preferences ->
             resolveSelectedUniversityId(
                 storedUniversityId = preferences[selectedUniversityIdKey],
@@ -371,7 +372,7 @@ open class SettingsRepository private constructor(
             )
         }
 
-    open val selectedFacultyIdFlow: Flow<String>
+    val selectedFacultyIdFlow: Flow<String>
         get() = readPreference("") { preferences ->
             resolveSelectedFacultyId(
                 storedFacultyId = preferences[selectedFacultyIdKey],
@@ -380,7 +381,7 @@ open class SettingsRepository private constructor(
             )
         }
 
-    open val selectedUniversityNameFlow: Flow<String>
+    val selectedUniversityNameFlow: Flow<String>
         get() = readPreference("") { preferences ->
             val storedName = preferences[selectedUniversityNameKey]
             if (!storedName.isNullOrBlank()) {
@@ -400,7 +401,7 @@ open class SettingsRepository private constructor(
             }
         }
 
-    open val selectedFacultyNameFlow: Flow<String>
+    val selectedFacultyNameFlow: Flow<String>
         get() = readPreference("") { preferences ->
             val storedName = preferences[selectedFacultyNameKey]
             if (!storedName.isNullOrBlank()) {
@@ -420,7 +421,7 @@ open class SettingsRepository private constructor(
             }
         }
 
-    open val selectedFcmTopicPrefixFlow: Flow<String>
+    val selectedFcmTopicPrefixFlow: Flow<String>
         get() = readPreference(selectedFcmTopicPrefixKey, "")
 
     open suspend fun setSelectedFaculty(
@@ -483,7 +484,7 @@ open class SettingsRepository private constructor(
         }
     }
 
-    open val syncModeFlow: Flow<SyncMode>
+    val syncModeFlow: Flow<SyncMode>
         get() = readPreference(SyncMode.ONLINE) { preferences ->
             resolveLegacySyncMode(
                 rawSyncMode = preferences[syncModeKey],
@@ -492,12 +493,12 @@ open class SettingsRepository private constructor(
             )
         }
 
-    open suspend fun setSyncMode(mode: SyncMode) = writePreference(syncModeKey, mode.name)
+    suspend fun setSyncMode(mode: SyncMode) = writePreference(syncModeKey, mode.name)
 
-    open val subscribedFcmTopicFlow: Flow<String?>
+    val subscribedFcmTopicFlow: Flow<String?>
         get() = readPreference<String?>(null) { preferences -> preferences[subscribedFcmTopicKey] }
 
-    open suspend fun setSubscribedFcmTopic(topic: String?) = editPreferences { preferences ->
+    suspend fun setSubscribedFcmTopic(topic: String?) = editPreferences { preferences ->
         if (topic.isNullOrBlank()) {
             preferences.remove(subscribedFcmTopicKey)
         } else {
@@ -505,7 +506,7 @@ open class SettingsRepository private constructor(
         }
     }
 
-    open fun getLastRemoteSubjectHashesFlow(semester: Int): Flow<Map<String, String>> =
+    fun getLastRemoteSubjectHashesFlow(semester: Int): Flow<Map<String, String>> =
         readPreference(emptyMap()) { preferences ->
             val raw = preferences[lastRemoteSubjectHashesKey(semester)]
             if (raw.isNullOrBlank()) {
@@ -515,7 +516,7 @@ open class SettingsRepository private constructor(
             }
         }
 
-    open suspend fun setLastRemoteSubjectHashes(semester: Int, hashes: Map<String, String>) {
+    suspend fun setLastRemoteSubjectHashes(semester: Int, hashes: Map<String, String>) {
         if (hashes.isEmpty()) return
         editPreferences { preferences ->
             val key = lastRemoteSubjectHashesKey(semester)

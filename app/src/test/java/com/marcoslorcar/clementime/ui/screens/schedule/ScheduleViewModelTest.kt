@@ -8,13 +8,14 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -60,7 +61,7 @@ class ScheduleViewModelTest {
                 SubjectWithSlots(inactive, emptyList())
             )
         )
-        val settings = ScheduleSettingsFake()
+        val settings = scheduleSettings()
         val viewModel = ScheduleViewModel(dao, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
 
@@ -68,7 +69,7 @@ class ScheduleViewModelTest {
         val state = viewModel.uiState.value
         assertFalse(state.isLoading)
         assertEquals(3, state.selectedSemester)
-        assertEquals(settings.periodConfigFlow.value, state.periodConfig)
+        assertEquals(settings.periodConfigFlow.first(), state.periodConfig)
         assertEquals(listOf(SubjectWithSlots(subject, listOf(theory, selectedLab))), state.subjectsWithSlots)
         assertTrue(state.hasOverlaps)
         assertTrue(state.hasAnySubjects)
@@ -110,12 +111,10 @@ class ScheduleViewModelTest {
             startTime = LocalTime.of(20, 30), endTime = LocalTime.of(22, 0)
         )
         val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, listOf(earlySlot, lateSlot))))
-        val settings = ScheduleSettingsFake().apply {
-            currentSemesterFlow.value = 1
-            dayStartHourFlow.value = 8
-            dayStartMinuteFlow.value = 30
-            dayEndHourFlow.value = 21
-            dayEndMinuteFlow.value = 30
+        val settings = scheduleSettings {
+            setCurrentSemester(1)
+            setDayStartTime(8, 30)
+            setDayEndTime(21, 30)
         }
         val viewModel = ScheduleViewModel(dao, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -128,10 +127,10 @@ class ScheduleViewModelTest {
         // Deleting the late slot fits persisted bounds tightly back to 08:15..09:45.
         viewModel.deleteSlot(lateSlot.id)
         advanceUntilIdle()
-        assertEquals(8, settings.dayStartHourFlow.value)
-        assertEquals(15, settings.dayStartMinuteFlow.value)
-        assertEquals(9, settings.dayEndHourFlow.value)
-        assertEquals(45, settings.dayEndMinuteFlow.value)
+        assertEquals(8, settings.dayStartHourFlow.first())
+        assertEquals(15, settings.dayStartMinuteFlow.first())
+        assertEquals(9, settings.dayEndHourFlow.first())
+        assertEquals(45, settings.dayEndMinuteFlow.first())
         assertEquals(0, dao.getAllSubjectsWithSlotsCalls)
         assertEquals(1, dao.getActiveVisibleSlotTimeBoundsCalls)
 
@@ -147,10 +146,10 @@ class ScheduleViewModelTest {
             )
         )
         advanceUntilIdle()
-        assertEquals(7, settings.dayStartHourFlow.value)
-        assertEquals(30, settings.dayStartMinuteFlow.value)
-        assertEquals(11, settings.dayEndHourFlow.value)
-        assertEquals(15, settings.dayEndMinuteFlow.value)
+        assertEquals(7, settings.dayStartHourFlow.first())
+        assertEquals(30, settings.dayStartMinuteFlow.first())
+        assertEquals(11, settings.dayEndHourFlow.first())
+        assertEquals(15, settings.dayEndMinuteFlow.first())
         assertEquals(0, dao.getAllSubjectsWithSlotsCalls)
         assertEquals(2, dao.getActiveVisibleSlotTimeBoundsCalls)
     }
@@ -171,9 +170,9 @@ class ScheduleViewModelTest {
                 SubjectWithSlots(inactiveSem1, emptyList())
             )
         )
-        val settings = ScheduleSettingsFake().apply {
-            wasSemesterAutoChangedFlow.value = false
-            hasManuallyChangedSemesterFlow.value = false
+        val settings = scheduleSettings {
+            setWasSemesterAutoChanged(false)
+            setHasManuallyChangedSemester(false)
         }
         val viewModel = ScheduleViewModel(dao, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -210,8 +209,8 @@ class ScheduleViewModelTest {
         )
         val otherLab = lab.copy(id = 3, labGroupName = "L2")
         val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, listOf(theory, lab, otherLab))))
-        val settings = ScheduleSettingsFake().apply {
-            currentSemesterFlow.value = 1
+        val settings = scheduleSettings {
+            setCurrentSemester(1)
         }
         val viewModel = ScheduleViewModel(dao, settings)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -259,8 +258,8 @@ class ScheduleViewModelTest {
                 return if (semester == 2) base.onStart { releaseSem2Query.await() } else base
             }
         }
-        val settings = ScheduleSettingsFake().apply {
-            currentSemesterFlow.value = 1
+        val settings = scheduleSettings {
+            setCurrentSemester(1)
         }
         val viewModel = ScheduleViewModel(delayedDao, settings)
         val observedStates = mutableListOf<ScheduleUiState>()
@@ -411,41 +410,20 @@ class ScheduleViewModelTest {
     }
 }
 
-private class ScheduleSettingsFake : SettingsRepository(context = null) {
-    override val currentSemesterFlow = MutableStateFlow(8)
-    override val periodConfigFlow = MutableStateFlow(PeriodConfig.normalized(PeriodType.TRIMESTERS, 3))
-    override val hasManuallyChangedSemesterFlow = MutableStateFlow(false)
-    override val wasSemesterAutoChangedFlow = MutableStateFlow(true)
-    override val scrollableTabsFlow = MutableStateFlow(true)
-    override val showNowLineFlow = MutableStateFlow(false)
-    override val nowLineStyleFlow = MutableStateFlow("obvious")
-    override val highContrastFlow = MutableStateFlow(true)
-    override val onboardingTooltipsEnabledFlow = MutableStateFlow(false)
-    override val hasSeenOptimizerTooltipFlow = MutableStateFlow(true)
-    override val dayStartHourFlow = MutableStateFlow(7)
-    override val dayStartMinuteFlow = MutableStateFlow(15)
-    override val dayEndHourFlow = MutableStateFlow(20)
-    override val dayEndMinuteFlow = MutableStateFlow(45)
-
-    override suspend fun setCurrentSemester(semester: Int) {
-        currentSemesterFlow.value = semester
-    }
-
-    override suspend fun setHasManuallyChangedSemester(hasChanged: Boolean) {
-        hasManuallyChangedSemesterFlow.value = hasChanged
-    }
-
-    override suspend fun setWasSemesterAutoChanged(autoChanged: Boolean) {
-        wasSemesterAutoChangedFlow.value = autoChanged
-    }
-
-    override suspend fun setDayStartTime(hour: Int, minute: Int) {
-        dayStartHourFlow.value = hour
-        dayStartMinuteFlow.value = minute
-    }
-
-    override suspend fun setDayEndTime(hour: Int, minute: Int) {
-        dayEndHourFlow.value = hour
-        dayEndMinuteFlow.value = minute
-    }
+private suspend fun scheduleSettings(
+    seed: suspend SettingsRepository.() -> Unit = {}
+): SettingsRepository = inMemorySettingsRepository {
+    setPeriodConfig(PeriodConfig.normalized(PeriodType.TRIMESTERS, 3))
+    setCurrentSemester(8)
+    setHasManuallyChangedSemester(false)
+    setWasSemesterAutoChanged(true)
+    setScrollableTabs(true)
+    setShowNowLine(false)
+    setNowLineStyle("obvious")
+    setHighContrast(true)
+    setOnboardingTooltipsEnabled(false)
+    setHasSeenOptimizerTooltip(true)
+    setDayStartTime(7, 15)
+    setDayEndTime(20, 45)
+    seed()
 }

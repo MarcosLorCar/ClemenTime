@@ -1,5 +1,7 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.ClassSlot
@@ -9,13 +11,14 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.InMemoryPreferences
+import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.utils.AttachmentInspector
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -38,13 +41,13 @@ class AddEditSubjectViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var fakeDao: FakeScheduleDao
-    private lateinit var fakeSettingsRepository: com.marcoslorcar.clementime.data.SettingsRepository
+    private lateinit var fakeSettingsRepository: SettingsRepository
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         fakeDao = FakeScheduleDao()
-        fakeSettingsRepository = com.marcoslorcar.clementime.data.SettingsRepository(context = null)
+        fakeSettingsRepository = inMemorySettingsRepository()
     }
 
     @After
@@ -295,17 +298,18 @@ class AddEditSubjectViewModelTest {
 
     @Test
     fun dayStartAndEndTime_observedFromSettings() = runTest {
-        val settings = FakeSettingsRepository()
+        val settings = inMemorySettingsRepository {
+            setDayStartTime(9, 0)
+            setDayEndTime(20, 0)
+        }
         val viewModel = AddEditSubjectViewModel(SavedStateHandle(), fakeDao, settings)
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(LocalTime.of(9, 0), viewModel.uiState.value.dayStartTime)
         assertEquals(LocalTime.of(20, 0), viewModel.uiState.value.dayEndTime)
 
-        settings.startHourFlow.value = 8
-        settings.startMinuteFlow.value = 15
-        settings.endHourFlow.value = 21
-        settings.endMinuteFlow.value = 45
+        settings.setDayStartTime(8, 15)
+        settings.setDayEndTime(21, 45)
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(LocalTime.of(8, 15), viewModel.uiState.value.dayStartTime)
@@ -313,7 +317,7 @@ class AddEditSubjectViewModelTest {
     }
 
     @Test
-    fun selectLabGroup_inViewMode_updatesOnlySelectedLabGroupAndRefreshesHoursAndWidget() {
+    fun selectLabGroup_inViewMode_updatesOnlySelectedLabGroupAndRefreshesHoursAndWidget() = runTest {
         val subject = Subject(
             id = 1L,
             code = "SO",
@@ -351,7 +355,10 @@ class AddEditSubjectViewModelTest {
             )
         )
         fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, slots)))
-        val settings = TrackingSettingsRepository()
+        val settings = inMemorySettingsRepository {
+            setDayStartTime(8, 30)
+            setDayEndTime(21, 30)
+        }
         var widgetUpdateCalls = 0
 
         val viewModel = AddEditSubjectViewModel(
@@ -373,12 +380,12 @@ class AddEditSubjectViewModelTest {
         assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
         assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
         assertEquals(1, widgetUpdateCalls)
-        assertEquals(13, settings.endHourFlow.value)
-        assertEquals(0, settings.endMinuteFlow.value)
+        assertEquals(13, settings.dayEndHourFlow.first())
+        assertEquals(0, settings.dayEndMinuteFlow.first())
     }
 
     @Test
-    fun updateActive_inViewMode_updatesOnlyActiveStatusAndRefreshesHoursAndWidget() {
+    fun updateActive_inViewMode_updatesOnlyActiveStatusAndRefreshesHoursAndWidget() = runTest {
         val subject1 = Subject(id = 1L, code = "SO", name = "Sistemas", color = 1, isActive = true)
         val subject2 = Subject(id = 2L, code = "BD", name = "Bases", color = 2, isActive = true)
         val slot1 = ClassSlot(
@@ -403,7 +410,10 @@ class AddEditSubjectViewModelTest {
                 SubjectWithSlots(subject2, listOf(slot2))
             )
         )
-        val settings = TrackingSettingsRepository()
+        val settings = inMemorySettingsRepository {
+            setDayStartTime(8, 30)
+            setDayEndTime(21, 30)
+        }
         var widgetUpdateCalls = 0
 
         val viewModel = AddEditSubjectViewModel(
@@ -425,15 +435,20 @@ class AddEditSubjectViewModelTest {
         assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
         assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
         assertEquals(1, widgetUpdateCalls)
-        assertEquals(10, settings.startHourFlow.value)
-        assertEquals(14, settings.endHourFlow.value)
+        assertEquals(10, settings.dayStartHourFlow.first())
+        assertEquals(14, settings.dayEndHourFlow.first())
     }
 
     @Test
-    fun attachmentEdits_inViewMode_useTargetedQueryWithoutHourFitOrWidgetRefresh() {
+    fun attachmentEdits_inViewMode_useTargetedQueryWithoutHourFitOrWidgetRefresh() = runTest {
         val subject = Subject(id = 1L, code = "SO", name = "Sistemas", color = 1, isActive = true)
         fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
-        val settings = TrackingSettingsRepository()
+        val store = CountingPreferencesForAddEdit()
+        val settings = SettingsRepository(store).apply {
+            setDayStartTime(8, 30)
+            setDayEndTime(21, 30)
+        }
+        store.writeCalls = 0
         var widgetUpdateCalls = 0
 
         val viewModel = AddEditSubjectViewModel(
@@ -467,8 +482,7 @@ class AddEditSubjectViewModelTest {
         assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
         assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
         assertEquals(0, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
-        assertEquals(0, settings.setDayStartTimeCalls)
-        assertEquals(0, settings.setDayEndTimeCalls)
+        assertEquals(0, store.writeCalls)
         assertEquals(0, widgetUpdateCalls)
     }
 
@@ -483,13 +497,12 @@ class AddEditSubjectViewModelTest {
             notes = "Initial notes"
         )
         fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
-        val settings = TrackingSettingsRepository()
         var widgetUpdateCalls = 0
 
         val viewModel = AddEditSubjectViewModel(
             SavedStateHandle(mapOf("subjectId" to 1L)),
             fakeDao,
-            settings
+            fakeSettingsRepository
         ).apply { widgetUpdater = { widgetUpdateCalls++ } }
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -522,12 +535,11 @@ class AddEditSubjectViewModelTest {
 
     @Test
     fun viewModeUpdates_withoutPersistedSubjectId_doNotWriteToDao() {
-        val settings = TrackingSettingsRepository()
         var widgetUpdateCalls = 0
         val viewModel = AddEditSubjectViewModel(
             SavedStateHandle(),
             fakeDao,
-            settings
+            fakeSettingsRepository
         ).apply { widgetUpdater = { widgetUpdateCalls++ } }
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -561,13 +573,12 @@ class AddEditSubjectViewModelTest {
             isActive = true
         )
         fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
-        val settings = TrackingSettingsRepository()
         var widgetUpdateCalls = 0
 
         val viewModel = AddEditSubjectViewModel(
             SavedStateHandle(mapOf("subjectId" to 5L)),
             fakeDao,
-            settings
+            fakeSettingsRepository
         ).apply { widgetUpdater = { widgetUpdateCalls++ } }
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -592,7 +603,10 @@ class AddEditSubjectViewModelTest {
 
     @Test
     fun saveSubject_fitsScheduleHoursUsingTimeBoundsQuery() = runTest {
-        val settings = HoursTrackingSettingsForAddEdit()
+        val settings = inMemorySettingsRepository {
+            setDayStartTime(8, 30)
+            setDayEndTime(21, 30)
+        }
         val viewModel = AddEditSubjectViewModel(SavedStateHandle(), fakeDao, settings)
 
         viewModel.updateCode("ALG")
@@ -609,10 +623,10 @@ class AddEditSubjectViewModelTest {
 
         assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
         assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
-        assertEquals(8, settings.dayStartHourFlow.value)
-        assertEquals(0, settings.dayStartMinuteFlow.value)
-        assertEquals(13, settings.dayEndHourFlow.value)
-        assertEquals(30, settings.dayEndMinuteFlow.value)
+        assertEquals(8, settings.dayStartHourFlow.first())
+        assertEquals(0, settings.dayStartMinuteFlow.first())
+        assertEquals(13, settings.dayEndHourFlow.first())
+        assertEquals(30, settings.dayEndMinuteFlow.first())
     }
 
     @Test
@@ -831,45 +845,13 @@ class AddEditSubjectViewModelTest {
     }
 }
 
-private class TrackingSettingsRepository : SettingsRepository(context = null) {
-    val startHourFlow = MutableStateFlow(8)
-    val startMinuteFlow = MutableStateFlow(30)
-    val endHourFlow = MutableStateFlow(21)
-    val endMinuteFlow = MutableStateFlow(30)
-    override val dayStartHourFlow: Flow<Int> = startHourFlow
-    override val dayStartMinuteFlow: Flow<Int> = startMinuteFlow
-    override val dayEndHourFlow: Flow<Int> = endHourFlow
-    override val dayEndMinuteFlow: Flow<Int> = endMinuteFlow
+private class CountingPreferencesForAddEdit(
+    private val delegate: InMemoryPreferences = InMemoryPreferences()
+) : DataStore<Preferences> by delegate {
+    var writeCalls = 0
 
-    var setDayStartTimeCalls = 0
-    var setDayEndTimeCalls = 0
-
-    override suspend fun setDayStartTime(hour: Int, minute: Int) {
-        setDayStartTimeCalls++
-        startHourFlow.value = hour
-        startMinuteFlow.value = minute
-    }
-
-    override suspend fun setDayEndTime(hour: Int, minute: Int) {
-        setDayEndTimeCalls++
-        endHourFlow.value = hour
-        endMinuteFlow.value = minute
-    }
-}
-
-private class HoursTrackingSettingsForAddEdit : com.marcoslorcar.clementime.data.SettingsRepository(context = null) {
-    override val dayStartHourFlow = kotlinx.coroutines.flow.MutableStateFlow(8)
-    override val dayStartMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(30)
-    override val dayEndHourFlow = kotlinx.coroutines.flow.MutableStateFlow(21)
-    override val dayEndMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(30)
-
-    override suspend fun setDayStartTime(hour: Int, minute: Int) {
-        dayStartHourFlow.value = hour
-        dayStartMinuteFlow.value = minute
-    }
-
-    override suspend fun setDayEndTime(hour: Int, minute: Int) {
-        dayEndHourFlow.value = hour
-        dayEndMinuteFlow.value = minute
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+        writeCalls++
+        return delegate.updateData(transform)
     }
 }
