@@ -5,6 +5,7 @@ import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.ImportSourceType
+import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.model.JsonGroup
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
 import com.marcoslorcar.clementime.data.importing.model.JsonYear
@@ -14,12 +15,15 @@ import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
+import com.marcoslorcar.clementime.testing.TrackingDispatcher
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
+import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.ConflictStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -31,6 +35,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.nio.file.Files
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ImportViewModelTest {
@@ -482,6 +487,113 @@ class ImportViewModelTest {
         assertTrue(viewModel.uiState.value is ImportUiState.Success)
         assertEquals(PeriodConfig(PeriodType.CUSTOM, 5), recordingSettings.periodConfigFlow.first())
         assertEquals(5, recordingSettings.currentSemesterFlow.first())
+    }
+
+    @Test
+    fun parseCustomScheduleFile_readsOnIoDispatcherAndParsesOnDefaultDispatcher() {
+        val tempFile = Files.createTempFile("clementime_custom_import", ".json").toFile()
+        val mainDispatcher = newNamedSingleThreadDispatcher("test-main-import")
+        val ioDelegate = newNamedSingleThreadDispatcher("test-io-import")
+        val defaultDelegate = newNamedSingleThreadDispatcher("test-default-import")
+        val ioTracker = TrackingDispatcher(ioDelegate)
+        val defaultTracker = TrackingDispatcher(defaultDelegate)
+        try {
+            tempFile.writeText("""{"title":"Custom File","subjects":[{"code":"SO","name":"Sistemas"}]}""")
+            runBlocking(mainDispatcher) {
+                val repo = ImportRepository(
+                    dao = FakeScheduleDao(),
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+                val viewModel = ImportViewModel(
+                    repository = repo,
+                    parser = JsonScheduleParser(),
+                    context = null,
+                    settingsRepository = fakeSettingsRepository,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+
+                val result = viewModel.parseCustomScheduleFile(tempFile.absolutePath)
+
+                assertTrue(result.isSuccess)
+                assertEquals("Custom File", result.getOrThrow().title)
+                assertEquals(1, ioTracker.dispatchCount.get())
+                assertEquals(1, defaultTracker.dispatchCount.get())
+                assertEquals(listOf("test-io-import"), ioTracker.executedThreadNames)
+                assertEquals(listOf("test-default-import"), defaultTracker.executedThreadNames)
+                assertTrue(Thread.currentThread().name.startsWith("test-main-import"))
+            }
+        } finally {
+            mainDispatcher.close()
+            ioDelegate.close()
+            defaultDelegate.close()
+            tempFile.delete()
+        }
+    }
+
+    @Test
+    fun computeRemoteSubjectHashesForSemester_dispatchesHashingOffMainThread() {
+        val mainDispatcher = newNamedSingleThreadDispatcher("test-main-hash")
+        val ioDelegate = newNamedSingleThreadDispatcher("test-io-hash")
+        val defaultDelegate = newNamedSingleThreadDispatcher("test-default-hash")
+        val ioTracker = TrackingDispatcher(ioDelegate)
+        val defaultTracker = TrackingDispatcher(defaultDelegate)
+        try {
+            runBlocking(mainDispatcher) {
+                val activeSubject = com.marcoslorcar.clementime.data.Subject(
+                    id = 1L,
+                    code = "SO",
+                    name = "Sistemas Operativos",
+                    color = 0,
+                    courseGroup = "1A",
+                    isActive = true,
+                    semester = 1
+                )
+                val dao = FakeScheduleDao(
+                    initialSubjects = listOf(
+                        com.marcoslorcar.clementime.data.SubjectWithSlots(activeSubject, emptyList())
+                    )
+                )
+                val repo = ImportRepository(
+                    dao = dao,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+                val viewModel = ImportViewModel(
+                    repository = repo,
+                    parser = JsonScheduleParser(),
+                    context = null,
+                    settingsRepository = fakeSettingsRepository,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+                val cachedSlots = listOf(
+                    JsonFlatSlot(
+                        grupo = "1A",
+                        cuatrimestre = "1C",
+                        dia = "Lunes",
+                        horaInicio = "09:00",
+                        horaFin = "11:00",
+                        asignatura = "Sistemas Operativos",
+                        codigo = "SO",
+                        tipo = "teoría"
+                    )
+                )
+
+                val hashes = viewModel.computeRemoteSubjectHashesForSemester(1, cachedSlots)
+
+                assertTrue(hashes.isNotEmpty())
+                assertEquals(1, ioTracker.dispatchCount.get())
+                assertEquals(1, defaultTracker.dispatchCount.get())
+                assertEquals(listOf("test-default-hash"), defaultTracker.executedThreadNames)
+                assertTrue(Thread.currentThread().name.startsWith("test-main-hash"))
+            }
+        } finally {
+            mainDispatcher.close()
+            ioDelegate.close()
+            defaultDelegate.close()
+        }
     }
 }
 

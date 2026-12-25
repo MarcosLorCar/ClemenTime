@@ -427,13 +427,22 @@ internal class RemoteScheduleFetcher(
         file: ImportFile
     ): Result<ScheduleJsonSchema> = withContext(Dispatchers.IO) {
         val metadataList = cache.readCacheMetadataInDir(cacheDir).toMutableList()
-        val existingEntry = metadataList.find { it.id == file.id }
+        val existingEntry = findExistingCacheEntry(metadataList, file)
+        val expectedHash = file.remoteHash?.trim()?.takeIf { it.isNotEmpty() }
+
+        if (expectedHash != null &&
+            existingEntry != null &&
+            existingEntry.hash.equals(expectedHash, ignoreCase = true)
+        ) {
+            readVerifiedCachedSchedule(cacheDir, existingEntry, expectedHash, metadataList)
+                ?.let { return@withContext Result.success(it) }
+        }
 
         try {
             val fullUrl = normalizeGitHubUrl(requireNotNull(file.remotePath) { "Remote path is null" })
             val rawBytes = downloadVerifiedRawSchedule(
                 fullUrl = fullUrl,
-                expectedHash = file.remoteHash
+                expectedHash = expectedHash
             ).getOrThrow()
             val jsonBody = rawBytes.toString(Charsets.UTF_8)
             val schema = parser.parseJson(jsonBody).getOrThrow()
@@ -457,35 +466,93 @@ internal class RemoteScheduleFetcher(
         } catch (e: CancellationException) {
             throw e
         } catch (e: ScheduleHashMismatchException) {
-            // Do not silently substitute a stale cached revision when the remote file's hash
-            // disagrees with the catalog; only reuse cache if it already holds the expected hash.
+            // Do not silently substitute a stale or corrupted cached revision when the remote
+            // file's hash disagrees with the catalog; only reuse cache if disk content matches.
             if (existingEntry != null && existingEntry.hash.equals(e.expectedHash, ignoreCase = true)) {
-                recoverCachedSchedule(cacheDir, file.id, existingEntry, metadataList, e)
+                readVerifiedCachedSchedule(cacheDir, existingEntry, e.expectedHash, metadataList)
+                    ?.let { Result.success(it) }
+                    ?: Result.failure(e)
             } else {
                 Result.failure(e)
             }
         } catch (e: Exception) {
-            recoverCachedSchedule(cacheDir, file.id, existingEntry, metadataList, e)
+            val offlineEntry = existingEntry?.takeIf { isSafeOfflineFallback(it, file) }
+            recoverCachedSchedule(cacheDir, offlineEntry, metadataList, e)
         }
     }
 
-    private fun recoverCachedSchedule(
+    private fun findExistingCacheEntry(
+        metadataList: List<CacheMetadata>,
+        file: ImportFile
+    ): CacheMetadata? {
+        val exactMatch = metadataList.find { it.id == file.id }
+        if (exactMatch != null) return exactMatch
+        val termId = file.termId?.takeIf { it.isNotBlank() } ?: return null
+        return metadataList.find { entry ->
+            entry.id == termId &&
+                (
+                    entry.universityId.isNullOrBlank() ||
+                        entry.universityId.equals(file.universityId, ignoreCase = true)
+                    ) &&
+                (
+                    entry.facultyId.isNullOrBlank() ||
+                        entry.facultyId.equals(file.facultyId, ignoreCase = true)
+                    )
+        }
+    }
+
+    private fun isSafeOfflineFallback(entry: CacheMetadata, file: ImportFile): Boolean =
+        entry.id == file.id ||
+            (
+                !entry.facultyId.isNullOrBlank() &&
+                    entry.facultyId.equals(file.facultyId, ignoreCase = true) &&
+                    (
+                        entry.universityId.isNullOrBlank() ||
+                            entry.universityId.equals(file.universityId, ignoreCase = true)
+                        )
+                )
+
+    private suspend fun readVerifiedCachedSchedule(
         cacheDir: File,
-        fileId: String,
+        existingEntry: CacheMetadata,
+        expectedHash: String,
+        metadataList: MutableList<CacheMetadata>
+    ): ScheduleJsonSchema? {
+        val jsonBody = try {
+            cache.readCachedScheduleInDir(cacheDir, existingEntry.id)
+        } catch (ignore: IOException) {
+            null
+        } ?: return null
+        if (!jsonBody.sha256().equals(expectedHash, ignoreCase = true)) return null
+        val schema = parser.parseJson(jsonBody).getOrNull() ?: return null
+        touchCacheEntry(cacheDir, existingEntry, metadataList)
+        return schema
+    }
+
+    private suspend fun touchCacheEntry(
+        cacheDir: File,
+        existingEntry: CacheMetadata,
+        metadataList: MutableList<CacheMetadata>
+    ) {
+        metadataList.removeAll { it.id == existingEntry.id }
+        metadataList.add(existingEntry.copy(lastUsed = System.currentTimeMillis()))
+        cache.writeCacheMetadataInDir(cacheDir, metadataList)
+    }
+
+    private suspend fun recoverCachedSchedule(
+        cacheDir: File,
         existingEntry: CacheMetadata?,
         metadataList: MutableList<CacheMetadata>,
         originalError: Exception
     ): Result<ScheduleJsonSchema> {
         if (existingEntry == null) return Result.failure(originalError)
         return try {
-            val jsonBody = cache.readCachedScheduleInDir(cacheDir, fileId)
+            val jsonBody = cache.readCachedScheduleInDir(cacheDir, existingEntry.id)
             if (jsonBody == null) {
                 Result.failure(originalError)
             } else {
                 val schema = parser.parseJson(jsonBody).getOrThrow()
-                metadataList.removeAll { it.id == fileId }
-                metadataList.add(existingEntry.copy(lastUsed = System.currentTimeMillis()))
-                cache.writeCacheMetadataInDir(cacheDir, metadataList)
+                touchCacheEntry(cacheDir, existingEntry, metadataList)
                 Result.success(schema)
             }
         } catch (cancelled: CancellationException) {

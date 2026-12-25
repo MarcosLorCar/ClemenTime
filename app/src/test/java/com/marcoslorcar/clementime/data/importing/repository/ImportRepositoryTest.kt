@@ -7,8 +7,11 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.api.GitHubScheduleApiService
+import com.marcoslorcar.clementime.data.importing.model.ImportFile
+import com.marcoslorcar.clementime.data.importing.model.ImportSourceType
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
+import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
@@ -27,6 +30,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
 
 class ImportRepositoryTest {
 
@@ -295,7 +301,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun getCachedRemoteSlotsForSemester_returnsEmptyWhenContextIsNull() {
+    fun getCachedRemoteSlotsForSemester_returnsEmptyWhenContextIsNull() = runTest {
         val repository = ImportRepository(dao = FakeScheduleDao())
         val slots = repository.getCachedRemoteSlotsForSemester(
             context = null,
@@ -423,7 +429,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun cacheRemoteSlotsInDir_retainsAll8AcademicPeriodsAndEvictsBeyondCap() {
+    fun cacheRemoteSlotsInDir_retainsAll8AcademicPeriodsAndEvictsBeyondCap() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_cache_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
@@ -457,7 +463,179 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun getCachedRemoteSlotsForSemesterInDir_resolvesTrimesterAndCustomTermCodesWithoutMetadata() {
+    fun cacheDownloadedScheduleInDir_writesScopedKeyAndRoundTripsLookup() = runTest {
+        val tempDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_scoped_test").toFile()
+        try {
+            val cache = RemoteScheduleCache(Json)
+            val rawJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"09:00","hora_fin":"10:30","asignatura":"Sistemas Operativos","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
+            val download = RemoteScheduleFetcher.FlatScheduleDownload(
+                summary = RemoteScheduleSummary(
+                    id = "1C",
+                    title = "1st Semester",
+                    description = "ESI 1C",
+                    path = "uclm/esi/1C.json",
+                    hash = rawJson.sha256(),
+                    updatedTime = "2026-09-01T10:00:00Z"
+                ),
+                url = "https://example.test/dist/uclm/esi/1C.json",
+                rawJson = rawJson,
+                slots = Json.decodeFromString(rawJson)
+            )
+
+            cache.cacheDownloadedScheduleInDir(
+                cacheDir = tempDir,
+                download = download,
+                semester = 1,
+                periodType = com.marcoslorcar.clementime.data.PeriodType.SEMESTERS,
+                universityId = "uclm",
+                facultyId = "esi",
+                nowMillis = 12345L
+            )
+
+            val metadata = cache.readCacheMetadataInDir(tempDir).single()
+            assertEquals("uclm_esi_1C", metadata.id)
+            assertEquals("1st Semester", metadata.title)
+            assertEquals("ESI 1C", metadata.description)
+            assertEquals("https://example.test/dist/uclm/esi/1C.json", metadata.remotePath)
+            assertEquals("2026-09-01T10:00:00Z", metadata.updatedTime)
+            assertEquals("uclm", metadata.universityId)
+            assertEquals("esi", metadata.facultyId)
+            assertEquals("1C", metadata.termId)
+            assertEquals(rawJson.sha256(), metadata.hash)
+            assertEquals(12345L, metadata.lastUsed)
+            assertTrue(java.io.File(tempDir, "cache_uclm_esi_1C.json").exists())
+
+            val cachedSlots = cache.getCachedRemoteSlotsForSemesterInDir(
+                cacheDir = tempDir,
+                semester = 1,
+                universityId = "uclm",
+                facultyId = "esi",
+                periodType = com.marcoslorcar.clementime.data.PeriodType.SEMESTERS
+            )
+            assertEquals(1, cachedSlots.size)
+            assertEquals("SO", cachedSlots.single().codigo)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cacheDownloadedScheduleInDir_fallsBackToUnscopedKeyAndNullIdsWhenIdentifiersBlank() = runTest {
+        val tempDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_blank_ids_test").toFile()
+        try {
+            val cache = RemoteScheduleCache(Json)
+            val rawJson = """[{"cuatrimestre":"2C","dia":"Martes","hora_inicio":"10:00","hora_fin":"11:30","asignatura":"Redes","codigo":"RED","tipo":"teoría","grupo":"2A"}]"""
+            val download = RemoteScheduleFetcher.FlatScheduleDownload(
+                summary = RemoteScheduleSummary(
+                    id = "2C",
+                    title = "2nd Semester",
+                    path = "2C.json",
+                    hash = rawJson.sha256()
+                ),
+                url = "https://example.test/dist/2C.json",
+                rawJson = rawJson,
+                slots = Json.decodeFromString(rawJson)
+            )
+
+            cache.cacheDownloadedScheduleInDir(
+                cacheDir = tempDir,
+                download = download,
+                semester = 2,
+                universityId = "   ",
+                facultyId = "esi",
+                nowMillis = 2000L
+            )
+
+            val partialMetadata = cache.readCacheMetadataInDir(tempDir).single()
+            assertEquals("2C", partialMetadata.id)
+            assertNull(partialMetadata.universityId)
+            assertEquals("esi", partialMetadata.facultyId)
+            assertEquals("2C", partialMetadata.termId)
+            assertTrue(java.io.File(tempDir, "cache_2C.json").exists())
+
+            val blankDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_both_blank_test").toFile()
+            try {
+                cache.cacheDownloadedScheduleInDir(
+                    cacheDir = blankDir,
+                    download = download,
+                    semester = 2,
+                    universityId = "",
+                    facultyId = "  ",
+                    nowMillis = 4000L
+                )
+                val bothBlankMetadata = cache.readCacheMetadataInDir(blankDir).single()
+                assertEquals("2C", bothBlankMetadata.id)
+                assertNull(bothBlankMetadata.universityId)
+                assertNull(bothBlankMetadata.facultyId)
+                assertEquals("2C", bothBlankMetadata.termId)
+
+                val cachedSlots = cache.getCachedRemoteSlotsForSemesterInDir(
+                    cacheDir = blankDir,
+                    semester = 2,
+                    universityId = null,
+                    facultyId = null
+                )
+                assertEquals(1, cachedSlots.size)
+                assertEquals("RED", cachedSlots.single().codigo)
+            } finally {
+                blankDir.deleteRecursively()
+            }
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cacheDownloadedScheduleInDir_formatsTermCodeWhenSummaryIdIsBlankAndRoundTrips() = runTest {
+        val tempDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_blank_term_test").toFile()
+        try {
+            val cache = RemoteScheduleCache(Json)
+            val rawJson = """[{"cuatrimestre":"3T","dia":"Miércoles","hora_inicio":"11:00","hora_fin":"12:30","asignatura":"Optativa III","codigo":"OPT3","tipo":"teoría","grupo":"1A"}]"""
+            val download = RemoteScheduleFetcher.FlatScheduleDownload(
+                summary = RemoteScheduleSummary(
+                    id = "   ",
+                    title = "3rd Trimester",
+                    path = "uni/fac/3T.json",
+                    hash = rawJson.sha256()
+                ),
+                url = "https://example.test/dist/uni/fac/3T.json",
+                rawJson = rawJson,
+                slots = Json.decodeFromString(rawJson)
+            )
+
+            cache.cacheDownloadedScheduleInDir(
+                cacheDir = tempDir,
+                download = download,
+                semester = 3,
+                periodType = com.marcoslorcar.clementime.data.PeriodType.TRIMESTERS,
+                universityId = "uni",
+                facultyId = "fac",
+                nowMillis = 5000L
+            )
+
+            val metadata = cache.readCacheMetadataInDir(tempDir).single()
+            assertEquals("uni_fac_3T", metadata.id)
+            assertEquals("3T", metadata.termId)
+            assertEquals("uni", metadata.universityId)
+            assertEquals("fac", metadata.facultyId)
+            assertTrue(java.io.File(tempDir, "cache_uni_fac_3T.json").exists())
+
+            val cachedSlots = cache.getCachedRemoteSlotsForSemesterInDir(
+                cacheDir = tempDir,
+                semester = 3,
+                universityId = "uni",
+                facultyId = "fac",
+                periodType = com.marcoslorcar.clementime.data.PeriodType.TRIMESTERS
+            )
+            assertEquals(1, cachedSlots.size)
+            assertEquals("OPT3", cachedSlots.single().codigo)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun getCachedRemoteSlotsForSemesterInDir_resolvesTrimesterAndCustomTermCodesWithoutMetadata() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_term_cache_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
@@ -1116,6 +1294,391 @@ class ImportRepositoryTest {
     }
 
     @Test
+    fun applySlotDiffs_prefersActiveSubjectOverInactiveSubjectWithSameKeyAndFallback() = runTest {
+        val inactiveKeySubj = Subject(
+            id = 1L,
+            code = "SO",
+            name = "Sistemas Operativos",
+            color = 0xFF4CAF50.toInt(),
+            courseGroup = "1A",
+            isActive = false,
+            semester = 1
+        )
+        val activeKeySubj = inactiveKeySubj.copy(id = 2L, isActive = true)
+        val inactiveFallbackSubj = Subject(
+            id = 3L,
+            code = "ALG",
+            name = "Álgebra",
+            color = 0xFF2196F3.toInt(),
+            courseGroup = "1A",
+            isActive = false,
+            semester = 1
+        )
+        val activeFallbackSubj = inactiveFallbackSubj.copy(id = 4L, isActive = true)
+        val fakeDao = FakeScheduleDao(
+            initialSubjects = listOf(
+                SubjectWithSlots(inactiveKeySubj, emptyList()),
+                SubjectWithSlots(activeKeySubj, emptyList()),
+                SubjectWithSlots(inactiveFallbackSubj, emptyList()),
+                SubjectWithSlots(activeFallbackSubj, emptyList())
+            )
+        )
+        val repository = ImportRepository(dao = fakeDao)
+
+        val remoteSlots = listOf(
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "1C",
+                dia = "Lunes",
+                horaInicio = "09:00",
+                horaFin = "10:30",
+                codigo = "SO",
+                asignatura = "Sistemas Operativos",
+                tipo = "Teoría",
+                aula = "A1.1"
+            ),
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "1C",
+                dia = "Martes",
+                horaInicio = "10:30",
+                horaFin = "12:00",
+                codigo = "ALG",
+                asignatura = "Álgebra",
+                tipo = "Teoría",
+                aula = "B2.2"
+            )
+        )
+        val diffs = listOf(
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "SO",
+                subjectName = "Sistemas Operativos",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                subjectKey = ScheduleDiffChecker.subjectKey("SO", "Sistemas Operativos", "1A")
+            ),
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "ALG",
+                subjectName = "Álgebra",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                subjectKey = ""
+            )
+        )
+
+        val applied = repository.applySlotDiffs(diffs = diffs, remoteSlots = remoteSlots, semester = 1)
+
+        assertEquals(2, applied)
+        assertEquals(listOf(2L, 4L), fakeDao.upsertedSubjects.map { it.first.id })
+    }
+
+    @Test
+    fun applySlotDiffs_fallbackCodeVsNamePicksEarlierPrioritySubject() = runTest {
+        val earlierNameMatch = Subject(
+            id = 10L,
+            code = "OTHER",
+            name = "Cálculo Avanzado",
+            color = 0xFF4CAF50.toInt(),
+            courseGroup = "1A",
+            isActive = true,
+            semester = 1
+        )
+        val laterCodeMatch = Subject(
+            id = 20L,
+            code = "CALC",
+            name = "Otra Materia",
+            color = 0xFF2196F3.toInt(),
+            courseGroup = "1A",
+            isActive = true,
+            semester = 1
+        )
+        val inactiveNameMatch = Subject(
+            id = 30L,
+            code = "OLD",
+            name = "Física",
+            color = 0xFFFF9800.toInt(),
+            courseGroup = "1A",
+            isActive = false,
+            semester = 1
+        )
+        val activeCodeMatch = Subject(
+            id = 40L,
+            code = "FIS",
+            name = "Mecánica",
+            color = 0xFF9C27B0.toInt(),
+            courseGroup = "1A",
+            isActive = true,
+            semester = 1
+        )
+        val fakeDao = FakeScheduleDao(
+            initialSubjects = listOf(
+                SubjectWithSlots(inactiveNameMatch, emptyList()),
+                SubjectWithSlots(earlierNameMatch, emptyList()),
+                SubjectWithSlots(laterCodeMatch, emptyList()),
+                SubjectWithSlots(activeCodeMatch, emptyList())
+            )
+        )
+        val repository = ImportRepository(dao = fakeDao)
+
+        val remoteSlots = listOf(
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "1C",
+                dia = "Lunes",
+                horaInicio = "09:00",
+                horaFin = "10:30",
+                codigo = "OTHER",
+                asignatura = "Cálculo Avanzado",
+                tipo = "Teoría",
+                aula = "C1"
+            ),
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "1C",
+                dia = "Martes",
+                horaInicio = "10:30",
+                horaFin = "12:00",
+                codigo = "FIS",
+                asignatura = "Mecánica",
+                tipo = "Teoría",
+                aula = "F1"
+            )
+        )
+        val diffs = listOf(
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "CALC",
+                subjectName = "Cálculo Avanzado",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                subjectKey = ""
+            ),
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "FIS",
+                subjectName = "Física",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                subjectKey = ""
+            )
+        )
+
+        val applied = repository.applySlotDiffs(diffs = diffs, remoteSlots = remoteSlots, semester = 1)
+
+        assertEquals(2, applied)
+        assertEquals(listOf(10L, 40L), fakeDao.upsertedSubjects.map { it.first.id })
+    }
+
+    @Test
+    fun applySlotDiffs_deduplicatesSlotsMatchingBothCodeAndAsignaturaInOriginalOrder() = runTest {
+        val subject = Subject(
+            id = 10L,
+            code = "SO",
+            name = "Sistemas Operativos",
+            color = 0xFF4CAF50.toInt(),
+            courseGroup = "1º A",
+            isActive = true,
+            semester = 1
+        )
+        val fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
+        val repository = ImportRepository(dao = fakeDao)
+
+        val remoteSlots = listOf(
+            JsonFlatSlot(
+                grupo = "Grado 1.-A",
+                cuatrimestre = "1C",
+                dia = "Lunes",
+                horaInicio = "09:00",
+                horaFin = "10:30",
+                codigo = null,
+                asignatura = "Sistemas Operativos",
+                tipo = "Teoría",
+                aula = "A1"
+            ),
+            JsonFlatSlot(
+                grupo = "Grado 1.-A",
+                cuatrimestre = "1C",
+                dia = "Martes",
+                horaInicio = "10:00",
+                horaFin = "11:30",
+                codigo = "so",
+                asignatura = "Sistemas Operativos",
+                tipo = "Teoría",
+                aula = "A2"
+            ),
+            JsonFlatSlot(
+                grupo = "Grado 1.-A",
+                cuatrimestre = "1C",
+                dia = "Miércoles",
+                horaInicio = "11:00",
+                horaFin = "12:30",
+                codigo = "SO",
+                asignatura = "SO",
+                tipo = "Laboratorio",
+                aula = "A3"
+            ),
+            JsonFlatSlot(
+                grupo = "Grado 1.-B",
+                cuatrimestre = "1C",
+                dia = "Jueves",
+                horaInicio = "12:00",
+                horaFin = "13:30",
+                codigo = "SO",
+                asignatura = "Sistemas Operativos",
+                tipo = "Teoría",
+                aula = "A4"
+            ),
+            JsonFlatSlot(
+                grupo = "",
+                cuatrimestre = "1C",
+                dia = "Viernes",
+                horaInicio = "13:00",
+                horaFin = "14:30",
+                codigo = "SO",
+                asignatura = "Sistemas Operativos",
+                tipo = "Teoría",
+                aula = "A5"
+            ),
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "2C",
+                dia = "Lunes",
+                horaInicio = "15:00",
+                horaFin = "16:30",
+                codigo = "SO",
+                asignatura = "Sistemas Operativos",
+                tipo = "Teoría",
+                aula = "A6"
+            )
+        )
+        val diffs = listOf(
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "SO",
+                subjectName = "Sistemas Operativos",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                subjectKey = ScheduleDiffChecker.subjectKey("SO", "Sistemas Operativos", "1º A")
+            )
+        )
+
+        val applied = repository.applySlotDiffs(diffs = diffs, remoteSlots = remoteSlots, semester = 1)
+
+        assertEquals(1, applied)
+        val (_, updatedSlots) = fakeDao.upsertedSubjects.single()
+        assertEquals(listOf("A1", "A2", "A3", "A5"), updatedSlots.map { it.classroom })
+    }
+
+    @Test
+    fun applySlotDiffs_updatesMultipleSubjectsWithMixedKeyCodeAndNameMatching() = runTest {
+        val subjByKey = Subject(
+            id = 1L,
+            code = "SO",
+            name = "Sistemas Operativos",
+            color = 0xFF4CAF50.toInt(),
+            courseGroup = "1A",
+            isActive = true,
+            semester = 1
+        )
+        val subjByCode = Subject(
+            id = 2L,
+            code = "BD1",
+            name = "Bases de Datos I",
+            color = 0xFF2196F3.toInt(),
+            courseGroup = "2B",
+            isActive = true,
+            semester = 1
+        )
+        val subjByName = Subject(
+            id = 3L,
+            code = "LOCAL_ONLY",
+            name = "Redes de Computadores",
+            color = 0xFFFF9800.toInt(),
+            courseGroup = null,
+            isActive = true,
+            semester = 1
+        )
+        val fakeDao = FakeScheduleDao(
+            initialSubjects = listOf(
+                SubjectWithSlots(subjByKey, emptyList()),
+                SubjectWithSlots(subjByCode, emptyList()),
+                SubjectWithSlots(subjByName, emptyList())
+            )
+        )
+        val repository = ImportRepository(dao = fakeDao)
+
+        val remoteSlots = listOf(
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "1C",
+                dia = "Lunes",
+                horaInicio = "09:00",
+                horaFin = "10:30",
+                codigo = "SO",
+                asignatura = "Sistemas Operativos",
+                tipo = "Teoría",
+                aula = "SO-1"
+            ),
+            JsonFlatSlot(
+                grupo = "2º B",
+                cuatrimestre = "1C",
+                dia = "Martes",
+                horaInicio = "10:30",
+                horaFin = "12:00",
+                codigo = " bd1 ",
+                asignatura = "Bases de Datos I",
+                tipo = "Teoría",
+                aula = "BD-1"
+            ),
+            JsonFlatSlot(
+                grupo = "3A",
+                cuatrimestre = "1C",
+                dia = "Miércoles",
+                horaInicio = "12:00",
+                horaFin = "13:30",
+                codigo = null,
+                asignatura = "  redes de computadores ",
+                tipo = "Teoría",
+                aula = "RED-1"
+            ),
+            JsonFlatSlot(
+                grupo = "1A",
+                cuatrimestre = "1C",
+                dia = "Jueves",
+                horaInicio = "16:00",
+                horaFin = "17:30",
+                codigo = "UNRELATED",
+                asignatura = "Otra Asignatura",
+                tipo = "Teoría",
+                aula = "NO-1"
+            )
+        )
+        val diffs = listOf(
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "SO",
+                subjectName = "Sistemas Operativos",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                subjectKey = ScheduleDiffChecker.subjectKey("SO", "Sistemas Operativos", "1A")
+            ),
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "  bd1  ",
+                subjectName = "Nombre Desactualizado",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.MODIFIED,
+                subjectKey = ""
+            ),
+            com.marcoslorcar.clementime.utils.SlotDiff(
+                subjectCode = "",
+                subjectName = "  REDES DE COMPUTADORES  ",
+                changeType = com.marcoslorcar.clementime.utils.DiffType.ADDED,
+                subjectKey = ""
+            )
+        )
+
+        val applied = repository.applySlotDiffs(diffs = diffs, remoteSlots = remoteSlots, semester = 1)
+
+        assertEquals(3, applied)
+        assertEquals(1, fakeDao.applySubjectSlotUpdatesCallCount)
+        val classroomsBySubjectId = fakeDao.upsertedSubjects.associate { (subj, slots) ->
+            subj.id to slots.map { it.classroom }
+        }
+        assertEquals(listOf("SO-1"), classroomsBySubjectId[1L])
+        assertEquals(listOf("BD-1"), classroomsBySubjectId[2L])
+        assertEquals(listOf("RED-1"), classroomsBySubjectId[3L])
+    }
+
+    @Test
     fun hasAnyStoredSubjects_delegatesToExistenceQueryWithoutLoadingFullSubjects() = runTest {
         val emptyDao = FakeScheduleDao()
         val emptyRepo = ImportRepository(dao = emptyDao)
@@ -1135,5 +1698,474 @@ class ImportRepositoryTest {
         assertTrue(populatedRepo.hasAnyStoredSubjects())
         assertEquals(0, populatedDao.getAllSubjectsWithSlotsCalls)
         assertEquals(1, populatedDao.hasAnySubjectsCalls)
+    }
+
+    @Test
+    fun fetchRemoteScheduleSchemaInDir_servesHashVerifiedCacheWithoutNetworkCallsAndUpdatesLastUsed() = runTest {
+        val tempDir = Files.createTempDirectory("repo_cache_hit_test").toFile()
+        try {
+            val rawJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Sistemas Operativos","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
+            val expectedHash = rawJson.sha256()
+            val initialTimestamp = 1_000L
+            val fileId = "uclm_esi_1C"
+            val cache = RemoteScheduleCache(Json)
+            cache.cacheRemoteSlotsInDir(
+                cacheDir = tempDir,
+                fileId = fileId,
+                title = "Primer Cuatrimestre",
+                description = "ESI 1C",
+                remotePath = "https://example.test/dist/1C.json",
+                rawJson = rawJson,
+                universityId = "uclm",
+                facultyId = "esi",
+                termId = "1C",
+                nowMillis = initialTimestamp
+            )
+            val cacheFile = File(tempDir, "cache_${fileId}.json")
+            cacheFile.setLastModified(initialTimestamp)
+            val beforeLastModified = cacheFile.lastModified()
+
+            var rawCallCount = 0
+            val fakeApi = object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
+                    error("Unused")
+
+                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
+                    error("Unused")
+
+                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                    rawCallCount++
+                    return Response.success(rawJson.toResponseBody())
+                }
+            }
+            val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
+            val file = ImportFile(
+                id = fileId,
+                title = "Primer Cuatrimestre",
+                sourceType = ImportSourceType.REMOTE,
+                remotePath = "https://example.test/dist/1C.json",
+                remoteHash = "  ${expectedHash.uppercase()}  ",
+                universityId = "uclm",
+                facultyId = "esi",
+                termId = "1C"
+            )
+
+            val result = repository.fetchRemoteScheduleSchemaInDir(tempDir, file)
+
+            assertTrue(result.isSuccess)
+            assertEquals(0, rawCallCount)
+            val schema = result.getOrThrow()
+            val allSubjects = schema.subjects + schema.years.flatMap { y ->
+                y.subjects + y.groups.flatMap { it.subjects }
+            }
+            assertTrue(allSubjects.isNotEmpty())
+            assertTrue(allSubjects.all { it.remoteFaculty == RemoteImportFaculty("uclm", "esi") })
+            val updatedEntry = requireNotNull(cache.readCacheMetadataInDir(tempDir).find { it.id == fileId })
+            assertTrue(updatedEntry.lastUsed > initialTimestamp)
+            assertEquals(beforeLastModified, cacheFile.lastModified())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fetchRemoteScheduleSchemaInDir_matchesLegacyTermIdCacheEntryWithZeroNetworkCalls() = runTest {
+        val tempDir = Files.createTempDirectory("repo_legacy_cache_hit_test").toFile()
+        try {
+            val rawJson = """[{"cuatrimestre":"1C","dia":"Martes","hora_inicio":"09:00","hora_fin":"10:30","asignatura":"Redes","codigo":"RED","tipo":"teoría","grupo":"2A"}]"""
+            val expectedHash = rawJson.sha256()
+            val initialTimestamp = 2_000L
+            val cache = RemoteScheduleCache(Json)
+            cache.cacheRemoteSlotsInDir(
+                cacheDir = tempDir,
+                fileId = "1C",
+                title = "1st Semester",
+                description = "Legacy ESI",
+                remotePath = "https://example.test/dist/1C.json",
+                rawJson = rawJson,
+                nowMillis = initialTimestamp
+            )
+
+            var rawCallCount = 0
+            val fakeApi = object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
+                    error("Unused")
+
+                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
+                    error("Unused")
+
+                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                    rawCallCount++
+                    return Response.success(rawJson.toResponseBody())
+                }
+            }
+            val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
+            val scopedFile = ImportFile(
+                id = "uclm_esi_1C",
+                title = "Primer Cuatrimestre",
+                sourceType = ImportSourceType.REMOTE,
+                remotePath = "https://example.test/dist/1C.json",
+                remoteHash = expectedHash,
+                universityId = "uclm",
+                facultyId = "esi",
+                termId = "1C"
+            )
+
+            val result = repository.fetchRemoteScheduleSchemaInDir(tempDir, scopedFile)
+
+            assertTrue(result.isSuccess)
+            assertEquals(0, rawCallCount)
+            val updatedEntry = requireNotNull(cache.readCacheMetadataInDir(tempDir).find { it.id == "1C" })
+            assertTrue(updatedEntry.lastUsed > initialTimestamp)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fetchRemoteScheduleSchemaInDir_corruptedDiskFileFallsBackToNetworkAndHealsCache() = runTest {
+        val tempDir = Files.createTempDirectory("repo_corrupted_cache_test").toFile()
+        try {
+            val validJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Sistemas Operativos","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
+            val expectedHash = validJson.sha256()
+            val fileId = "uclm_esi_1C"
+            val cache = RemoteScheduleCache(Json)
+            cache.cacheRemoteSlotsInDir(
+                cacheDir = tempDir,
+                fileId = fileId,
+                title = "1C",
+                description = null,
+                remotePath = "https://example.test/dist/1C.json",
+                rawJson = validJson,
+                nowMillis = 1_000L
+            )
+            // Corrupt disk file while keeping metadata.json hash unchanged
+            val cacheFile = File(tempDir, "cache_${fileId}.json")
+            cacheFile.writeText("{corrupted-json")
+
+            var rawCallCount = 0
+            val fakeApi = object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
+                    error("Unused")
+
+                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
+                    error("Unused")
+
+                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                    rawCallCount++
+                    return Response.success(validJson.toResponseBody())
+                }
+            }
+            val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
+            val file = ImportFile(
+                id = fileId,
+                title = "1C",
+                sourceType = ImportSourceType.REMOTE,
+                remotePath = "https://example.test/dist/1C.json",
+                remoteHash = expectedHash,
+                universityId = "uclm",
+                facultyId = "esi",
+                termId = "1C"
+            )
+
+            val firstResult = repository.fetchRemoteScheduleSchemaInDir(tempDir, file)
+            assertTrue(firstResult.isSuccess)
+            assertEquals(1, rawCallCount)
+            assertEquals(expectedHash, cacheFile.readText().sha256())
+
+            // Subsequent open must hit the healed cache with 0 additional network calls
+            val secondResult = repository.fetchRemoteScheduleSchemaInDir(tempDir, file)
+            assertTrue(secondResult.isSuccess)
+            assertEquals(1, rawCallCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fetchRemoteScheduleSchemaInDir_nullOrBlankRemoteHashQueriesNetworkFirstAndFallsBackOnError() = runTest {
+        val tempDir = Files.createTempDirectory("repo_null_hash_test").toFile()
+        try {
+            val cachedJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Cached Subject","codigo":"OLD","tipo":"teoría","grupo":"1A"}]"""
+            val freshJson = """[{"cuatrimestre":"1C","dia":"Martes","hora_inicio":"10:00","hora_fin":"11:30","asignatura":"Fresh Subject","codigo":"NEW","tipo":"teoría","grupo":"1A"}]"""
+            val fileId = "uclm_esi_1C"
+            val cache = RemoteScheduleCache(Json)
+            cache.cacheRemoteSlotsInDir(
+                cacheDir = tempDir,
+                fileId = fileId,
+                title = "1C",
+                description = null,
+                remotePath = "https://example.test/dist/1C.json",
+                rawJson = cachedJson,
+                nowMillis = 1_000L
+            )
+
+            var rawCallCount = 0
+            var shouldFailNetwork = true
+            val fakeApi = object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
+                    error("Unused")
+
+                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
+                    error("Unused")
+
+                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                    rawCallCount++
+                    if (shouldFailNetwork) throw IOException("Offline")
+                    return Response.success(freshJson.toResponseBody())
+                }
+            }
+            val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
+
+            // 1) Null remoteHash with network error: queries network first, then recovers cache
+            val nullHashFile = ImportFile(
+                id = fileId,
+                title = "1C",
+                sourceType = ImportSourceType.REMOTE,
+                remotePath = "https://example.test/dist/1C.json",
+                remoteHash = null
+            )
+            val offlineResult = repository.fetchRemoteScheduleSchemaInDir(tempDir, nullHashFile)
+            assertTrue(offlineResult.isSuccess)
+            assertEquals(1, rawCallCount)
+
+            // 2) Blank remoteHash while online: queries network first and returns fresh schedule
+            shouldFailNetwork = false
+            val blankHashFile = nullHashFile.copy(remoteHash = "   ")
+            val onlineResult = repository.fetchRemoteScheduleSchemaInDir(tempDir, blankHashFile)
+            assertTrue(onlineResult.isSuccess)
+            assertEquals(2, rawCallCount)
+            val onlineCodes = onlineResult.getOrThrow().years
+                .flatMap { y -> y.subjects + y.groups.flatMap { it.subjects } }
+                .map { it.code }
+            assertTrue(onlineCodes.contains("NEW"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fetchRemoteScheduleSchemaInDir_staleCacheDownloadsFreshScheduleAndReplacesCache() = runTest {
+        val tempDir = Files.createTempDirectory("repo_stale_cache_test").toFile()
+        try {
+            val staleJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Old Subject","codigo":"OLD","tipo":"teoría","grupo":"1A"}]"""
+            val freshJson = """[{"cuatrimestre":"1C","dia":"Miércoles","hora_inicio":"11:30","hora_fin":"13:00","asignatura":"New Subject","codigo":"NEW","tipo":"teoría","grupo":"1A"}]"""
+            val freshHash = freshJson.sha256()
+            val fileId = "uclm_esi_1C"
+            val cache = RemoteScheduleCache(Json)
+            cache.cacheRemoteSlotsInDir(
+                cacheDir = tempDir,
+                fileId = fileId,
+                title = "1C",
+                description = null,
+                remotePath = "https://example.test/dist/1C.json",
+                rawJson = staleJson,
+                nowMillis = 1_000L
+            )
+
+            var rawCallCount = 0
+            val fakeApi = object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
+                    error("Unused")
+
+                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
+                    error("Unused")
+
+                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                    rawCallCount++
+                    return Response.success(freshJson.toResponseBody())
+                }
+            }
+            val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
+            val file = ImportFile(
+                id = fileId,
+                title = "1C",
+                sourceType = ImportSourceType.REMOTE,
+                remotePath = "https://example.test/dist/1C.json",
+                remoteHash = freshHash,
+                universityId = "uclm",
+                facultyId = "esi",
+                termId = "1C"
+            )
+
+            val result = repository.fetchRemoteScheduleSchemaInDir(tempDir, file)
+
+            assertTrue(result.isSuccess)
+            assertEquals(1, rawCallCount)
+            val codes = result.getOrThrow().years
+                .flatMap { y -> y.subjects + y.groups.flatMap { it.subjects } }
+                .map { it.code }
+            assertTrue(codes.contains("NEW"))
+            val updatedEntry = requireNotNull(cache.readCacheMetadataInDir(tempDir).find { it.id == fileId })
+            assertEquals(freshHash, updatedEntry.hash)
+            assertEquals(freshHash, File(tempDir, "cache_${fileId}.json").readText().sha256())
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fetchRemoteScheduleSchemaInDir_cachedRealFixtureIssuesZeroNetworkCallsAndBytes() = runTest {
+        val fixtureFile = listOf(
+            File("../schedules/dist/1C.json"),
+            File("schedules/dist/1C.json")
+        ).first { it.exists() }
+        val fixtureJson = fixtureFile.readText()
+        val fixtureBytes = fixtureJson.toByteArray(Charsets.UTF_8)
+        val expectedHash = fixtureBytes.sha256()
+
+        val tempDir = Files.createTempDirectory("repo_fixture_bench_test").toFile()
+        try {
+            var rawCallCount = 0
+            var bytesTransferred = 0L
+            val fakeApi = object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
+                    error("Unused")
+
+                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
+                    error("Unused")
+
+                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                    rawCallCount++
+                    bytesTransferred += fixtureBytes.size.toLong()
+                    return Response.success(fixtureBytes.toResponseBody())
+                }
+            }
+            val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
+            val file = ImportFile(
+                id = "uclm_esi_1C",
+                title = "Primer Cuatrimestre",
+                sourceType = ImportSourceType.REMOTE,
+                remotePath = "https://example.test/dist/1C.json",
+                remoteHash = expectedHash,
+                universityId = "uclm",
+                facultyId = "esi",
+                termId = "1C"
+            )
+
+            // Cold open populates cache via network
+            val coldSchema = repository.fetchRemoteScheduleSchemaInDir(tempDir, file).getOrThrow()
+            assertEquals(1, rawCallCount)
+            assertEquals(fixtureBytes.size.toLong(), bytesTransferred)
+
+            // Warm open serves hash-verified local cache with 0 HTTP calls and 0 network bytes
+            val callsBeforeWarm = rawCallCount
+            val bytesBeforeWarm = bytesTransferred
+            val warmSchema = repository.fetchRemoteScheduleSchemaInDir(tempDir, file).getOrThrow()
+
+            assertEquals(0, rawCallCount - callsBeforeWarm)
+            assertEquals(0L, bytesTransferred - bytesBeforeWarm)
+            assertEquals(coldSchema, warmSchema)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fetchRemoteScheduleSchemaInDir_unattributedLegacyCacheIsNotReturnedOfflineForDifferentFaculty() = runTest {
+        val tempDir = Files.createTempDirectory("repo_legacy_offline_isolation_test").toFile()
+        try {
+            val esiRawJson = """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"08:30","hora_fin":"10:00","asignatura":"Sistemas Operativos","codigo":"SO","tipo":"teoría","grupo":"1A"}]"""
+            val cache = RemoteScheduleCache(Json)
+            cache.cacheRemoteSlotsInDir(
+                cacheDir = tempDir,
+                fileId = "1C",
+                title = "1st Semester",
+                description = "Legacy ESI",
+                remotePath = "https://example.test/dist/1C.json",
+                rawJson = esiRawJson,
+                nowMillis = 1_000L
+            )
+
+            var rawCallCount = 0
+            val failingApi = object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
+                    error("Unused")
+
+                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
+                    error("Unused")
+
+                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                    rawCallCount++
+                    throw IOException("Offline")
+                }
+            }
+            val repository = ImportRepository(dao = FakeScheduleDao(), apiService = failingApi)
+
+            val otherFacultyWithHash = ImportFile(
+                id = "uclm_fcs_1C",
+                title = "Primer Cuatrimestre",
+                sourceType = ImportSourceType.REMOTE,
+                remotePath = "https://example.test/dist/fcs/1C.json",
+                remoteHash = "different_faculty_hash".sha256(),
+                universityId = "uclm",
+                facultyId = "fcs",
+                termId = "1C"
+            )
+            val resultWithHash = repository.fetchRemoteScheduleSchemaInDir(tempDir, otherFacultyWithHash)
+            assertTrue(resultWithHash.isFailure)
+            assertTrue(resultWithHash.exceptionOrNull() is IOException)
+            assertEquals(1, rawCallCount)
+
+            val otherFacultyWithoutHash = otherFacultyWithHash.copy(remoteHash = null)
+            val resultWithoutHash = repository.fetchRemoteScheduleSchemaInDir(tempDir, otherFacultyWithoutHash)
+            assertTrue(resultWithoutHash.isFailure)
+            assertTrue(resultWithoutHash.exceptionOrNull() is IOException)
+            assertEquals(2, rawCallCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fetchRemoteScheduleSchemaInDir_legacyCacheFromDifferentUniversityIsNotMatched() = runTest {
+        val tempDir = Files.createTempDirectory("repo_legacy_university_isolation_test").toFile()
+        try {
+            val rawJson = """[{"cuatrimestre":"1C","dia":"Martes","hora_inicio":"09:00","hora_fin":"10:30","asignatura":"Redes","codigo":"RED","tipo":"teoría","grupo":"2A"}]"""
+            val expectedHash = rawJson.sha256()
+            val cache = RemoteScheduleCache(Json)
+            cache.cacheRemoteSlotsInDir(
+                cacheDir = tempDir,
+                fileId = "1C",
+                title = "1st Semester",
+                description = "Other university legacy",
+                remotePath = "https://example.test/dist/1C.json",
+                rawJson = rawJson,
+                universityId = "other_uni",
+                facultyId = "esi",
+                nowMillis = 1_000L
+            )
+
+            var rawCallCount = 0
+            val failingApi = object : GitHubScheduleApiService {
+                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
+                    error("Unused")
+
+                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
+                    error("Unused")
+
+                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                    rawCallCount++
+                    throw IOException("Offline")
+                }
+            }
+            val repository = ImportRepository(dao = FakeScheduleDao(), apiService = failingApi)
+            val file = ImportFile(
+                id = "uclm_esi_1C",
+                title = "Primer Cuatrimestre",
+                sourceType = ImportSourceType.REMOTE,
+                remotePath = "https://example.test/dist/1C.json",
+                remoteHash = expectedHash,
+                universityId = "uclm",
+                facultyId = "esi",
+                termId = "1C"
+            )
+
+            val result = repository.fetchRemoteScheduleSchemaInDir(tempDir, file)
+            assertTrue(result.isFailure)
+            assertEquals(1, rawCallCount)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

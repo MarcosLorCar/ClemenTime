@@ -7,10 +7,13 @@ import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
+import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.TrackingDispatcher
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
+import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
 import com.marcoslorcar.clementime.utils.IcsExporter
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -19,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -196,6 +200,76 @@ class MoreViewModelTest {
         assertTrue(ics.contains("SUMMARY:Period 1"))
         assertTrue(ics.contains("SUMMARY:Period 2"))
         assertTrue(ics.contains("SUMMARY:Period 3"))
+    }
+
+    @Test
+    fun exportAndHashingHelpers_dispatchOffMainThread() {
+        val mainDispatcher = newNamedSingleThreadDispatcher("test-main-more")
+        val ioDelegate = newNamedSingleThreadDispatcher("test-io-more")
+        val defaultDelegate = newNamedSingleThreadDispatcher("test-default-more")
+        val ioTracker = TrackingDispatcher(ioDelegate)
+        val defaultTracker = TrackingDispatcher(defaultDelegate)
+        try {
+            runBlocking(mainDispatcher) {
+                val slot = ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), entryType = EntryType.THEORY)
+                fakeDao.subjectsFlow.value = listOf(
+                    SubjectWithSlots(
+                        Subject(1L, "SO", "Sistemas Operativos", 0, courseGroup = "1A", isActive = true, semester = 1),
+                        listOf(slot)
+                    )
+                )
+                val parser = JsonScheduleParser()
+                val repo = ImportRepository(
+                    dao = fakeDao,
+                    parser = parser,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+                val viewModel = MoreViewModel(
+                    settingsRepository = fakeSettings,
+                    scheduleDao = fakeDao,
+                    jsonScheduleParser = parser,
+                    importRepository = repo,
+                    context = null,
+                    ioDispatcher = ioTracker,
+                    defaultDispatcher = defaultTracker
+                )
+
+                val exportedJson = viewModel.serializeExportJson()
+                assertTrue(exportedJson.contains("Sistemas Operativos"))
+                assertEquals(1, defaultTracker.dispatchCount.get())
+                assertEquals(listOf("test-default-more"), defaultTracker.executedThreadNames)
+
+                val exportedIcs = viewModel.generateFullYearIcs(
+                    listOf(LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 15))
+                )
+                assertTrue(exportedIcs.contains("SUMMARY:Sistemas Operativos"))
+                assertEquals(2, defaultTracker.dispatchCount.get())
+
+                val remoteSlots = listOf(
+                    JsonFlatSlot(
+                        grupo = "1A",
+                        cuatrimestre = "1C",
+                        dia = "Lunes",
+                        horaInicio = "09:00",
+                        horaFin = "10:00",
+                        asignatura = "Sistemas Operativos",
+                        codigo = "SO",
+                        tipo = "teoría"
+                    )
+                )
+                viewModel.saveCurrentRemoteSubjectHashes(1, remoteSlots)
+                assertEquals(3, defaultTracker.dispatchCount.get())
+                assertTrue(ioTracker.dispatchCount.get() >= 1)
+                assertTrue(fakeSettings.getLastRemoteSubjectHashesFlow(1).first().isNotEmpty())
+                assertTrue(defaultTracker.executedThreadNames.all { it == "test-default-more" })
+                assertTrue(Thread.currentThread().name.startsWith("test-main-more"))
+            }
+        } finally {
+            mainDispatcher.close()
+            ioDelegate.close()
+            defaultDelegate.close()
+        }
     }
 
     @Test

@@ -15,6 +15,7 @@ import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -89,7 +90,7 @@ open class SettingsRepository private constructor(
         defaultValue: T,
         mapper: (Preferences) -> T
     ): Flow<T> = try {
-        settingsStore()?.data?.map(mapper) ?: flowOf(defaultValue)
+        settingsStore()?.data?.map(mapper)?.distinctUntilChanged() ?: flowOf(defaultValue)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
