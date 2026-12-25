@@ -9,9 +9,10 @@ from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
 
-from ...contract import FacultyExams, FacultySpec, ParseFailure
+from ...contract import FacultyExams, FacultySchedule, FacultySpec, ParseFailure
 from ...publication import json_bytes
 from .normalize import extract_subject_slug, load_subject_mappings
+from .source import decode_html
 
 _DATE_DMY_RE = re.compile(r"^(\d{1,2})-(\d{1,2})-(\d{4})$")
 _TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})$")
@@ -80,8 +81,12 @@ class _ExamsHtmlParser(HTMLParser):
             self._current_call = ("extra", "Extraordinaria")
 
     def _finalize_card(self) -> None:
-        if self._current_call is None or not self._card_slug:
+        if self._current_call is None:
+            if self._card_slug and self._card_fields:
+                raise ValueError("ESII exam card without a recognized sitting heading.")
             return
+        if not self._card_slug:
+            raise ValueError("ESII exam card without a recognized subject link.")
         subject = _clean_space("".join(self._title_parts))
         raw_date = self._card_fields.get("dia", "")
         raw_time = self._card_fields.get("hora", "")
@@ -103,6 +108,11 @@ class _ExamsHtmlParser(HTMLParser):
                 raw_rooms=raw_rooms,
             )
         )
+
+    def close(self) -> None:
+        super().close()
+        if self._card_depth:
+            raise ValueError("Incomplete ESII exam card.")
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr_map = {k.lower(): (v or "") for k, v in attrs}
@@ -176,7 +186,7 @@ class _ExamsHtmlParser(HTMLParser):
 
 def _parse_exam_cards(payload: bytes) -> list[_RawExamCard]:
     parser = _ExamsHtmlParser()
-    parser.feed(payload.decode("utf-8", errors="replace"))
+    parser.feed(decode_html(payload))
     parser.close()
     if not parser.cards:
         raise ValueError("No ESII exam cards found under Convocatoria Ordinaria/Extraordinaria.")
@@ -222,7 +232,7 @@ def normalize_exams(
     spec: FacultySpec,
     mappings_path: Path,
     *,
-    periods_by_slug: Mapping[str, str] | None = None,
+    schedule: FacultySchedule | None = None,
 ) -> FacultyExams | ParseFailure:
     try:
         cards = _parse_exam_cards(payload)
@@ -231,12 +241,11 @@ def normalize_exams(
         return ParseFailure(f"Invalid ESII exam feed: {error}")
 
     period_ids = {period.index: period.id for period in spec.periods}
-    valid_period_ids = set(period_ids.values())
     resolved_periods: dict[str, str] = {}
-    if periods_by_slug:
-        for slug, period_id in periods_by_slug.items():
-            if period_id in valid_period_ids:
-                resolved_periods[slug] = period_id
+    if schedule is not None:
+        for period_id, sessions in schedule.sessions_by_period.items():
+            for session in sessions:
+                resolved_periods.setdefault(session.subject_code, period_id)
 
     parsed_dates: list[tuple[_RawExamCard, date, str]] = []
     try:
@@ -244,9 +253,9 @@ def normalize_exams(
             exam_date = _parse_dmy_date(card.raw_date)
             exam_time = _parse_time_hhmm(card.raw_time)
             parsed_dates.append((card, exam_date, exam_time))
-            if card.call_kind == "ord" and card.slug in subject_codes:
-                inferred = _infer_ordinaria_period(exam_date, period_ids)
-                resolved_periods.setdefault(card.slug, inferred)
+            code = subject_codes.get(card.slug)
+            if card.call_kind == "ord" and code and code not in resolved_periods:
+                resolved_periods[code] = _infer_ordinaria_period(exam_date, period_ids)
     except ValueError as error:
         return ParseFailure(f"Invalid ESII exam entry: {error}")
 
@@ -259,7 +268,7 @@ def normalize_exams(
         if code is None:
             skipped.add(card.subject)
             continue
-        period_id = resolved_periods.get(card.slug)
+        period_id = resolved_periods.get(code)
         if period_id is None:
             return ParseFailure(
                 f"Could not determine academic period for ESII exam {card.subject!r} ({card.slug!r}, {card.call_label})."

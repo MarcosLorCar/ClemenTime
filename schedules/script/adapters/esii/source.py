@@ -18,6 +18,15 @@ REQUEST_HEADERS = {
 HTTP_ERRORS = (OSError, http.client.HTTPException, ValueError)
 
 
+def decode_html(payload: bytes) -> str:
+    """Accept HTML fragments, but reject full pages cut off between complete records."""
+    document = payload.decode("utf-8")
+    lower = document.lower()
+    if "<body" in lower and "</body>" not in lower:
+        raise ValueError("Incomplete ESII HTML document: missing closing body tag.")
+    return document
+
+
 def fetch(url: str, *, timeout: int = 30, retries: int = 3):
     request = urllib.request.Request(url, headers=REQUEST_HEADERS, method="GET")
     for attempt in range(retries):

@@ -121,3 +121,9 @@ python -m unittest discover -s schedules/script -p "test_*.py"
   headers are normalized (`I (Bilingüe)`, expanded intensifications, and
   `3º Aspectos Prof. Inf.` as year-level `3º` common), and unscheduled exam-only
   subjects (such as `Sistemas Ciber-Físicos`) are skipped with a warning.
+  Resolve exam terms by subject code from the validated `FacultySchedule`
+  passed to `normalize_exams` in the same run. The on-disk timetable cache
+  may still contain the previous term assignments. Fall back to the ordinary
+  sitting date for codes absent from the timetable. Reject truncated pages,
+  incomplete tables or cards, misaligned rows and unrecognized subject links
+  before replacing cached or published data.

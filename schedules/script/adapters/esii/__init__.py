@@ -17,7 +17,7 @@ from ...contract import (
 )
 from . import source
 from .exams import canonical_exams_html, normalize_exams
-from .normalize import canonical_schedule_html, extract_subject_periods, normalize
+from .normalize import canonical_schedule_html, normalize
 
 CONFIG_PATH = Path(__file__).with_name("config.json")
 ESII_KEY = FacultyKey("uclm", "esii")
@@ -94,11 +94,7 @@ class EsiiAdapter:
     def read_local_exams(self) -> Candidate[bytes] | SourceFailure:
         return source.read_local(self.cached_exams)
 
-    def normalize_exams(self, payload: bytes, spec: FacultySpec) -> FacultyExams | ParseFailure:
-        periods_by_slug = None
-        if self.cached_input.is_file():
-            try:
-                periods_by_slug = extract_subject_periods(self.cached_input.read_bytes())
-            except (OSError, ValueError):
-                periods_by_slug = None
-        return normalize_exams(payload, spec, self.mappings_path, periods_by_slug=periods_by_slug)
+    def normalize_exams(
+        self, payload: bytes, spec: FacultySpec, schedule: FacultySchedule
+    ) -> FacultyExams | ParseFailure:
+        return normalize_exams(payload, spec, self.mappings_path, schedule=schedule)

@@ -34,6 +34,14 @@ The production registry contains two active faculties:
 - A sync that receives `Unchanged` reruns normalization on the cached input so
   mapping, configuration, and code edits take effect against unchanged remote
   sources.
+- `ExamAdapter.normalize_exams` receives the validated `FacultySchedule` from
+  the same run. ESII matches exams to terms by subject code, including resits
+  on the first sync. Only subjects absent from that timetable need the ordinary
+  exam date to infer a term. ESI uses its own exam feed for term information.
+- ESII rejects incomplete HTML pages, unfinished tables or exam cards,
+  misaligned timetable rows and unrecognized subject links before caching.
+  A timetable failure preserves the faculty's last publication. An exam failure
+  preserves the previous exams and allows a valid timetable to publish.
 - Each faculty in a multi-faculty batch (`--all`) is acquired, normalized, and
   serialized independently before touching `schedules/dist/` or committing raw
   caches under `schedules/input/`.
