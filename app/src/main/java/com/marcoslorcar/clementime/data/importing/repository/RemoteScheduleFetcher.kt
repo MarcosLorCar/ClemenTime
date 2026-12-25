@@ -476,7 +476,8 @@ internal class RemoteScheduleFetcher(
                 Result.failure(e)
             }
         } catch (e: Exception) {
-            recoverCachedSchedule(cacheDir, existingEntry, metadataList, e)
+            val offlineEntry = existingEntry?.takeIf { isSafeOfflineFallback(it, file) }
+            recoverCachedSchedule(cacheDir, offlineEntry, metadataList, e)
         }
     }
 
@@ -489,9 +490,27 @@ internal class RemoteScheduleFetcher(
         val termId = file.termId?.takeIf { it.isNotBlank() } ?: return null
         return metadataList.find { entry ->
             entry.id == termId &&
-                (entry.facultyId.isNullOrBlank() || entry.facultyId.equals(file.facultyId, ignoreCase = true))
+                (
+                    entry.universityId.isNullOrBlank() ||
+                        entry.universityId.equals(file.universityId, ignoreCase = true)
+                    ) &&
+                (
+                    entry.facultyId.isNullOrBlank() ||
+                        entry.facultyId.equals(file.facultyId, ignoreCase = true)
+                    )
         }
     }
+
+    private fun isSafeOfflineFallback(entry: CacheMetadata, file: ImportFile): Boolean =
+        entry.id == file.id ||
+            (
+                !entry.facultyId.isNullOrBlank() &&
+                    entry.facultyId.equals(file.facultyId, ignoreCase = true) &&
+                    (
+                        entry.universityId.isNullOrBlank() ||
+                            entry.universityId.equals(file.universityId, ignoreCase = true)
+                        )
+                )
 
     private fun readVerifiedCachedSchedule(
         cacheDir: File,

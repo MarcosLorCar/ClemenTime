@@ -57,11 +57,9 @@ data class MoreUiState(
     val onboardingTooltipsEnabled: Boolean = true,
     val dayStartTime: LocalTime = LocalTime.of(8, 30),
     val dayEndTime: LocalTime = LocalTime.of(21, 30),
-    val lastScheduleSyncTimestamp: Long = 0L,
     val syncMode: SyncMode = SyncMode.ONLINE,
     val isCheckingUpdates: Boolean = false,
     val pendingDiffs: List<SlotDiff> = emptyList(),
-    val pendingRemoteSlots: List<JsonFlatSlot> = emptyList(),
     val showDiffBottomSheet: Boolean = false,
     val selectedUniversityId: String = "",
     val selectedFacultyId: String = "",
@@ -107,7 +105,6 @@ class MoreViewModel @Inject constructor(
 
     private data class SyncSettings(
         val repositoryUrl: String,
-        val lastSyncTimestamp: Long,
         val mode: SyncMode,
         val faculty: LinkedFacultyInfo
     )
@@ -115,7 +112,6 @@ class MoreViewModel @Inject constructor(
     private data class ScheduleUpdateState(
         val isChecking: Boolean,
         val diffs: List<SlotDiff>,
-        val remoteSlots: List<JsonFlatSlot>,
         val showDiffBottomSheet: Boolean
     )
 
@@ -148,8 +144,8 @@ class MoreViewModel @Inject constructor(
         )
     }
 
-    private val subjectCountsBySemesterFlow = scheduleDao.getAllSubjectsWithSlots().map { subjects ->
-        subjects.groupingBy { it.subject.semester }.eachCount()
+    internal val subjectCountsBySemesterFlow = scheduleDao.observeSubjectCountsBySemester().map { counts ->
+        counts.associate { it.semester to it.count }
     }
 
     private val appearanceSettings = combine(
@@ -169,7 +165,6 @@ class MoreViewModel @Inject constructor(
 
     private val syncSettings = combine(
         settingsRepository.githubRepoBaseUrlFlow,
-        settingsRepository.lastScheduleSyncTimestampFlow,
         settingsRepository.syncModeFlow,
         linkedFacultyFlow,
         ::SyncSettings
@@ -178,7 +173,6 @@ class MoreViewModel @Inject constructor(
     private val scheduleUpdateState = combine(
         _isCheckingUpdates,
         _pendingDiffs,
-        _pendingRemoteSlots,
         _showDiffBottomSheet,
         ::ScheduleUpdateState
     )
@@ -202,11 +196,9 @@ class MoreViewModel @Inject constructor(
             onboardingTooltipsEnabled = appearance.onboardingTooltipsEnabled,
             dayStartTime = academics.hours.start,
             dayEndTime = academics.hours.end,
-            lastScheduleSyncTimestamp = sync.lastSyncTimestamp,
             syncMode = sync.mode,
             isCheckingUpdates = update.isChecking,
             pendingDiffs = update.diffs,
-            pendingRemoteSlots = update.remoteSlots,
             showDiffBottomSheet = update.showDiffBottomSheet,
             selectedUniversityId = sync.faculty.universityId,
             selectedFacultyId = sync.faculty.facultyId,
