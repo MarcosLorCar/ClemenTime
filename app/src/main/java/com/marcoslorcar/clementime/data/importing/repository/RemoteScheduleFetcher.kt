@@ -512,7 +512,7 @@ internal class RemoteScheduleFetcher(
                         )
                 )
 
-    private fun readVerifiedCachedSchedule(
+    private suspend fun readVerifiedCachedSchedule(
         cacheDir: File,
         existingEntry: CacheMetadata,
         expectedHash: String,
@@ -529,7 +529,7 @@ internal class RemoteScheduleFetcher(
         return schema
     }
 
-    private fun touchCacheEntry(
+    private suspend fun touchCacheEntry(
         cacheDir: File,
         existingEntry: CacheMetadata,
         metadataList: MutableList<CacheMetadata>
@@ -539,7 +539,7 @@ internal class RemoteScheduleFetcher(
         cache.writeCacheMetadataInDir(cacheDir, metadataList)
     }
 
-    private fun recoverCachedSchedule(
+    private suspend fun recoverCachedSchedule(
         cacheDir: File,
         existingEntry: CacheMetadata?,
         metadataList: MutableList<CacheMetadata>,

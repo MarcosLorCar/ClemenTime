@@ -299,7 +299,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun getCachedRemoteSlotsForSemester_returnsEmptyWhenContextIsNull() {
+    fun getCachedRemoteSlotsForSemester_returnsEmptyWhenContextIsNull() = runTest {
         val repository = ImportRepository(dao = FakeScheduleDao())
         val slots = repository.getCachedRemoteSlotsForSemester(
             context = null,
@@ -427,7 +427,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun cacheRemoteSlotsInDir_retainsAll8AcademicPeriodsAndEvictsBeyondCap() {
+    fun cacheRemoteSlotsInDir_retainsAll8AcademicPeriodsAndEvictsBeyondCap() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_cache_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
@@ -461,7 +461,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun getCachedRemoteSlotsForSemesterInDir_resolvesTrimesterAndCustomTermCodesWithoutMetadata() {
+    fun getCachedRemoteSlotsForSemesterInDir_resolvesTrimesterAndCustomTermCodesWithoutMetadata() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_term_cache_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
