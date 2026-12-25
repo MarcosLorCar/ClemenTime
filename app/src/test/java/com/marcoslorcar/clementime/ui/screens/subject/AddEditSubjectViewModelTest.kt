@@ -10,6 +10,7 @@ import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -319,5 +320,33 @@ class AddEditSubjectViewModelTest {
 
         assertEquals(LocalTime.of(8, 15), viewModel.uiState.value.dayStartTime)
         assertEquals(LocalTime.of(21, 45), viewModel.uiState.value.dayEndTime)
+    }
+
+    @Test
+    fun saveSubject_fitsScheduleHoursUsingTimeBoundsQuery() = runTest {
+        val settings = inMemorySettingsRepository {
+            setDayStartTime(8, 30)
+            setDayEndTime(21, 30)
+        }
+        val viewModel = AddEditSubjectViewModel(SavedStateHandle(), fakeDao, settings)
+
+        viewModel.updateCode("ALG")
+        viewModel.updateName("Algorithms")
+        viewModel.addSlot()
+        val slot = viewModel.uiState.value.slots.first().copy(
+            startTime = LocalTime.of(8, 0),
+            endTime = LocalTime.of(13, 30)
+        )
+        viewModel.updateSlot(0, slot)
+
+        viewModel.saveSubject()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
+        assertEquals(8, settings.dayStartHourFlow.first())
+        assertEquals(0, settings.dayStartMinuteFlow.first())
+        assertEquals(13, settings.dayEndHourFlow.first())
+        assertEquals(30, settings.dayEndMinuteFlow.first())
     }
 }
