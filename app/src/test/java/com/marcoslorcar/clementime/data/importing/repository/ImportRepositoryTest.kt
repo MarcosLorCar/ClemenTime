@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -292,7 +293,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun getCachedRemoteSlotsForSemester_returnsEmptyWhenContextIsNull() {
+    fun getCachedRemoteSlotsForSemester_returnsEmptyWhenContextIsNull() = runTest {
         val repository = ImportRepository(dao = FakeScheduleDao())
         val slots = repository.getCachedRemoteSlotsForSemester(
             context = null,
@@ -420,7 +421,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun cacheRemoteSlotsInDir_retainsAll8AcademicPeriodsAndEvictsBeyondCap() {
+    fun cacheRemoteSlotsInDir_retainsAll8AcademicPeriodsAndEvictsBeyondCap() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_cache_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
@@ -454,7 +455,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun cacheDownloadedScheduleInDir_writesScopedKeyAndRoundTripsLookup() {
+    fun cacheDownloadedScheduleInDir_writesScopedKeyAndRoundTripsLookup() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_scoped_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
@@ -511,7 +512,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun cacheDownloadedScheduleInDir_fallsBackToUnscopedKeyAndNullIdsWhenIdentifiersBlank() {
+    fun cacheDownloadedScheduleInDir_fallsBackToUnscopedKeyAndNullIdsWhenIdentifiersBlank() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_blank_ids_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
@@ -577,7 +578,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun cacheDownloadedScheduleInDir_formatsTermCodeWhenSummaryIdIsBlankAndRoundTrips() {
+    fun cacheDownloadedScheduleInDir_formatsTermCodeWhenSummaryIdIsBlankAndRoundTrips() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_downloaded_blank_term_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
@@ -626,7 +627,7 @@ class ImportRepositoryTest {
     }
 
     @Test
-    fun getCachedRemoteSlotsForSemesterInDir_resolvesTrimesterAndCustomTermCodesWithoutMetadata() {
+    fun getCachedRemoteSlotsForSemesterInDir_resolvesTrimesterAndCustomTermCodesWithoutMetadata() = runTest {
         val tempDir = java.nio.file.Files.createTempDirectory("clementime_term_cache_test").toFile()
         try {
             val cache = RemoteScheduleCache(Json)
@@ -969,6 +970,9 @@ class ImportRepositoryTest {
         assertEquals(15, settings.dayStartMinuteFlow.value)
         assertEquals(22, settings.dayEndHourFlow.value)
         assertEquals(0, settings.dayEndMinuteFlow.value)
+        assertEquals(2, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
+        // Only the 2 matching reads in importTimetableSubjects; zero calls for hour fitting.
+        assertEquals(2, fakeDao.getAllSubjectsWithSlotsCalls)
     }
 
     @Test
@@ -1012,6 +1016,8 @@ class ImportRepositoryTest {
         assertEquals(0, settings.dayStartMinuteFlow.value)
         assertEquals(9, settings.dayEndHourFlow.value)
         assertEquals(30, settings.dayEndMinuteFlow.value)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
     }
 
     @Test
@@ -1277,6 +1283,28 @@ class ImportRepositoryTest {
         assertEquals(listOf(activeSem1), grouped[1]?.map { it.subject })
         assertEquals(listOf(activeSem2), grouped[2]?.map { it.subject })
         assertEquals(1, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+    }
+
+    @Test
+    fun hasAnyStoredSubjects_delegatesToExistenceQueryWithoutLoadingFullSubjects() = runTest {
+        val emptyDao = FakeScheduleDao()
+        val emptyRepo = ImportRepository(dao = emptyDao)
+        assertFalse(emptyRepo.hasAnyStoredSubjects())
+        assertEquals(0, emptyDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, emptyDao.hasAnySubjectsCalls)
+
+        val populatedDao = FakeScheduleDao(
+            listOf(
+                SubjectWithSlots(
+                    Subject(id = 1L, code = "SO", name = "Operating Systems", color = 0, isActive = false),
+                    emptyList()
+                )
+            )
+        )
+        val populatedRepo = ImportRepository(dao = populatedDao)
+        assertTrue(populatedRepo.hasAnyStoredSubjects())
+        assertEquals(0, populatedDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, populatedDao.hasAnySubjectsCalls)
     }
 }
 

@@ -66,7 +66,6 @@ import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,6 +81,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.ui.components.ClemenTimeTopBar
@@ -100,7 +100,7 @@ fun SubjectsScreen(
     viewModel: SubjectsViewModel = hiltViewModel(),
     onMenuClick: (() -> Unit)? = null
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(openExamCalendar) {
         if (openExamCalendar) {
@@ -147,8 +147,8 @@ fun SubjectsContent(
     
     val subjectsListState = rememberLazyListState()
 
-    val availableFilters = remember(uiState.subjectsInSelectedSemester) {
-        val groups = uiState.subjectsInSelectedSemester.mapNotNull { it.subject.courseGroup }.filter { it.isNotBlank() }.distinct().sorted()
+    val availableFilters = remember(uiState.subjects) {
+        val groups = uiState.subjects.mapNotNull { it.subject.courseGroup }.filter { it.isNotBlank() }.distinct().sorted()
         val filters = mutableListOf<String>()
         filters.addAll(groups)
         filters.add(INACTIVE_FILTER_KEY)
@@ -239,7 +239,7 @@ fun SubjectsContent(
                         if (uiState.isInSelectionMode) {
                             if (uiState.selectedSubjectIds.isNotEmpty()) {
                                 IconButton(onClick = { onEvent(SubjectsUiEvent.ToggleSelectedSubjectsActive) }) {
-                                    val anyActive = uiState.subjects.filter { it.subject.id in uiState.selectedSubjectIds }.any { it.subject.isActive }
+                                    val anyActive = uiState.subjects.any { it.subject.id in uiState.selectedSubjectIds && it.subject.isActive }
                                     Icon(
                                         imageVector = if (anyActive) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                         contentDescription = stringResource(R.string.content_description_toggle_active)
@@ -257,7 +257,7 @@ fun SubjectsContent(
                                 )
                             }
                         } else {
-                            if (uiState.subjects.isNotEmpty()) {
+                            if (uiState.hasAnySubjects) {
                                 FilledTonalIconToggleButton(
                                     checked = uiState.isExamsMode,
                                     onCheckedChange = { onEvent(SubjectsUiEvent.ToggleExamsMode) },
@@ -294,7 +294,7 @@ fun SubjectsContent(
                                     }
                                 }
                             }
-                            if (uiState.periodConfig.count > 1 && uiState.subjects.isNotEmpty()) {
+                            if (uiState.periodConfig.count > 1 && uiState.hasAnySubjects) {
                                 IconButton(onClick = { onEvent(SubjectsUiEvent.ToggleSemesterSwitcher) }) {
                                     Icon(
                                         imageVector = Icons.Default.DateRange,
@@ -304,7 +304,7 @@ fun SubjectsContent(
                                 }
                             }
                             AnimatedVisibility(
-                                visible = !uiState.isExamsMode && uiState.subjects.isNotEmpty(),
+                                visible = !uiState.isExamsMode && uiState.hasAnySubjects,
                                 enter = fadeIn(tween(MODE_TRANSITION_MS)) + expandHorizontally(),
                                 exit = fadeOut(tween(MODE_TRANSITION_MS)) + shrinkHorizontally()
                             ) {
@@ -348,7 +348,7 @@ fun SubjectsContent(
                         Icon(Icons.Default.Add, contentDescription = stringResource(R.string.content_description_add_exam))
                     }
                 }
-            } else if (uiState.subjects.size >= 2) {
+            } else if (uiState.hasMultipleSubjects) {
                 FloatingActionButtonMenu(
                     expanded = isFabExpanded,
                     button = {
@@ -480,7 +480,7 @@ fun SubjectsContent(
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(32.dp)
                         )
-                    } else if (uiState.subjectsInSelectedSemester.isEmpty()) {
+                    } else if (uiState.subjects.isEmpty()) {
                         EmptyStateContent(
                             title = stringResource(R.string.no_subjects_title),
                             subtitle = stringResource(R.string.no_subjects_subtitle),
