@@ -15,7 +15,7 @@ import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
-import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToSubjects
+import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToBounds
 import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.model.toUiModel
@@ -236,7 +236,7 @@ class AddEditSubjectViewModel @Inject constructor(
         val subjectId = _uiState.value.viewModePersistedSubjectId ?: return
         viewModelScope.launch {
             scheduleDao.updateSelectedLabGroup(subjectId, groupName)
-            settingsRepository.fitScheduleHoursToSubjects(scheduleDao.getAllActiveSubjectsWithSlots())
+            settingsRepository.fitScheduleHoursToBounds(scheduleDao.getActiveVisibleSlotTimeBounds())
             widgetUpdater(context)
         }
     }
@@ -275,7 +275,7 @@ class AddEditSubjectViewModel @Inject constructor(
         val subjectId = _uiState.value.viewModePersistedSubjectId ?: return
         viewModelScope.launch {
             scheduleDao.updateSubjectActiveStatus(subjectId, isActive)
-            settingsRepository.fitScheduleHoursToSubjects(scheduleDao.getAllActiveSubjectsWithSlots())
+            settingsRepository.fitScheduleHoursToBounds(scheduleDao.getActiveVisibleSlotTimeBounds())
             widgetUpdater(context)
         }
     }
@@ -499,7 +499,7 @@ class AddEditSubjectViewModel @Inject constructor(
 
             scheduleDao.upsertSubjectWithSlots(subjectToSave, validEntities)
             lastPersistedNotesText = subjectToSave.notes
-            settingsRepository.fitScheduleHoursToSubjects(scheduleDao.getAllActiveSubjectsWithSlots())
+            settingsRepository.fitScheduleHoursToBounds(scheduleDao.getActiveVisibleSlotTimeBounds())
             widgetUpdater(context)
             _uiState.update { it.copy(isSaved = true) }
         }

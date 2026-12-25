@@ -364,7 +364,8 @@ class AddEditSubjectViewModelTest {
         assertEquals(0, fakeDao.deleteSlotsForSubjectCallCount)
         assertEquals(0, fakeDao.insertSlotsCallCount)
         assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
-        assertEquals(1, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
         assertEquals(1, widgetUpdateCalls)
         assertEquals(13, settings.endHourFlow.value)
         assertEquals(0, settings.endMinuteFlow.value)
@@ -415,7 +416,8 @@ class AddEditSubjectViewModelTest {
         assertEquals(0, fakeDao.deleteSlotsForSubjectCallCount)
         assertEquals(0, fakeDao.insertSlotsCallCount)
         assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
-        assertEquals(1, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
         assertEquals(1, widgetUpdateCalls)
         assertEquals(10, settings.startHourFlow.value)
         assertEquals(14, settings.endHourFlow.value)
@@ -458,6 +460,7 @@ class AddEditSubjectViewModelTest {
         assertEquals(0, fakeDao.insertSlotsCallCount)
         assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
         assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(0, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
         assertEquals(0, settings.setDayStartTimeCalls)
         assertEquals(0, settings.setDayEndTimeCalls)
         assertEquals(0, widgetUpdateCalls)
@@ -507,6 +510,7 @@ class AddEditSubjectViewModelTest {
         assertEquals(0, fakeDao.insertSlotsCallCount)
         assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
         assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(0, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
         assertEquals(0, widgetUpdateCalls)
     }
 
@@ -574,9 +578,35 @@ class AddEditSubjectViewModelTest {
         assertEquals("2º B", fakeDao.subjects.first().courseGroup)
         assertEquals("Linear Algebra", fakeDao.subjects.first().name)
         assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
-        assertEquals(1, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
         assertEquals(1, widgetUpdateCalls)
         assertTrue(viewModel.uiState.value.isSaved)
+    }
+
+    @Test
+    fun saveSubject_fitsScheduleHoursUsingTimeBoundsQuery() = runTest {
+        val settings = HoursTrackingSettingsForAddEdit()
+        val viewModel = AddEditSubjectViewModel(SavedStateHandle(), fakeDao, settings)
+
+        viewModel.updateCode("ALG")
+        viewModel.updateName("Algorithms")
+        viewModel.addSlot()
+        val slot = viewModel.uiState.value.slots.first().copy(
+            startTime = LocalTime.of(8, 0),
+            endTime = LocalTime.of(13, 30)
+        )
+        viewModel.updateSlot(0, slot)
+
+        viewModel.saveSubject()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
+        assertEquals(8, settings.dayStartHourFlow.value)
+        assertEquals(0, settings.dayStartMinuteFlow.value)
+        assertEquals(13, settings.dayEndHourFlow.value)
+        assertEquals(30, settings.dayEndMinuteFlow.value)
     }
 }
 
@@ -603,5 +633,22 @@ private class TrackingSettingsRepository : SettingsRepository(context = null) {
         setDayEndTimeCalls++
         endHourFlow.value = hour
         endMinuteFlow.value = minute
+    }
+}
+
+private class HoursTrackingSettingsForAddEdit : com.marcoslorcar.clementime.data.SettingsRepository(context = null) {
+    override val dayStartHourFlow = kotlinx.coroutines.flow.MutableStateFlow(8)
+    override val dayStartMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(30)
+    override val dayEndHourFlow = kotlinx.coroutines.flow.MutableStateFlow(21)
+    override val dayEndMinuteFlow = kotlinx.coroutines.flow.MutableStateFlow(30)
+
+    override suspend fun setDayStartTime(hour: Int, minute: Int) {
+        dayStartHourFlow.value = hour
+        dayStartMinuteFlow.value = minute
+    }
+
+    override suspend fun setDayEndTime(hour: Int, minute: Int) {
+        dayEndHourFlow.value = hour
+        dayEndMinuteFlow.value = minute
     }
 }
