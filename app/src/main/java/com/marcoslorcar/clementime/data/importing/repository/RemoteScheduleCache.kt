@@ -165,6 +165,57 @@ internal class RemoteScheduleCache(private val json: Json) {
         }
     }
 
+    fun cacheDownloadedSchedule(
+        context: Context,
+        download: RemoteScheduleFetcher.FlatScheduleDownload,
+        semester: Int,
+        periodType: PeriodType = PeriodType.SEMESTERS,
+        universityId: String? = null,
+        facultyId: String? = null
+    ) {
+        cacheDownloadedScheduleInDir(
+            cacheDir = getCacheDir(context),
+            download = download,
+            semester = semester,
+            periodType = periodType,
+            universityId = universityId,
+            facultyId = facultyId
+        )
+    }
+
+    internal fun cacheDownloadedScheduleInDir(
+        cacheDir: File,
+        download: RemoteScheduleFetcher.FlatScheduleDownload,
+        semester: Int,
+        periodType: PeriodType = PeriodType.SEMESTERS,
+        universityId: String? = null,
+        facultyId: String? = null,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        val summary = download.summary
+        val resolvedTermId = summary.id.ifBlank { TermCodeParser.formatTermCode(semester, periodType) }
+        val normalizedUniversityId = universityId?.takeIf { it.isNotBlank() }
+        val normalizedFacultyId = facultyId?.takeIf { it.isNotBlank() }
+        val scopedId = if (normalizedUniversityId != null && normalizedFacultyId != null) {
+            "${normalizedUniversityId}_${normalizedFacultyId}_$resolvedTermId"
+        } else {
+            resolvedTermId
+        }
+        cacheRemoteSlotsInDir(
+            cacheDir = cacheDir,
+            fileId = scopedId,
+            title = summary.title,
+            description = summary.description,
+            remotePath = download.url,
+            rawJson = download.rawJson,
+            updatedTime = summary.updatedTime,
+            universityId = normalizedUniversityId,
+            facultyId = normalizedFacultyId,
+            termId = resolvedTermId,
+            nowMillis = nowMillis
+        )
+    }
+
     fun cacheRemoteSlots(
         context: Context,
         fileId: String,
