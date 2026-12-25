@@ -1,6 +1,7 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
 import androidx.lifecycle.SavedStateHandle
+import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.Exam
 import com.marcoslorcar.clementime.data.Subject
@@ -19,6 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -316,5 +318,77 @@ class AddEditSubjectViewModelTest {
 
         assertEquals(LocalTime.of(8, 15), viewModel.uiState.value.dayStartTime)
         assertEquals(LocalTime.of(21, 45), viewModel.uiState.value.dayEndTime)
+    }
+
+    @Test
+    fun loadSubject_existingSubject_populatesUiStateAndHighlightSlot() {
+        val subject = Subject(
+            id = 42L,
+            code = "ALG",
+            name = "Algorithms",
+            color = Subject.PRESET_COLORS[1],
+            semester = 2,
+            isActive = false,
+            defaultDurationMinutes = 120,
+            notes = "Bring textbook",
+            selectedLabGroup = "Lab-A"
+        )
+        val slot = ClassSlot(
+            id = 99L,
+            subjectId = 42L,
+            dayOfWeek = DayOfWeek.WEDNESDAY,
+            startTime = LocalTime.of(10, 0),
+            endTime = LocalTime.of(12, 0),
+            classroom = "A101",
+            labGroupName = "Lab-A",
+            entryType = EntryType.LAB,
+            professor = "Dr. Knuth"
+        )
+        fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(subject, listOf(slot))))
+
+        val viewModel = AddEditSubjectViewModel(
+            SavedStateHandle(mapOf("subjectId" to 42L, "highlightSlotId" to 99L)),
+            fakeDao,
+            fakeSettingsRepository
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(42L, state.subjectId)
+        assertEquals(99L, state.highlightSlotId)
+        assertFalse(state.isEditMode)
+        assertFalse(state.isNewSubject)
+        assertTrue(state.canSave)
+        assertEquals("ALG", state.code)
+        assertEquals("Algorithms", state.name)
+        assertEquals(Subject.PRESET_COLORS[1], state.color)
+        assertEquals(2, state.semester)
+        assertFalse(state.isActive)
+        assertEquals(120, state.defaultDurationMinutes)
+        assertEquals("Bring textbook", state.notesText)
+        assertEquals("Lab-A", state.selectedLabGroup)
+        assertEquals(1, state.slots.size)
+        assertEquals(99L, state.slots.first().id)
+        assertEquals("Dr. Knuth", state.slots.first().professor)
+    }
+
+    @Test
+    fun loadSubject_missingSubjectId_retainsIdsAndLeavesDefaults() {
+        val viewModel = AddEditSubjectViewModel(
+            SavedStateHandle(mapOf("subjectId" to 404L, "highlightSlotId" to 55L)),
+            fakeDao,
+            fakeSettingsRepository
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(404L, state.subjectId)
+        assertEquals(55L, state.highlightSlotId)
+        assertFalse(state.isEditMode)
+        assertFalse(state.isNewSubject)
+        assertFalse(state.canSave)
+        assertEquals("", state.code)
+        assertEquals("", state.name)
+        assertTrue(state.slots.isEmpty())
     }
 }

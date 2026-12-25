@@ -68,9 +68,7 @@ data class AddEditSubjectUiState(
     val isCodeManuallyEdited: Boolean = false,
     val onboardingTooltipsEnabled: Boolean = true,
     val hasSeenLabSelectionTooltip: Boolean = false,
-    val isLoading: Boolean = false,
     val isSaved: Boolean = false,
-    val errorMessage: String? = null,
     val dayStartTime: LocalTime = LocalTime.of(8, 30),
     val dayEndTime: LocalTime = LocalTime.of(21, 30),
     val deleteOriginalPrompt: DeleteOriginalPrompt? = null,
@@ -141,7 +139,7 @@ class AddEditSubjectViewModel @Inject constructor(
 
     private fun loadSubject(subjectId: Long, highlightSlotId: Long? = null) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, subjectId = subjectId, highlightSlotId = highlightSlotId) }
+            _uiState.update { it.copy(subjectId = subjectId, highlightSlotId = highlightSlotId) }
             val subjectWithSlots = scheduleDao.getSubjectWithSlotsById(subjectId).firstOrNull()
             if (subjectWithSlots != null) {
                 val subject = subjectWithSlots.subject
@@ -158,12 +156,9 @@ class AddEditSubjectViewModel @Inject constructor(
                         attachedFiles = subject.attachedFiles,
                         slots = subjectWithSlots.slots.map { slot -> slot.toUiModel() },
                         selectedLabGroup = subject.selectedLabGroup,
-                        canSave = true,
-                        isLoading = false
+                        canSave = true
                     )
                 }
-            } else {
-                _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
