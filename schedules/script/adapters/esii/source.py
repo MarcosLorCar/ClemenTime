@@ -1,21 +1,21 @@
 """Acquire and cache ESII Albacete HTML pages with WordPress chrome stripped."""
 
-import hashlib
-import http.client
-import json
-import time
-import urllib.error
-import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
 from ...contract import Candidate, SourceFailure, Unchanged
+from ..http_cache import (
+    HTTP_ERRORS,
+    build_request_headers,
+    fetch_with_retry,
+    format_metadata,
+    load_metadata,
+    make_cache_committer,
+    read_local_file,
+    sha256_hex,
+)
 
-REQUEST_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; ClemenTime-UpdateChecker/1.0; +https://github.com/MarcosLorCar/ClemenTime)",
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-}
-HTTP_ERRORS = (OSError, http.client.HTTPException, ValueError)
+REQUEST_HEADERS = build_request_headers("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 
 
 def decode_html(payload: bytes) -> str:
@@ -28,29 +28,22 @@ def decode_html(payload: bytes) -> str:
 
 
 def fetch(url: str, *, timeout: int = 30, retries: int = 3):
-    request = urllib.request.Request(url, headers=REQUEST_HEADERS, method="GET")
-    for attempt in range(retries):
-        try:
-            return urllib.request.urlopen(request, timeout=timeout)
-        except urllib.error.HTTPError as error:
-            if 400 <= error.code < 500 and error.code != 429:
-                raise
-            if attempt == retries - 1:
-                raise
-            time.sleep(attempt + 1)
-        except HTTP_ERRORS:
-            if attempt == retries - 1:
-                raise
-            time.sleep(attempt + 1)
+    return fetch_with_retry(
+        url,
+        headers=REQUEST_HEADERS,
+        method="GET",
+        timeout=timeout,
+        retries=retries,
+        fail_fast_4xx=True,
+    )
 
 
 def read_local(path: Path) -> Candidate[bytes] | SourceFailure:
-    if path.suffix.lower() not in {".html", ".htm"}:
-        return SourceFailure(f"Unsupported ESII input format: {path}. Expected an .html file.")
-    try:
-        return Candidate(path.read_bytes())
-    except OSError as error:
-        return SourceFailure(f"Could not read {path}: {error}")
+    return read_local_file(
+        path,
+        allowed_suffixes={".html", ".htm"},
+        unsupported_message=f"Unsupported ESII input format: {path}. Expected an .html file.",
+    )
 
 
 def acquire(
@@ -76,26 +69,16 @@ def acquire(
     except ValueError as error:
         return SourceFailure(f"Downloaded {label} HTML from {url} could not be parsed: {error}")
 
-    try:
-        saved = json.loads(metadata_path.read_text(encoding="utf-8"))
-        if not isinstance(saved, dict):
-            raise ValueError("Expected a JSON object")
-    except FileNotFoundError:
-        saved = {}
-    except (OSError, ValueError) as error:
-        print(f"[{label}] Could not read {metadata_path}: {error}. Refreshing the source.")
-        saved = {}
+    saved = load_metadata(metadata_path, label=label)
 
-    digest = hashlib.sha256(canonical).hexdigest()
-    metadata_text = json.dumps({"url": url, "sha256": digest}, indent=2) + "\n"
+    digest = sha256_hex(canonical)
+    metadata_text = format_metadata({"url": url, "sha256": digest})
     input_exists = input_path.is_file()
 
-    def commit_cache() -> None:
-        input_path.parent.mkdir(parents=True, exist_ok=True)
-        input_path.write_bytes(canonical)
-        metadata_path.write_text(metadata_text, encoding="utf-8")
-
     if force or not input_exists or digest != saved.get("sha256") or saved.get("url") != url:
-        return Candidate(canonical, commit_cache=commit_cache)
+        return Candidate(
+            canonical,
+            commit_cache=make_cache_committer(metadata_path, metadata_text, input_path=input_path, content=canonical),
+        )
 
     return Unchanged()

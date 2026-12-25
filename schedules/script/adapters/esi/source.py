@@ -1,40 +1,43 @@
 """Acquire and cache the ESI TV hall feed."""
 
-import hashlib
-import http.client
 import json
-import time
-import urllib.request
+import time  # noqa: F401 - preserved for tests patching esi_source.time.sleep
+import urllib.request  # noqa: F401 - preserved for tests patching esi_source.urllib.request.urlopen
 from collections.abc import Callable
 from pathlib import Path
 
 from ...contract import Candidate, SourceFailure, Unchanged
+from ..http_cache import (
+    HTTP_ERRORS,
+    build_request_headers,
+    fetch_with_retry,
+    format_metadata,
+    load_metadata,
+    make_cache_committer,
+    read_local_file,
+    sha256_hex,
+)
 
-REQUEST_HEADERS = {
-    "User-Agent": "Mozilla/5.0 (compatible; ClemenTime-UpdateChecker/1.0; +https://github.com/MarcosLorCar/ClemenTime)",
-    "Accept": "application/json, text/plain, */*",
-}
-HTTP_ERRORS = (OSError, http.client.HTTPException, ValueError)
+REQUEST_HEADERS = build_request_headers("application/json, text/plain, */*")
 
 
 def fetch(url: str, method: str, timeout: int):
-    request = urllib.request.Request(url, headers=REQUEST_HEADERS, method=method)
-    for attempt in range(3):
-        try:
-            return urllib.request.urlopen(request, timeout=timeout)
-        except HTTP_ERRORS:
-            if attempt == 2:
-                raise
-            time.sleep(attempt + 1)
+    return fetch_with_retry(
+        url,
+        headers=REQUEST_HEADERS,
+        method=method,
+        timeout=timeout,
+        retries=3,
+        fail_fast_4xx=False,
+    )
 
 
 def read_local(path: Path) -> Candidate[bytes] | SourceFailure:
-    if path.suffix.lower() != ".json":
-        return SourceFailure(f"Unsupported ESI input format: {path}. Expected a .json file.")
-    try:
-        return Candidate(path.read_bytes())
-    except OSError as error:
-        return SourceFailure(f"Could not read {path}: {error}")
+    return read_local_file(
+        path,
+        allowed_suffixes={".json"},
+        unsupported_message=f"Unsupported ESI input format: {path}. Expected a .json file.",
+    )
 
 
 def _require_nonempty_list(parsed: object) -> None:
@@ -66,15 +69,7 @@ def acquire(
             return SourceFailure(f"Failed to fetch HEAD from {url}: {error}")
         print(f"[{label}] HEAD request failed ({error}). Forcing a download.")
 
-    try:
-        saved = json.loads(metadata_path.read_text(encoding="utf-8"))
-        if not isinstance(saved, dict):
-            raise ValueError("Expected a JSON object")
-    except FileNotFoundError:
-        saved = {}
-    except (OSError, ValueError) as error:
-        print(f"[{label}] Could not read {metadata_path}: {error}. Refreshing the source.")
-        saved = {}
+    saved = load_metadata(metadata_path, label=label)
 
     headers = {"url": url, "last_modified": last_modified, "etag": etag}
     input_exists = input_path.is_file()
@@ -93,19 +88,13 @@ def acquire(
     except ValueError as error:
         return SourceFailure(f"Downloaded payload from {url} is invalid JSON: {error}")
 
-    digest = hashlib.sha256(content).hexdigest()
-    metadata_text = json.dumps({**headers, "sha256": digest}, indent=2) + "\n"
-
-    def commit_cache() -> None:
-        input_path.parent.mkdir(parents=True, exist_ok=True)
-        input_path.write_bytes(content)
-        metadata_path.write_text(metadata_text, encoding="utf-8")
+    digest = sha256_hex(content)
+    metadata_text = format_metadata({**headers, "sha256": digest})
 
     if force or not input_exists or digest != saved.get("sha256"):
-        return Candidate(content, commit_cache=commit_cache)
+        return Candidate(
+            content,
+            commit_cache=make_cache_committer(metadata_path, metadata_text, input_path=input_path, content=content),
+        )
 
-    def commit_metadata() -> None:
-        metadata_path.parent.mkdir(parents=True, exist_ok=True)
-        metadata_path.write_text(metadata_text, encoding="utf-8")
-
-    return Unchanged(commit_cache=commit_metadata)
+    return Unchanged(commit_cache=make_cache_committer(metadata_path, metadata_text))
