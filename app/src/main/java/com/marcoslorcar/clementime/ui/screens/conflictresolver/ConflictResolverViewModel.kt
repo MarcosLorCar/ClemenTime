@@ -19,8 +19,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -43,13 +45,27 @@ data class ConflictResolverUiState(
     val ambiguousSubjectIds: Set<Long> = emptySet()
 )
 
+private data class SolvedSchedule(
+    val subjects: List<SubjectWithSlots>,
+    val solutions: List<ScheduleSolution>,
+    val ambiguousSubjectIds: Set<Long>
+)
+
+private data class SortedSchedule(
+    val subjects: List<SubjectWithSlots>,
+    val solutions: List<ScheduleSolution>,
+    val preferenceMode: PreferenceMode,
+    val ambiguousSubjectIds: Set<Long>
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class ConflictResolverViewModel internal constructor(
     private val dao: ScheduleDao,
     private val settingsRepository: SettingsRepository,
     @ApplicationContext private val context: Context? = null,
-    solverDispatcher: CoroutineDispatcher = Dispatchers.Default
+    solverDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    solveConflicts: (List<SubjectWithSlots>) -> List<ScheduleSolution> = ConflictSolver::findSolutions
 ) : ViewModel() {
 
     @Inject
@@ -57,82 +73,91 @@ class ConflictResolverViewModel internal constructor(
         dao: ScheduleDao,
         settingsRepository: SettingsRepository,
         @ApplicationContext context: Context?
-    ) : this(dao, settingsRepository, context, Dispatchers.Default)
+    ) : this(dao, settingsRepository, context, Dispatchers.Default, ConflictSolver::findSolutions)
 
     private val _preferenceMode = MutableStateFlow(PreferenceMode.FREE_DAYS)
     private var lastAppliedLabSelections: Map<Long, String?>? = null
 
-    val uiState: StateFlow<ConflictResolverUiState> = combine(
-        settingsRepository.currentSemesterFlow.flatMapLatest { semester ->
+    private val solvedScheduleFlow = settingsRepository.currentSemesterFlow
+        .distinctUntilChanged()
+        .flatMapLatest { semester ->
             dao.getAllSubjectsWithSlotsBySemester(semester)
-        },
-        _preferenceMode,
-        settingsRepository.onboardingTooltipsEnabledFlow,
-        settingsRepository.hasSeenResolverPrioritiesTooltipFlow,
-        settingsRepository.hasSeenResolverApplyTooltipFlow
-    ) { subjects, prefMode, onboardingEnabled, seenPriorities, seenApply ->
-        try {
-            val solutions = ConflictSolver.findSolutions(subjects)
-            val mappedSolutions = solutions.map { solution ->
-                val isCurrent = solution.labSelections.isNotEmpty() && solution.labSelections.all { (subId, groups) ->
-                    val selected = subjects.find { it.subject.id == subId }?.subject?.selectedLabGroup
-                    selected != null && groups.contains(selected)
+        }
+        .mapLatest { subjects ->
+            try {
+                val solutions = solveConflicts(subjects)
+                val selectedLabGroupBySubjectId = subjects.associate {
+                    it.subject.id to it.subject.selectedLabGroup
                 }
-                solution.copy(isCurrent = isCurrent)
-            }
+                val mappedSolutions = solutions.map { solution ->
+                    val isCurrent = solution.labSelections.isNotEmpty() &&
+                        solution.labSelections.all { (subId, groups) ->
+                            val selected = selectedLabGroupBySubjectId[subId]
+                            selected != null && groups.contains(selected)
+                        }
+                    solution.copy(isCurrent = isCurrent)
+                }
 
-            val sortedSolutions = when (prefMode) {
-                PreferenceMode.FREE_DAYS -> mappedSolutions.sortedWith(
-                    compareByDescending<ScheduleSolution> { it.isCurrent }
-                        .thenBy { it.overlappingSlotIds.size }
-                        .thenBy { it.overlapsCount }
-                        .thenByDescending { it.freeDaysCount }
-                        .thenByDescending { it.compactnessScore }
-                )
-                PreferenceMode.COMPACTNESS -> mappedSolutions.sortedWith(
-                    compareByDescending<ScheduleSolution> { it.isCurrent }
-                        .thenBy { it.overlappingSlotIds.size }
-                        .thenBy { it.overlapsCount }
-                        .thenByDescending { it.compactnessScore }
-                        .thenByDescending { it.freeDaysCount }
-                )
-            }
-
-            val ambiguousSubjectIds = subjects
-                .filter {
-                    !it.subject.isDummy &&
+                val ambiguousSubjectIds = subjects
+                    .filter {
+                        !it.subject.isDummy &&
                             it.subject.selectedLabGroup == null &&
                             ConflictSolver.labVariantCount(it) > 1
-                }
-                .map { it.subject.id }
-                .toSet()
+                    }
+                    .map { it.subject.id }
+                    .toSet()
 
-            ConflictResolverUiState(
-                isLoading = false,
-                solutions = sortedSolutions,
-                subjects = subjects,
-                preferenceMode = prefMode,
-                canUndo = lastAppliedLabSelections != null,
-                onboardingTooltipsEnabled = onboardingEnabled,
-                hasSeenPrioritiesTooltip = seenPriorities,
-                hasSeenApplyTooltip = seenApply,
-                ambiguousSubjectIds = ambiguousSubjectIds
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            ConflictResolverUiState(
-                isLoading = false,
-                subjects = subjects,
-                preferenceMode = prefMode,
-                canUndo = lastAppliedLabSelections != null,
-                onboardingTooltipsEnabled = onboardingEnabled,
-                hasSeenPrioritiesTooltip = seenPriorities,
-                hasSeenApplyTooltip = seenApply
-            )
+                SolvedSchedule(
+                    subjects = subjects,
+                    solutions = mappedSolutions,
+                    ambiguousSubjectIds = ambiguousSubjectIds
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                SolvedSchedule(
+                    subjects = subjects,
+                    solutions = emptyList(),
+                    ambiguousSubjectIds = emptySet()
+                )
+            }
         }
+        .flowOn(solverDispatcher)
+
+    private val sortedSolutionsFlow = combine(
+        solvedScheduleFlow,
+        _preferenceMode
+    ) { solved, prefMode ->
+        val sortedSolutions = when (prefMode) {
+            PreferenceMode.FREE_DAYS -> solved.solutions.sortedWith(FREE_DAYS_COMPARATOR)
+            PreferenceMode.COMPACTNESS -> solved.solutions.sortedWith(COMPACTNESS_COMPARATOR)
+        }
+        SortedSchedule(
+            subjects = solved.subjects,
+            solutions = sortedSolutions,
+            preferenceMode = prefMode,
+            ambiguousSubjectIds = solved.ambiguousSubjectIds
+        )
+    }.flowOn(solverDispatcher)
+
+    val uiState: StateFlow<ConflictResolverUiState> = combine(
+        sortedSolutionsFlow,
+        settingsRepository.onboardingTooltipsEnabledFlow.distinctUntilChanged(),
+        settingsRepository.hasSeenResolverPrioritiesTooltipFlow.distinctUntilChanged(),
+        settingsRepository.hasSeenResolverApplyTooltipFlow.distinctUntilChanged()
+    ) { sorted, onboardingEnabled, seenPriorities, seenApply ->
+        ConflictResolverUiState(
+            isLoading = false,
+            solutions = sorted.solutions,
+            subjects = sorted.subjects,
+            preferenceMode = sorted.preferenceMode,
+            canUndo = lastAppliedLabSelections != null,
+            onboardingTooltipsEnabled = onboardingEnabled,
+            hasSeenPrioritiesTooltip = seenPriorities,
+            hasSeenApplyTooltip = seenApply,
+            ambiguousSubjectIds = sorted.ambiguousSubjectIds
+        )
     }
-    .flowOn(solverDispatcher)
     .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -189,6 +214,22 @@ class ConflictResolverViewModel internal constructor(
         viewModelScope.launch {
             settingsRepository.setHasSeenResolverApplyTooltip(true)
         }
+    }
+
+    private companion object {
+        val FREE_DAYS_COMPARATOR: Comparator<ScheduleSolution> =
+            compareByDescending<ScheduleSolution> { it.isCurrent }
+                .thenBy { it.overlappingSlotIds.size }
+                .thenBy { it.overlapsCount }
+                .thenByDescending { it.freeDaysCount }
+                .thenByDescending { it.compactnessScore }
+
+        val COMPACTNESS_COMPARATOR: Comparator<ScheduleSolution> =
+            compareByDescending<ScheduleSolution> { it.isCurrent }
+                .thenBy { it.overlappingSlotIds.size }
+                .thenBy { it.overlapsCount }
+                .thenByDescending { it.compactnessScore }
+                .thenByDescending { it.freeDaysCount }
     }
 }
 
