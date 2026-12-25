@@ -423,14 +423,6 @@ class AddEditSubjectViewModel @Inject constructor(
         }
     }
 
-    fun saveSubjectWithoutExit() {
-        if (!_uiState.value.isEditMode) {
-            saveNotesIfChanged()
-        } else {
-            saveSubject(shouldExit = false)
-        }
-    }
-
     fun addSlot() {
         val lastSlot = _uiState.value.slots.lastOrNull()
 
@@ -484,7 +476,7 @@ class AddEditSubjectViewModel @Inject constructor(
         }
     }
 
-    fun saveSubject(shouldExit: Boolean = true) {
+    fun saveSubject() {
         val state = _uiState.value
         if (state.code.isBlank() || state.name.isBlank()) return
 
@@ -509,9 +501,7 @@ class AddEditSubjectViewModel @Inject constructor(
             lastPersistedNotesText = subjectToSave.notes
             settingsRepository.fitScheduleHoursToSubjects(scheduleDao.getAllActiveSubjectsWithSlots())
             widgetUpdater(context)
-            if (shouldExit) {
-                _uiState.update { it.copy(isSaved = true) }
-            }
+            _uiState.update { it.copy(isSaved = true) }
         }
     }
 }

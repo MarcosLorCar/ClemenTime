@@ -146,23 +146,6 @@ class AddEditSubjectViewModelTest {
     }
 
     @Test
-    fun saveSubjectWithoutExit_savesSubjectWithoutSettingIsSaved() {
-        val subject = Subject(id = 1L, code = "TEST", name = "Test Subject", color = 0, isActive = true)
-        fakeDao.subjects.add(subject)
-
-        val savedStateHandle = SavedStateHandle(mapOf("subjectId" to 1L))
-        val viewModel = AddEditSubjectViewModel(savedStateHandle, fakeDao, fakeSettingsRepository)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.updateNotesText("New note from sheet")
-        viewModel.saveSubjectWithoutExit()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals("New note from sheet", fakeDao.subjects.first().notes)
-        assertEquals(false, viewModel.uiState.value.isSaved)
-    }
-
-    @Test
     fun addAttachedFile_addsFileToUiState() {
         val savedStateHandle = SavedStateHandle()
         val viewModel = AddEditSubjectViewModel(savedStateHandle, fakeDao, fakeSettingsRepository)
@@ -513,6 +496,7 @@ class AddEditSubjectViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(1, fakeDao.updateSubjectNotesCallCount)
         assertEquals("Updated notes", fakeDao.subjects.first().notes)
+        assertFalse(viewModel.uiState.value.isSaved)
 
         // Dismiss again without further edits: still zero additional writes
         viewModel.saveNotesIfChanged()
