@@ -2,8 +2,10 @@ package com.marcoslorcar.clementime.ui.screens.subject
 
 import androidx.lifecycle.SavedStateHandle
 import com.marcoslorcar.clementime.data.AttachedFileItem
+import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.Exam
+import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
@@ -12,6 +14,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -25,6 +29,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -143,23 +148,6 @@ class AddEditSubjectViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(false, fakeDao.subjects.first().isActive)
-        assertEquals(false, viewModel.uiState.value.isSaved)
-    }
-
-    @Test
-    fun saveSubjectWithoutExit_savesSubjectWithoutSettingIsSaved() {
-        val subject = Subject(id = 1L, code = "TEST", name = "Test Subject", color = 0, isActive = true)
-        fakeDao.subjects.add(subject)
-
-        val savedStateHandle = SavedStateHandle(mapOf("subjectId" to 1L))
-        val viewModel = AddEditSubjectViewModel(savedStateHandle, fakeDao, fakeSettingsRepository)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        viewModel.updateNotesText("New note from sheet")
-        viewModel.saveSubjectWithoutExit()
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals("New note from sheet", fakeDao.subjects.first().notes)
         assertEquals(false, viewModel.uiState.value.isSaved)
     }
 
@@ -322,6 +310,284 @@ class AddEditSubjectViewModelTest {
 
         assertEquals(LocalTime.of(8, 15), viewModel.uiState.value.dayStartTime)
         assertEquals(LocalTime.of(21, 45), viewModel.uiState.value.dayEndTime)
+    }
+
+    @Test
+    fun selectLabGroup_inViewMode_updatesOnlySelectedLabGroupAndRefreshesHoursAndWidget() {
+        val subject = Subject(
+            id = 1L,
+            code = "SO",
+            name = "Sistemas Operativos",
+            color = 1,
+            isActive = true,
+            selectedLabGroup = "L2"
+        )
+        val slots = listOf(
+            ClassSlot(
+                id = 10L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(11, 0),
+                entryType = EntryType.THEORY
+            ),
+            ClassSlot(
+                id = 11L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.TUESDAY,
+                startTime = LocalTime.of(11, 0),
+                endTime = LocalTime.of(13, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1"
+            ),
+            ClassSlot(
+                id = 12L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.WEDNESDAY,
+                startTime = LocalTime.of(16, 0),
+                endTime = LocalTime.of(18, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L2"
+            )
+        )
+        fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, slots)))
+        val settings = TrackingSettingsRepository()
+        var widgetUpdateCalls = 0
+
+        val viewModel = AddEditSubjectViewModel(
+            SavedStateHandle(mapOf("subjectId" to 1L)),
+            fakeDao,
+            settings
+        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.selectLabGroup("L1")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("L1", fakeDao.subjects.first().selectedLabGroup)
+        assertEquals(1, fakeDao.updateSelectedLabGroupCallCount)
+        assertEquals(0, fakeDao.upsertSubjectWithSlotsCallCount)
+        assertEquals(0, fakeDao.deleteSlotsForSubjectCallCount)
+        assertEquals(0, fakeDao.insertSlotsCallCount)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
+        assertEquals(1, widgetUpdateCalls)
+        assertEquals(13, settings.endHourFlow.value)
+        assertEquals(0, settings.endMinuteFlow.value)
+    }
+
+    @Test
+    fun updateActive_inViewMode_updatesOnlyActiveStatusAndRefreshesHoursAndWidget() {
+        val subject1 = Subject(id = 1L, code = "SO", name = "Sistemas", color = 1, isActive = true)
+        val subject2 = Subject(id = 2L, code = "BD", name = "Bases", color = 2, isActive = true)
+        val slot1 = ClassSlot(
+            id = 10L,
+            subjectId = 1L,
+            dayOfWeek = DayOfWeek.MONDAY,
+            startTime = LocalTime.of(17, 0),
+            endTime = LocalTime.of(19, 0),
+            entryType = EntryType.THEORY
+        )
+        val slot2 = ClassSlot(
+            id = 20L,
+            subjectId = 2L,
+            dayOfWeek = DayOfWeek.MONDAY,
+            startTime = LocalTime.of(10, 0),
+            endTime = LocalTime.of(14, 0),
+            entryType = EntryType.THEORY
+        )
+        fakeDao = FakeScheduleDao(
+            listOf(
+                SubjectWithSlots(subject1, listOf(slot1)),
+                SubjectWithSlots(subject2, listOf(slot2))
+            )
+        )
+        val settings = TrackingSettingsRepository()
+        var widgetUpdateCalls = 0
+
+        val viewModel = AddEditSubjectViewModel(
+            SavedStateHandle(mapOf("subjectId" to 1L)),
+            fakeDao,
+            settings
+        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.updateActive(false)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(fakeDao.subjects.first { it.id == 1L }.isActive)
+        assertEquals(1, fakeDao.updateSubjectActiveStatusCallCount)
+        assertEquals(0, fakeDao.upsertSubjectWithSlotsCallCount)
+        assertEquals(0, fakeDao.deleteSlotsForSubjectCallCount)
+        assertEquals(0, fakeDao.insertSlotsCallCount)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
+        assertEquals(1, widgetUpdateCalls)
+        assertEquals(10, settings.startHourFlow.value)
+        assertEquals(14, settings.endHourFlow.value)
+    }
+
+    @Test
+    fun attachmentEdits_inViewMode_useTargetedQueryWithoutHourFitOrWidgetRefresh() {
+        val subject = Subject(id = 1L, code = "SO", name = "Sistemas", color = 1, isActive = true)
+        fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
+        val settings = TrackingSettingsRepository()
+        var widgetUpdateCalls = 0
+
+        val viewModel = AddEditSubjectViewModel(
+            SavedStateHandle(mapOf("subjectId" to 1L)),
+            fakeDao,
+            settings
+        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.addAttachedFile("syllabus.pdf", "PDF", "/files/syllabus.pdf", 2048L)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val addedId = viewModel.uiState.value.attachedFiles.single().id
+        assertEquals(1, fakeDao.updateSubjectAttachedFilesCallCount)
+        assertEquals("syllabus.pdf", fakeDao.subjects.first().attachedFiles.single().name)
+
+        viewModel.renameAttachedFile(addedId, "guide.pdf")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(2, fakeDao.updateSubjectAttachedFilesCallCount)
+        assertEquals("guide.pdf", fakeDao.subjects.first().attachedFiles.single().name)
+
+        viewModel.removeAttachedFile(addedId)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(3, fakeDao.updateSubjectAttachedFilesCallCount)
+        assertTrue(fakeDao.subjects.first().attachedFiles.isEmpty())
+        assertEquals(0, fakeDao.upsertSubjectWithSlotsCallCount)
+        assertEquals(0, fakeDao.deleteSlotsForSubjectCallCount)
+        assertEquals(0, fakeDao.insertSlotsCallCount)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(0, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
+        assertEquals(0, settings.setDayStartTimeCalls)
+        assertEquals(0, settings.setDayEndTimeCalls)
+        assertEquals(0, widgetUpdateCalls)
+    }
+
+    @Test
+    fun saveNotesIfChanged_inViewMode_skipsUnchangedAndTargetsNotesColumnWhenEdited() {
+        val subject = Subject(
+            id = 1L,
+            code = "SO",
+            name = "Sistemas",
+            color = 1,
+            isActive = true,
+            notes = "Initial notes"
+        )
+        fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
+        val settings = TrackingSettingsRepository()
+        var widgetUpdateCalls = 0
+
+        val viewModel = AddEditSubjectViewModel(
+            SavedStateHandle(mapOf("subjectId" to 1L)),
+            fakeDao,
+            settings
+        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Dismiss without editing notes: zero DAO writes
+        viewModel.saveNotesIfChanged()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, fakeDao.updateSubjectNotesCallCount)
+        assertEquals(0, fakeDao.upsertSubjectWithSlotsCallCount)
+
+        // Edit notes and dismiss: targeted notes update only
+        viewModel.updateNotesText("Updated notes")
+        viewModel.saveNotesIfChanged()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, fakeDao.updateSubjectNotesCallCount)
+        assertEquals("Updated notes", fakeDao.subjects.first().notes)
+        assertFalse(viewModel.uiState.value.isSaved)
+
+        // Dismiss again without further edits: still zero additional writes
+        viewModel.saveNotesIfChanged()
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, fakeDao.updateSubjectNotesCallCount)
+        assertEquals(0, fakeDao.upsertSubjectWithSlotsCallCount)
+        assertEquals(0, fakeDao.deleteSlotsForSubjectCallCount)
+        assertEquals(0, fakeDao.insertSlotsCallCount)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(0, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
+        assertEquals(0, widgetUpdateCalls)
+    }
+
+    @Test
+    fun viewModeUpdates_withoutPersistedSubjectId_doNotWriteToDao() {
+        val settings = TrackingSettingsRepository()
+        var widgetUpdateCalls = 0
+        val viewModel = AddEditSubjectViewModel(
+            SavedStateHandle(),
+            fakeDao,
+            settings
+        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.toggleEditMode()
+        assertFalse(viewModel.uiState.value.isEditMode)
+        assertNull(viewModel.uiState.value.subjectId)
+
+        viewModel.selectLabGroup("L1")
+        viewModel.updateActive(false)
+        viewModel.addAttachedFile("draft.pdf", "PDF", "/draft.pdf")
+        viewModel.updateNotesText("Unsaved note")
+        viewModel.saveNotesIfChanged()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(0, fakeDao.updateSelectedLabGroupCallCount)
+        assertEquals(0, fakeDao.updateSubjectActiveStatusCallCount)
+        assertEquals(0, fakeDao.updateSubjectAttachedFilesCallCount)
+        assertEquals(0, fakeDao.updateSubjectNotesCallCount)
+        assertEquals(0, fakeDao.upsertSubjectWithSlotsCallCount)
+        assertEquals(0, widgetUpdateCalls)
+    }
+
+    @Test
+    fun saveSubject_inEditMode_preservesCourseGroupWithoutReloadingSubject() {
+        val subject = Subject(
+            id = 5L,
+            code = "ALG",
+            name = "Algebra",
+            color = 3,
+            courseGroup = "2º B",
+            isActive = true
+        )
+        fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
+        val settings = TrackingSettingsRepository()
+        var widgetUpdateCalls = 0
+
+        val viewModel = AddEditSubjectViewModel(
+            SavedStateHandle(mapOf("subjectId" to 5L)),
+            fakeDao,
+            settings
+        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(1, fakeDao.getSubjectWithSlotsByIdCallCount)
+        assertEquals("2º B", viewModel.uiState.value.courseGroup)
+
+        viewModel.toggleEditMode()
+        viewModel.updateName("Linear Algebra")
+        viewModel.saveSubject()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(1, fakeDao.getSubjectWithSlotsByIdCallCount)
+        assertEquals(1, fakeDao.upsertSubjectWithSlotsCallCount)
+        assertEquals("2º B", fakeDao.subjects.first().courseGroup)
+        assertEquals("Linear Algebra", fakeDao.subjects.first().name)
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(0, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(1, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
+        assertEquals(1, widgetUpdateCalls)
+        assertTrue(viewModel.uiState.value.isSaved)
     }
 
     @Test
@@ -562,6 +828,32 @@ class AddEditSubjectViewModelTest {
                     file.id to (metadataById[file.id] ?: defaultProvider(file))
                 }
             }
+    }
+}
+
+private class TrackingSettingsRepository : SettingsRepository(context = null) {
+    val startHourFlow = MutableStateFlow(8)
+    val startMinuteFlow = MutableStateFlow(30)
+    val endHourFlow = MutableStateFlow(21)
+    val endMinuteFlow = MutableStateFlow(30)
+    override val dayStartHourFlow: Flow<Int> = startHourFlow
+    override val dayStartMinuteFlow: Flow<Int> = startMinuteFlow
+    override val dayEndHourFlow: Flow<Int> = endHourFlow
+    override val dayEndMinuteFlow: Flow<Int> = endMinuteFlow
+
+    var setDayStartTimeCalls = 0
+    var setDayEndTimeCalls = 0
+
+    override suspend fun setDayStartTime(hour: Int, minute: Int) {
+        setDayStartTimeCalls++
+        startHourFlow.value = hour
+        startMinuteFlow.value = minute
+    }
+
+    override suspend fun setDayEndTime(hour: Int, minute: Int) {
+        setDayEndTimeCalls++
+        endHourFlow.value = hour
+        endMinuteFlow.value = minute
     }
 }
 

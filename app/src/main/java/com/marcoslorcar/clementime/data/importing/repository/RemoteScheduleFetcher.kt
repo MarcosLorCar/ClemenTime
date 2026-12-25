@@ -469,7 +469,7 @@ internal class RemoteScheduleFetcher(
         }
     }
 
-    private fun recoverCachedSchedule(
+    private suspend fun recoverCachedSchedule(
         cacheDir: File,
         fileId: String,
         existingEntry: CacheMetadata?,

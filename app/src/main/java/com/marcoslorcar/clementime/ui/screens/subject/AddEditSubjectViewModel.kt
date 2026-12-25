@@ -65,6 +65,7 @@ data class AddEditSubjectUiState(
     val code: String = "",
     val name: String = "",
     val color: Int = Subject.PRESET_COLORS.first(),
+    val courseGroup: String? = null,
     val semester: Int = 1,
     val periodConfig: com.marcoslorcar.clementime.data.PeriodConfig = com.marcoslorcar.clementime.data.PeriodConfig.DEFAULT,
     val isActive: Boolean = true,
@@ -84,7 +85,10 @@ data class AddEditSubjectUiState(
     val dayEndTime: LocalTime = LocalTime.of(21, 30),
     val deleteOriginalPrompt: DeleteOriginalPrompt? = null,
     val exams: List<Exam> = emptyList()
-)
+) {
+    val viewModePersistedSubjectId: Long?
+        get() = subjectId?.takeIf { !isEditMode && it > 0L }
+}
 
 @HiltViewModel
 class AddEditSubjectViewModel @Inject constructor(
@@ -98,6 +102,9 @@ class AddEditSubjectViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(AddEditSubjectUiState())
     val uiState: StateFlow<AddEditSubjectUiState> = _uiState.asStateFlow()
     private var refreshMetadataJob: Job? = null
+
+    private var lastPersistedNotesText: String = ""
+    internal var widgetUpdater: (Context?) -> Unit = ScheduleWidgetUtils::updateWidget
 
     init {
         val route = runCatching { savedStateHandle.toRoute<AddEditSubjectRoute>() }.getOrNull()
@@ -156,12 +163,14 @@ class AddEditSubjectViewModel @Inject constructor(
             val subjectWithSlots = scheduleDao.getSubjectWithSlotsById(subjectId).firstOrNull()
             if (subjectWithSlots != null) {
                 val subject = subjectWithSlots.subject
+                lastPersistedNotesText = subject.notes
                 _uiState.update {
                     it.copy(
                         subjectId = subject.id,
                         code = subject.code,
                         name = subject.name,
                         color = subject.color,
+                        courseGroup = subject.courseGroup,
                         semester = subject.semester,
                         isActive = subject.isActive,
                         defaultDurationMinutes = subject.defaultDurationMinutes ?: 90,
@@ -237,9 +246,11 @@ class AddEditSubjectViewModel @Inject constructor(
 
     fun selectLabGroup(groupName: String?) {
         _uiState.update { it.copy(selectedLabGroup = groupName) }
-        // Auto-save when selection changes in view mode
-        if (!_uiState.value.isEditMode) {
-            saveSubject(shouldExit = false)
+        val subjectId = _uiState.value.viewModePersistedSubjectId ?: return
+        viewModelScope.launch {
+            scheduleDao.updateSelectedLabGroup(subjectId, groupName)
+            settingsRepository.fitScheduleHoursToBounds(scheduleDao.getActiveVisibleSlotTimeBounds())
+            widgetUpdater(context)
         }
     }
 
@@ -274,8 +285,11 @@ class AddEditSubjectViewModel @Inject constructor(
 
     fun updateActive(isActive: Boolean) {
         _uiState.update { it.copy(isActive = isActive) }
-        if (!_uiState.value.isEditMode) {
-            saveSubject(shouldExit = false)
+        val subjectId = _uiState.value.viewModePersistedSubjectId ?: return
+        viewModelScope.launch {
+            scheduleDao.updateSubjectActiveStatus(subjectId, isActive)
+            settingsRepository.fitScheduleHoursToBounds(scheduleDao.getActiveVisibleSlotTimeBounds())
+            widgetUpdater(context)
         }
     }
 
@@ -320,11 +334,18 @@ class AddEditSubjectViewModel @Inject constructor(
                     it.copy(
                         attachedFiles = it.attachedFiles + fileItem,
                         attachmentMetadata = it.attachmentMetadata + (fileItem.id to metadata),
-                        deleteOriginalPrompt = if (copyResult != null) DeleteOriginalPrompt(sourceUri, originalName) else null
+                        deleteOriginalPrompt = if (copyResult != null) {
+                            DeleteOriginalPrompt(sourceUri, originalName)
+                        } else {
+                            null
+                        }
                     )
                 }
-                if (!_uiState.value.isEditMode) {
-                    saveSubject(shouldExit = false)
+                _uiState.value.viewModePersistedSubjectId?.let { subjectId ->
+                    val files = _uiState.value.attachedFiles
+                    viewModelScope.launch {
+                        scheduleDao.updateSubjectAttachedFiles(subjectId, files)
+                    }
                 }
             }
         }
@@ -372,8 +393,11 @@ class AddEditSubjectViewModel @Inject constructor(
                     }
                 }
             }
-            if (!_uiState.value.isEditMode) {
-                saveSubject(shouldExit = false)
+            _uiState.value.viewModePersistedSubjectId?.let { subjectId ->
+                val files = _uiState.value.attachedFiles
+                viewModelScope.launch {
+                    scheduleDao.updateSubjectAttachedFiles(subjectId, files)
+                }
             }
         }
     }
@@ -394,8 +418,8 @@ class AddEditSubjectViewModel @Inject constructor(
     }
 
     fun removeAttachedFile(id: String) {
-        val itemToRemove = _uiState.value.attachedFiles.find { it.id == id }
-        if (itemToRemove != null && context != null) {
+        val itemToRemove = _uiState.value.attachedFiles.find { it.id == id } ?: return
+        if (context != null) {
             val ctx = context
             viewModelScope.launch(Dispatchers.IO) {
                 deleteInternalAttachment(ctx, itemToRemove)
@@ -407,27 +431,40 @@ class AddEditSubjectViewModel @Inject constructor(
                 attachmentMetadata = state.attachmentMetadata - id
             )
         }
-        if (!_uiState.value.isEditMode) {
-            saveSubject(shouldExit = false)
+        _uiState.value.viewModePersistedSubjectId?.let { subjectId ->
+            val files = _uiState.value.attachedFiles
+            viewModelScope.launch {
+                scheduleDao.updateSubjectAttachedFiles(subjectId, files)
+            }
         }
     }
 
     fun renameAttachedFile(id: String, newName: String) {
-        if (newName.isBlank()) return
+        val trimmedName = newName.trim()
+        if (trimmedName.isBlank()) return
         _uiState.update { state ->
             state.copy(
                 attachedFiles = state.attachedFiles.map {
-                    if (it.id == id) it.copy(name = newName.trim()) else it
+                    if (it.id == id) it.copy(name = trimmedName) else it
                 }
             )
         }
-        if (!_uiState.value.isEditMode) {
-            saveSubject(shouldExit = false)
+        _uiState.value.viewModePersistedSubjectId?.let { subjectId ->
+            val files = _uiState.value.attachedFiles
+            viewModelScope.launch {
+                scheduleDao.updateSubjectAttachedFiles(subjectId, files)
+            }
         }
     }
 
-    fun saveSubjectWithoutExit() {
-        saveSubject(shouldExit = false)
+    fun saveNotesIfChanged() {
+        val subjectId = _uiState.value.viewModePersistedSubjectId ?: return
+        val currentNotes = _uiState.value.notesText
+        if (currentNotes == lastPersistedNotesText) return
+        lastPersistedNotesText = currentNotes
+        viewModelScope.launch {
+            scheduleDao.updateSubjectNotes(subjectId, currentNotes)
+        }
     }
 
     fun addSlot() {
@@ -483,21 +520,17 @@ class AddEditSubjectViewModel @Inject constructor(
         }
     }
 
-    fun saveSubject(shouldExit: Boolean = true) {
+    fun saveSubject() {
         val state = _uiState.value
         if (state.code.isBlank() || state.name.isBlank()) return
 
         viewModelScope.launch {
-            val existingSubject = state.subjectId?.let { id ->
-                scheduleDao.getSubjectWithSlotsById(id).firstOrNull()?.subject
-            }
-
             val subjectToSave = Subject(
                 id = state.subjectId ?: 0L,
                 code = state.code.trim(),
                 name = state.name.trim(),
                 color = state.color,
-                courseGroup = existingSubject?.courseGroup,
+                courseGroup = state.courseGroup,
                 isActive = state.isActive,
                 defaultDurationMinutes = state.defaultDurationMinutes,
                 notes = state.notesText,
@@ -509,11 +542,10 @@ class AddEditSubjectViewModel @Inject constructor(
             val validEntities = state.slots.mapNotNull { it.toEntity(subjectToSave.id) }
 
             scheduleDao.upsertSubjectWithSlots(subjectToSave, validEntities)
+            lastPersistedNotesText = subjectToSave.notes
             settingsRepository.fitScheduleHoursToBounds(scheduleDao.getActiveVisibleSlotTimeBounds())
-            ScheduleWidgetUtils.updateWidget(context)
-            if (shouldExit) {
-                _uiState.update { it.copy(isSaved = true) }
-            }
+            widgetUpdater(context)
+            _uiState.update { it.copy(isSaved = true) }
         }
     }
 }
