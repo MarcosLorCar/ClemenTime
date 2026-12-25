@@ -17,7 +17,7 @@ from schedules.script import notify_fcm
 from schedules.script.adapters.esi import EsiAdapter, specification
 from schedules.script.adapters.esi.mapping import MappingResolver
 from schedules.script.pipeline import run_batch_pipeline
-from schedules.script.publication import publish_batch
+from schedules.script.publication import json_bytes, publish_batch
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SCRIPT_DIR.parents[1]
@@ -312,3 +312,26 @@ class TestEsiPipelineContract(unittest.TestCase):
 
         for fixture_name in PERIOD_FILES:
             self.assertNotIn(b"\r\n", (FIXTURES / fixture_name).read_bytes())
+
+
+class TestPublicationJsonBytes(unittest.TestCase):
+    def test_json_bytes_emits_compact_utf8_json(self):
+        payload = {
+            "version": 2,
+            "items": [
+                {"dia": "Miércoles", "codigo": "Álgebra", "es_laboratorio": True},
+                {"dia": "Viernes", "codigo": "FunProg1", "es_laboratorio": False},
+            ],
+        }
+        raw = json_bytes(payload)
+        self.assertNotIn(b"\r\n", raw)
+        self.assertNotIn(b"\n", raw)
+        self.assertNotIn(b": ", raw)
+        self.assertNotIn(b", ", raw)
+        self.assertIn("Miércoles".encode(), raw)
+        self.assertIn("Álgebra".encode(), raw)
+        self.assertEqual(json.loads(raw.decode("utf-8")), payload)
+
+        raw_with_newline = json_bytes(payload, trailing_newline=True)
+        self.assertEqual(raw_with_newline, raw + b"\n")
+        self.assertNotIn(b"\r\n", raw_with_newline)

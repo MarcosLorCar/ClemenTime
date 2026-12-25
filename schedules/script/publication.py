@@ -16,7 +16,7 @@ INDEX_FILES = (LEGACY_INDEX, CATALOG)
 
 
 def json_bytes(data: object, *, trailing_newline: bool = False) -> bytes:
-    text = json.dumps(data, indent=2, ensure_ascii=False)
+    text = json.dumps(data, separators=(",", ":"), ensure_ascii=False)
     if trailing_newline:
         text += "\n"
     return text.encode("utf-8")
