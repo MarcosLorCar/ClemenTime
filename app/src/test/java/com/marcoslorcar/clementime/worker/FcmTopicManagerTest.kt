@@ -1,10 +1,9 @@
 package com.marcoslorcar.clementime.worker
 
-import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SyncMode
+import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -29,12 +28,10 @@ class FcmTopicManagerTest {
 
     @Test
     fun syncRegistration_cancelsPeriodicWorkOnlyAfterAsyncSuccess() = runTest {
-        val settings =
-            FakeFcmSettingsRepository(
-                syncMode = SyncMode.ONLINE,
-                universityId = "uclm",
-                facultyId = "esi",
-            )
+        val settings = inMemorySettingsRepository {
+            setSyncMode(SyncMode.ONLINE)
+            setSelectedFaculty("uclm", "esi")
+        }
         var capturedOnSuccess: (() -> Unit)? = null
         var cancelCount = 0
         var ensureCount = 0
@@ -54,24 +51,22 @@ class FcmTopicManagerTest {
         // Before subscribeToTopic completes, periodic fallback must NOT be canceled yet.
         assertEquals(0, cancelCount)
         assertEquals(0, ensureCount)
-        assertNull(settings.subscribedTopic.value)
+        assertNull(settings.subscribedFcmTopicFlow.first())
 
         capturedOnSuccess?.invoke()
         advanceUntilIdle()
 
         assertEquals(1, cancelCount)
         assertEquals(0, ensureCount)
-        assertEquals("sched_uclm_esi", settings.subscribedTopic.value)
+        assertEquals("sched_uclm_esi", settings.subscribedFcmTopicFlow.first())
     }
 
     @Test
     fun syncRegistration_schedulesPeriodicFallbackOnAsyncFailureEvenWhenGmsAvailable() = runTest {
-        val settings =
-            FakeFcmSettingsRepository(
-                syncMode = SyncMode.ONLINE,
-                universityId = "uclm",
-                facultyId = "esi",
-            )
+        val settings = inMemorySettingsRepository {
+            setSyncMode(SyncMode.ONLINE)
+            setSelectedFaculty("uclm", "esi")
+        }
         var capturedOnFailure: ((Throwable?) -> Unit)? = null
         var cancelCount = 0
         var ensureCount = 0
@@ -93,17 +88,15 @@ class FcmTopicManagerTest {
 
         assertEquals(0, cancelCount)
         assertEquals(1, ensureCount)
-        assertNull(settings.subscribedTopic.value)
+        assertNull(settings.subscribedFcmTopicFlow.first())
     }
 
     @Test
     fun syncRegistration_schedulesPeriodicFallbackWhenSubscribeThrowsSynchronously() = runTest {
-        val settings =
-            FakeFcmSettingsRepository(
-                syncMode = SyncMode.ONLINE,
-                universityId = "uclm",
-                facultyId = "esi",
-            )
+        val settings = inMemorySettingsRepository {
+            setSyncMode(SyncMode.ONLINE)
+            setSelectedFaculty("uclm", "esi")
+        }
         var cancelCount = 0
         var ensureCount = 0
 
@@ -125,13 +118,11 @@ class FcmTopicManagerTest {
 
     @Test
     fun syncRegistration_offlineModeUnsubscribesDisablesAutoInitAndCancelsPeriodic() = runTest {
-        val settings =
-            FakeFcmSettingsRepository(
-                syncMode = SyncMode.OFFLINE,
-                universityId = "uclm",
-                facultyId = "esi",
-                initialSubscribedTopic = "sched_uclm_esi",
-            )
+        val settings = inMemorySettingsRepository {
+            setSyncMode(SyncMode.OFFLINE)
+            setSelectedFaculty("uclm", "esi")
+            setSubscribedFcmTopic("sched_uclm_esi")
+        }
         val unsubscribed = mutableListOf<String>()
         var autoInitValue: Boolean? = null
         var cancelCount = 0
@@ -153,17 +144,15 @@ class FcmTopicManagerTest {
         assertEquals(false, autoInitValue)
         assertFalse(subscribeCalled)
         assertEquals(1, cancelCount)
-        assertEquals("", settings.subscribedTopic.value)
+        assertNull(settings.subscribedFcmTopicFlow.first())
     }
 
     @Test
     fun syncRegistration_withoutGmsSchedulesPeriodicFallbackWithoutFirebase() = runTest {
-        val settings =
-            FakeFcmSettingsRepository(
-                syncMode = SyncMode.ONLINE,
-                universityId = "uclm",
-                facultyId = "esi",
-            )
+        val settings = inMemorySettingsRepository {
+            setSyncMode(SyncMode.ONLINE)
+            setSelectedFaculty("uclm", "esi")
+        }
         var ensureCount = 0
         var subscribeCalled = false
 
@@ -181,30 +170,6 @@ class FcmTopicManagerTest {
 
         assertFalse(subscribeCalled)
         assertEquals(1, ensureCount)
-        assertTrue(settings.subscribedTopic.value.isNullOrBlank())
-    }
-}
-
-private class FakeFcmSettingsRepository(
-    syncMode: SyncMode = SyncMode.ONLINE,
-    universityId: String = "",
-    facultyId: String = "",
-    fcmTopicPrefix: String = "",
-    initialSubscribedTopic: String? = null,
-) : SettingsRepository(context = null) {
-    val syncModeState = MutableStateFlow(syncMode)
-    val uniIdState = MutableStateFlow(universityId)
-    val facIdState = MutableStateFlow(facultyId)
-    val topicPrefixState = MutableStateFlow(fcmTopicPrefix)
-    val subscribedTopic = MutableStateFlow(initialSubscribedTopic)
-
-    override val syncModeFlow: Flow<SyncMode> = syncModeState
-    override val selectedUniversityIdFlow: Flow<String> = uniIdState
-    override val selectedFacultyIdFlow: Flow<String> = facIdState
-    override val selectedFcmTopicPrefixFlow: Flow<String> = topicPrefixState
-    override val subscribedFcmTopicFlow: Flow<String?> = subscribedTopic
-
-    override suspend fun setSubscribedFcmTopic(topic: String?) {
-        subscribedTopic.value = topic
+        assertTrue(settings.subscribedFcmTopicFlow.first().isNullOrBlank())
     }
 }

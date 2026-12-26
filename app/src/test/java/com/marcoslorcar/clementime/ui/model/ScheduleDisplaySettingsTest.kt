@@ -1,5 +1,7 @@
 package com.marcoslorcar.clementime.ui.model
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import com.marcoslorcar.clementime.data.ActiveSlotTimeBounds
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.Converters
@@ -8,9 +10,10 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import java.time.DayOfWeek
 import java.time.LocalTime
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -45,7 +48,7 @@ class ScheduleDisplaySettingsTest {
 
     @Test
     fun fitScheduleHoursToBounds_leavesSettingsUnchangedWhenBoundsMissingOrInvalid() = runTest {
-        val settings = BoundsTrackingSettingsFake(startHour = 8, startMinute = 30, endHour = 21, endMinute = 30)
+        val (settings, store) = countingSettings(startHour = 8, startMinute = 30, endHour = 21, endMinute = 30)
 
         settings.fitScheduleHoursToBounds(null)
         settings.fitScheduleHoursToBounds(ActiveSlotTimeBounds(earliestStart = null, latestEnd = null))
@@ -58,24 +61,22 @@ class ScheduleDisplaySettingsTest {
             ActiveSlotTimeBounds(earliestStart = LocalTime.of(12, 0), latestEnd = LocalTime.of(10, 0))
         )
 
-        assertEquals(0, settings.setStartCalls)
-        assertEquals(0, settings.setEndCalls)
-        assertEquals(8, settings.dayStartHourFlow.value)
-        assertEquals(30, settings.dayStartMinuteFlow.value)
-        assertEquals(21, settings.dayEndHourFlow.value)
-        assertEquals(30, settings.dayEndMinuteFlow.value)
+        assertEquals(0, store.writeCalls)
+        assertEquals(8, settings.dayStartHourFlow.first())
+        assertEquals(30, settings.dayStartMinuteFlow.first())
+        assertEquals(21, settings.dayEndHourFlow.first())
+        assertEquals(30, settings.dayEndMinuteFlow.first())
     }
 
     @Test
     fun fitScheduleHoursToBounds_skipsRedundantWritesWhenAlreadyFitted() = runTest {
-        val settings = BoundsTrackingSettingsFake(startHour = 8, startMinute = 15, endHour = 19, endMinute = 45)
+        val (settings, store) = countingSettings(startHour = 8, startMinute = 15, endHour = 19, endMinute = 45)
 
         settings.fitScheduleHoursToBounds(
             ActiveSlotTimeBounds(earliestStart = LocalTime.of(8, 15), latestEnd = LocalTime.of(19, 45))
         )
 
-        assertEquals(0, settings.setStartCalls)
-        assertEquals(0, settings.setEndCalls)
+        assertEquals(0, store.writeCalls)
     }
 
     @Test
@@ -185,14 +186,13 @@ class ScheduleDisplaySettingsTest {
         assertEquals(LocalTime.of(8, 30), bounds?.earliestStart)
         assertEquals(LocalTime.of(20, 15), bounds?.latestEnd)
 
-        val settings = BoundsTrackingSettingsFake(startHour = 9, startMinute = 0, endHour = 19, endMinute = 0)
+        val (settings, store) = countingSettings(startHour = 9, startMinute = 0, endHour = 19, endMinute = 0)
         settings.fitScheduleHoursToBounds(bounds)
-        assertEquals(8, settings.dayStartHourFlow.value)
-        assertEquals(30, settings.dayStartMinuteFlow.value)
-        assertEquals(20, settings.dayEndHourFlow.value)
-        assertEquals(15, settings.dayEndMinuteFlow.value)
-        assertEquals(1, settings.setStartCalls)
-        assertEquals(1, settings.setEndCalls)
+        assertEquals(8, settings.dayStartHourFlow.first())
+        assertEquals(30, settings.dayStartMinuteFlow.first())
+        assertEquals(20, settings.dayEndHourFlow.first())
+        assertEquals(15, settings.dayEndMinuteFlow.first())
+        assertEquals(2, store.writeCalls)
 
         val emptyBounds = FakeScheduleDao().getActiveVisibleSlotTimeBounds()
         assertNull(emptyBounds?.earliestStart)
@@ -200,28 +200,28 @@ class ScheduleDisplaySettingsTest {
     }
 }
 
-private class BoundsTrackingSettingsFake(
+private suspend fun countingSettings(
     startHour: Int,
     startMinute: Int,
     endHour: Int,
     endMinute: Int,
-) : SettingsRepository(context = null) {
-    override val dayStartHourFlow = MutableStateFlow(startHour)
-    override val dayStartMinuteFlow = MutableStateFlow(startMinute)
-    override val dayEndHourFlow = MutableStateFlow(endHour)
-    override val dayEndMinuteFlow = MutableStateFlow(endMinute)
-    var setStartCalls = 0
-    var setEndCalls = 0
+): Pair<SettingsRepository, CountingPreferences> {
+    val store = CountingPreferences()
+    val settings =
+        SettingsRepository(store).apply {
+            setDayStartTime(startHour, startMinute)
+            setDayEndTime(endHour, endMinute)
+        }
+    store.writeCalls = 0
+    return settings to store
+}
 
-    override suspend fun setDayStartTime(hour: Int, minute: Int) {
-        setStartCalls++
-        dayStartHourFlow.value = hour
-        dayStartMinuteFlow.value = minute
-    }
+private class CountingPreferences(private val delegate: InMemoryPreferences = InMemoryPreferences()) :
+    DataStore<Preferences> by delegate {
+    var writeCalls = 0
 
-    override suspend fun setDayEndTime(hour: Int, minute: Int) {
-        setEndCalls++
-        dayEndHourFlow.value = hour
-        dayEndMinuteFlow.value = minute
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+        writeCalls++
+        return delegate.updateData(transform)
     }
 }

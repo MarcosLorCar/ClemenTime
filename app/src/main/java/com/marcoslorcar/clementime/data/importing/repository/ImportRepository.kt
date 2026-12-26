@@ -449,25 +449,13 @@ internal constructor(
             }
 
             if (appliedCount > 0 && context != null && downloadedSchedule != null) {
-                val summary = downloadedSchedule.summary
-                val resolvedTermId = summary.id.ifBlank { TermCodeParser.formatTermCode(semester, periodType) }
-                val scopedId =
-                    if (universityId.isNotBlank() && effectiveFacultyId.isNotBlank()) {
-                        "${universityId}_${effectiveFacultyId}_$resolvedTermId"
-                    } else {
-                        resolvedTermId
-                    }
-                cacheRemoteSlots(
+                cacheDownloadedSchedule(
                     context = context,
-                    fileId = scopedId,
-                    title = summary.title,
-                    description = summary.description,
-                    remotePath = downloadedSchedule.url,
-                    rawJson = downloadedSchedule.rawJson,
-                    updatedTime = summary.updatedTime,
-                    universityId = universityId.ifBlank { null },
-                    facultyId = effectiveFacultyId.ifBlank { null },
-                    termId = resolvedTermId,
+                    download = downloadedSchedule,
+                    semester = semester,
+                    periodType = periodType,
+                    universityId = universityId,
+                    facultyId = effectiveFacultyId,
                 )
             }
 
@@ -529,6 +517,12 @@ internal constructor(
     suspend fun fetchRemoteScheduleSchema(context: Context, file: ImportFile): Result<ScheduleJsonSchema> =
         remoteFetcher.fetchRemoteScheduleSchema(context, file).map { it.withRemoteFaculty(file) }
 
+    internal suspend fun fetchRemoteScheduleSchemaInDir(
+        cacheDir: File,
+        file: ImportFile,
+    ): Result<ScheduleJsonSchema> =
+        remoteFetcher.fetchRemoteScheduleSchemaInDir(cacheDir, file).map { it.withRemoteFaculty(file) }
+
     suspend fun getCachedRemoteSchedules(context: Context): List<CacheMetadata> = remoteCache.readCacheMetadata(context)
 
     suspend fun hasCachedRemoteSchedule(context: Context, fileId: String): Boolean =
@@ -555,6 +549,23 @@ internal constructor(
         )
 
     suspend fun clearRemoteCache(context: Context) = remoteCache.clearRemoteCache(context)
+
+    internal suspend fun cacheDownloadedSchedule(
+        context: Context,
+        download: RemoteScheduleFetcher.FlatScheduleDownload,
+        semester: Int,
+        periodType: PeriodType = PeriodType.SEMESTERS,
+        universityId: String? = null,
+        facultyId: String? = null,
+    ) =
+        remoteCache.cacheDownloadedSchedule(
+            context = context,
+            download = download,
+            semester = semester,
+            periodType = periodType,
+            universityId = universityId,
+            facultyId = facultyId,
+        )
 
     suspend fun cacheRemoteSlots(
         context: Context,

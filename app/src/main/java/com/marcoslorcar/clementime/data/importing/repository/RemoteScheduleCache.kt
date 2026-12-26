@@ -5,6 +5,7 @@ import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -241,6 +242,82 @@ internal class RemoteScheduleCache(
         }
     }
 
+    suspend fun cacheDownloadedSchedule(
+        context: Context,
+        download: RemoteScheduleFetcher.FlatScheduleDownload,
+        semester: Int,
+        periodType: PeriodType = PeriodType.SEMESTERS,
+        universityId: String? = null,
+        facultyId: String? = null,
+    ) {
+        withContext(ioDispatcher) {
+            cacheDownloadedScheduleInDirSync(
+                cacheDir = getCacheDirSync(context),
+                download = download,
+                semester = semester,
+                periodType = periodType,
+                universityId = universityId,
+                facultyId = facultyId,
+            )
+        }
+    }
+
+    internal suspend fun cacheDownloadedScheduleInDir(
+        cacheDir: File,
+        download: RemoteScheduleFetcher.FlatScheduleDownload,
+        semester: Int,
+        periodType: PeriodType = PeriodType.SEMESTERS,
+        universityId: String? = null,
+        facultyId: String? = null,
+        nowMillis: Long = System.currentTimeMillis(),
+    ) {
+        withContext(ioDispatcher) {
+            cacheDownloadedScheduleInDirSync(
+                cacheDir = cacheDir,
+                download = download,
+                semester = semester,
+                periodType = periodType,
+                universityId = universityId,
+                facultyId = facultyId,
+                nowMillis = nowMillis,
+            )
+        }
+    }
+
+    private fun cacheDownloadedScheduleInDirSync(
+        cacheDir: File,
+        download: RemoteScheduleFetcher.FlatScheduleDownload,
+        semester: Int,
+        periodType: PeriodType = PeriodType.SEMESTERS,
+        universityId: String? = null,
+        facultyId: String? = null,
+        nowMillis: Long = System.currentTimeMillis(),
+    ) {
+        val summary = download.summary
+        val resolvedTermId = summary.id.ifBlank { TermCodeParser.formatTermCode(semester, periodType) }
+        val normalizedUniversityId = universityId?.takeIf { it.isNotBlank() }
+        val normalizedFacultyId = facultyId?.takeIf { it.isNotBlank() }
+        val scopedId =
+            if (normalizedUniversityId != null && normalizedFacultyId != null) {
+                "${normalizedUniversityId}_${normalizedFacultyId}_$resolvedTermId"
+            } else {
+                resolvedTermId
+            }
+        cacheRemoteSlotsInDirSync(
+            cacheDir = cacheDir,
+            fileId = scopedId,
+            title = summary.title,
+            description = summary.description,
+            remotePath = download.url,
+            rawJson = download.rawJson,
+            updatedTime = summary.updatedTime,
+            universityId = normalizedUniversityId,
+            facultyId = normalizedFacultyId,
+            termId = resolvedTermId,
+            nowMillis = nowMillis,
+        )
+    }
+
     suspend fun cacheRemoteSlots(
         context: Context,
         fileId: String,
@@ -352,7 +429,12 @@ internal class RemoteScheduleCache(
                 termId = termId ?: existingEntry?.termId,
             )
 
-        if (existingEntry == null || existingEntry.hash != newHash || !cacheFile.exists()) {
+        val needsWrite =
+            existingEntry == null ||
+                !existingEntry.hash.equals(newHash, ignoreCase = true) ||
+                !cacheFileMatchesHash(cacheFile, newHash)
+
+        if (needsWrite) {
             cacheFile.writeText(rawJson)
             metadataList.removeAll { it.id == fileId }
             metadataList.add(updatedEntry)
@@ -373,6 +455,15 @@ internal class RemoteScheduleCache(
         }
 
         writeCacheMetadataInDirSync(cacheDir, metadataList)
+    }
+
+    private fun cacheFileMatchesHash(cacheFile: File, expectedHash: String): Boolean {
+        if (!cacheFile.exists()) return false
+        return try {
+            cacheFile.readText().sha256().equals(expectedHash, ignoreCase = true)
+        } catch (ignore: IOException) {
+            false
+        }
     }
 
     internal suspend fun readCachedScheduleInDir(cacheDir: File, fileId: String): String? =

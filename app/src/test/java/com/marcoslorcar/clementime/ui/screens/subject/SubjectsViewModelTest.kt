@@ -2,16 +2,17 @@ package com.marcoslorcar.clementime.ui.screens.subject
 
 import com.marcoslorcar.clementime.data.Exam
 import com.marcoslorcar.clementime.data.ScheduleDao
+import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
@@ -30,48 +31,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-class FakeSettingsRepository : com.marcoslorcar.clementime.data.SettingsRepository(context = null) {
-    val highContrastSubject = MutableStateFlow(false)
-    override val highContrastFlow: Flow<Boolean> = highContrastSubject
-    val startHourFlow = MutableStateFlow(9)
-    val startMinuteFlow = MutableStateFlow(0)
-    val endHourFlow = MutableStateFlow(20)
-    val endMinuteFlow = MutableStateFlow(0)
-    override val dayStartHourFlow: Flow<Int> = startHourFlow
-    override val dayStartMinuteFlow: Flow<Int> = startMinuteFlow
-    override val dayEndHourFlow: Flow<Int> = endHourFlow
-    override val dayEndMinuteFlow: Flow<Int> = endMinuteFlow
-    val currentSemesterSubject = MutableStateFlow(1)
-    override val currentSemesterFlow: Flow<Int> = currentSemesterSubject
-
-    override suspend fun setCurrentSemester(semester: Int) {
-        currentSemesterSubject.value = semester
-    }
-
-    val selectedFacultyIdSubject = MutableStateFlow("")
-    override val selectedFacultyIdFlow: Flow<String> = selectedFacultyIdSubject
-    val lastKnownExamsHashSubject = MutableStateFlow("")
-    override val lastKnownExamsHashFlow: Flow<String> = lastKnownExamsHashSubject
-    val selectedExamConvocatoriaSubject = MutableStateFlow<String?>(null)
-    override val selectedExamConvocatoriaFlow: Flow<String?> = selectedExamConvocatoriaSubject
-
-    override suspend fun setSelectedExamConvocatoria(convocatoria: String) {
-        selectedExamConvocatoriaSubject.value = convocatoria
-    }
-}
-
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubjectsViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
     private lateinit var fakeDao: FakeScheduleDao
-    private lateinit var fakeSettingsRepository: FakeSettingsRepository
+    private lateinit var fakeSettingsRepository: SettingsRepository
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         fakeDao = FakeScheduleDao()
-        fakeSettingsRepository = FakeSettingsRepository()
+        fakeSettingsRepository = inMemorySettingsRepository()
     }
 
     @After
@@ -221,6 +192,8 @@ class SubjectsViewModelTest {
 
     @Test
     fun dayStartAndEndTime_observedFromSettings() = runTest {
+        fakeSettingsRepository.setDayStartTime(9, 0)
+        fakeSettingsRepository.setDayEndTime(20, 0)
         val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -342,7 +315,7 @@ class SubjectsViewModelTest {
         viewModel.onEvent(SubjectsUiEvent.SelectExamConvocatoria("Parcial"))
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals("Parcial", viewModel.uiState.value.examConvocatoriaFilter)
-        assertEquals("Parcial", fakeSettingsRepository.selectedExamConvocatoriaSubject.value)
+        assertEquals("Parcial", fakeSettingsRepository.selectedExamConvocatoriaFlow.first())
         assertEquals(listOf(11L), viewModel.uiState.value.filteredExams.map { it.exam.id })
 
         // Switch to Semester 2 where "Parcial" does not exist -> falls back to default (Ordinaria) without losing saved
@@ -398,7 +371,7 @@ class SubjectsViewModelTest {
         firstVm.onEvent(SubjectsUiEvent.SelectExamConvocatoria(null))
         testDispatcher.scheduler.advanceUntilIdle()
         assertNull(firstVm.uiState.value.examConvocatoriaFilter)
-        assertEquals(EXAM_CONVOCATORIA_ALL, fakeSettingsRepository.selectedExamConvocatoriaSubject.value)
+        assertEquals(EXAM_CONVOCATORIA_ALL, fakeSettingsRepository.selectedExamConvocatoriaFlow.first())
 
         val secondVm = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
@@ -485,8 +458,8 @@ class SubjectsViewModelTest {
         assertFalse(viewModel.uiState.value.isFacultyLinked)
         assertFalse(viewModel.uiState.value.hasExamFeed)
 
-        fakeSettingsRepository.selectedFacultyIdSubject.value = "esi"
-        fakeSettingsRepository.lastKnownExamsHashSubject.value = "abc123"
+        fakeSettingsRepository.setSelectedFaculty("uclm", "esi")
+        fakeSettingsRepository.setLastKnownExamsHash("abc123")
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(viewModel.uiState.value.isFacultyLinked)
@@ -692,7 +665,7 @@ class SubjectsViewModelTest {
             assertSame(initialFilteredExams, state.filteredExams)
         }
 
-        fakeSettingsRepository.highContrastSubject.value = true
+        fakeSettingsRepository.setHighContrast(true)
         testDispatcher.scheduler.advanceUntilIdle()
         assertSame(initialFilteredSubjects, viewModel.uiState.value.filteredSubjects)
         assertSame(initialFilteredExams, viewModel.uiState.value.filteredExams)

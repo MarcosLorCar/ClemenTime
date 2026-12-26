@@ -395,7 +395,7 @@ constructor(
             periodType: com.marcoslorcar.clementime.data.PeriodType,
             defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         ): SyncResult? {
-            val summary = candidate.summary ?: return null
+            if (candidate.summary == null) return null
             val semester = candidate.semester
             val existingActiveSubjects = candidate.existingActiveSubjects
             val remoteHash = candidate.remoteHash
@@ -420,8 +420,6 @@ constructor(
                 }
                 return null
             }
-            val fullUrl = download.url
-            val jsonString = download.rawJson
             val remoteSlots = download.slots
 
             var previousSubjectHashes = settingsRepository.getLastRemoteSubjectHashesFlow(semester).first()
@@ -464,25 +462,14 @@ constructor(
             if (diffs.isEmpty() && remoteHash.isNotBlank()) {
                 settingsRepository.setLastKnownScheduleHash(semester, remoteHash)
                 settingsRepository.setLastRemoteSubjectHashes(semester, currentSubjectHashes)
-                val resolvedTermId = summary.id.ifBlank { TermCodeParser.formatTermCode(semester, periodType) }
-                val scopedId =
-                    if (universityId.isNotBlank() && facultyId.isNotBlank()) {
-                        "${universityId}_${facultyId}_$resolvedTermId"
-                    } else {
-                        resolvedTermId
-                    }
                 if (context != null) {
-                    importRepository.cacheRemoteSlots(
+                    importRepository.cacheDownloadedSchedule(
                         context = context,
-                        fileId = scopedId,
-                        title = summary.title,
-                        description = summary.description,
-                        remotePath = fullUrl,
-                        rawJson = jsonString,
-                        updatedTime = summary.updatedTime,
-                        universityId = universityId.ifBlank { null },
-                        facultyId = facultyId.ifBlank { null },
-                        termId = resolvedTermId,
+                        download = download,
+                        semester = semester,
+                        periodType = periodType,
+                        universityId = universityId,
+                        facultyId = facultyId,
                     )
                 }
             }
