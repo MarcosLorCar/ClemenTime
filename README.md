@@ -35,14 +35,19 @@ ClemenTime is available on Google Play and GitHub Releases:
 
 You can also download the latest APK directly from [GitHub Releases](https://github.com/marcoslorcar/ClemenTime/releases).
 
-To verify a downloaded APK's integrity and build provenance, download both the APK and `SHA256SUMS.txt` from the release page and run:
+<details>
+<summary>Verify download integrity (optional)</summary>
+
+Download the APK and `SHA256SUMS.txt` from the release page, then run:
 
 ```bash
 sha256sum --ignore-missing -c SHA256SUMS.txt
 gh attestation verify ClemenTime-<version>.apk -R MarcosLorCar/ClemenTime
 ```
 
-`SHA256SUMS.txt` also covers the Google Play AAB from workflow artifacts, which can be verified with `gh attestation verify ClemenTime-<version>.aab -R MarcosLorCar/ClemenTime`.
+`SHA256SUMS.txt` also covers the Google Play AAB from workflow artifacts (`gh attestation verify ClemenTime-<version>.aab -R MarcosLorCar/ClemenTime`).
+
+</details>
 
 ## Features
 
