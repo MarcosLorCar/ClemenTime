@@ -9,6 +9,8 @@ import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
+import java.io.IOException
+import java.nio.file.Files
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import okhttp3.ResponseBody
@@ -18,36 +20,38 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
-import java.io.IOException
-import java.nio.file.Files
 
 class RemoteScheduleFetcherTest {
 
     private val customBase = "https://example.test/schedules"
     private val fallbackBase = SettingsRepository.FALLBACK_GITHUB_REPO_BASE_URL.trimEnd('/')
 
-    private val sampleTerm = TermCatalogEntry(
-        id = "1C",
-        name = "Primer Cuatrimestre",
-        path = "uclm/esi/1C.json",
-        hash = "abc123"
-    )
+    private val sampleTerm =
+        TermCatalogEntry(
+            id = "1C",
+            name = "Primer Cuatrimestre",
+            path = "uclm/esi/1C.json",
+            hash = "abc123",
+        )
 
-    private val sampleCatalog = ScheduleCatalog(
-        universities = listOf(
-            UniversityCatalogEntry(
-                id = "uclm",
-                name = "UCLM",
-                faculties = listOf(
-                    FacultyCatalogEntry(
-                        id = "esi",
-                        name = "ESI",
-                        terms = listOf(sampleTerm)
+    private val sampleCatalog =
+        ScheduleCatalog(
+            universities =
+                listOf(
+                    UniversityCatalogEntry(
+                        id = "uclm",
+                        name = "UCLM",
+                        faculties =
+                            listOf(
+                                FacultyCatalogEntry(
+                                    id = "esi",
+                                    name = "ESI",
+                                    terms = listOf(sampleTerm),
+                                )
+                            ),
                     )
                 )
-            )
         )
-    )
 
     private val validFlatScheduleJson =
         """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"09:00","hora_fin":"10:30",""" +
@@ -55,37 +59,41 @@ class RemoteScheduleFetcherTest {
 
     private fun createFetcher(
         api: GitHubScheduleApiService,
-        cache: RemoteScheduleCache = RemoteScheduleCache(Json)
-    ): RemoteScheduleFetcher = RemoteScheduleFetcher(
-        apiService = api,
-        parser = JsonScheduleParser(),
-        json = Json,
-        cache = cache
-    )
+        cache: RemoteScheduleCache = RemoteScheduleCache(Json),
+    ): RemoteScheduleFetcher =
+        RemoteScheduleFetcher(
+            apiService = api,
+            parser = JsonScheduleParser(),
+            json = Json,
+            cache = cache,
+        )
 
     @Test
     fun fetchFacultySchedules_retriesFallbackHostWhenPrimaryFails() = runTest {
         val requestedUrls = mutableListOf<String>()
-        val api = FakeGitHubApi(
-            onCatalog = { url ->
-                requestedUrls.add(url)
-                if (url.startsWith(fallbackBase)) {
-                    Response.success(sampleCatalog)
-                } else {
-                    Response.error(500, "".toResponseBody())
-                }
-            },
-            onIndex = { url ->
-                requestedUrls.add(url)
-                Response.error(404, "".toResponseBody())
-            }
-        )
+        val api =
+            FakeGitHubApi(
+                onCatalog = { url ->
+                    requestedUrls.add(url)
+                    if (url.startsWith(fallbackBase)) {
+                        Response.success(sampleCatalog)
+                    } else {
+                        Response.error(500, "".toResponseBody())
+                    }
+                },
+                onIndex = { url ->
+                    requestedUrls.add(url)
+                    Response.error(404, "".toResponseBody())
+                },
+            )
 
-        val result = createFetcher(api).fetchFacultySchedules(
-            rawBaseUrl = customBase,
-            facultyId = "esi",
-            universityId = "uclm"
-        )
+        val result =
+            createFetcher(api)
+                .fetchFacultySchedules(
+                    rawBaseUrl = customBase,
+                    facultyId = "esi",
+                    universityId = "uclm",
+                )
 
         assertTrue(result.isSuccess)
         val schedules = result.getOrThrow()
@@ -96,35 +104,38 @@ class RemoteScheduleFetcherTest {
             listOf(
                 "$customBase/schedules_catalog.json",
                 "$customBase/schedules_index.json",
-                "$fallbackBase/schedules_catalog.json"
+                "$fallbackBase/schedules_catalog.json",
             ),
-            requestedUrls
+            requestedUrls,
         )
     }
 
     @Test
     fun fetchFacultySchedules_retriesFallbackHostWhenLegacyIndexThrows() = runTest {
         val requestedUrls = mutableListOf<String>()
-        val api = FakeGitHubApi(
-            onCatalog = { url ->
-                requestedUrls.add(url)
-                if (url.startsWith(fallbackBase)) {
-                    Response.success(sampleCatalog)
-                } else {
-                    Response.error(404, "".toResponseBody())
-                }
-            },
-            onIndex = { url ->
-                requestedUrls.add(url)
-                throw IOException("Network timeout")
-            }
-        )
+        val api =
+            FakeGitHubApi(
+                onCatalog = { url ->
+                    requestedUrls.add(url)
+                    if (url.startsWith(fallbackBase)) {
+                        Response.success(sampleCatalog)
+                    } else {
+                        Response.error(404, "".toResponseBody())
+                    }
+                },
+                onIndex = { url ->
+                    requestedUrls.add(url)
+                    throw IOException("Network timeout")
+                },
+            )
 
-        val result = createFetcher(api).fetchFacultySchedules(
-            rawBaseUrl = customBase,
-            facultyId = "esi",
-            universityId = "uclm"
-        )
+        val result =
+            createFetcher(api)
+                .fetchFacultySchedules(
+                    rawBaseUrl = customBase,
+                    facultyId = "esi",
+                    universityId = "uclm",
+                )
 
         assertTrue(result.isSuccess)
         assertEquals(SettingsRepository.FALLBACK_GITHUB_REPO_BASE_URL, result.getOrThrow().baseUrl)
@@ -132,27 +143,30 @@ class RemoteScheduleFetcherTest {
             listOf(
                 "$customBase/schedules_catalog.json",
                 "$customBase/schedules_index.json",
-                "$fallbackBase/schedules_catalog.json"
+                "$fallbackBase/schedules_catalog.json",
             ),
-            requestedUrls
+            requestedUrls,
         )
     }
 
     @Test
     fun fetchFacultySchedules_doesNotRetryFallbackHostOnNoSuchElementException() = runTest {
         val requestedUrls = mutableListOf<String>()
-        val api = FakeGitHubApi(
-            onCatalog = { url ->
-                requestedUrls.add(url)
-                Response.success(sampleCatalog)
-            }
-        )
+        val api =
+            FakeGitHubApi(
+                onCatalog = { url ->
+                    requestedUrls.add(url)
+                    Response.success(sampleCatalog)
+                }
+            )
 
-        val result = createFetcher(api).fetchFacultySchedules(
-            rawBaseUrl = customBase,
-            facultyId = "missing_faculty",
-            universityId = "uclm"
-        )
+        val result =
+            createFetcher(api)
+                .fetchFacultySchedules(
+                    rawBaseUrl = customBase,
+                    facultyId = "missing_faculty",
+                    universityId = "uclm",
+                )
 
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is NoSuchElementException)
@@ -162,29 +176,33 @@ class RemoteScheduleFetcherTest {
     @Test
     fun fetchFacultySchedules_appendsConsistentCacheBustTokenAcrossCatalogAndIndex() = runTest {
         val requestedUrls = mutableListOf<String>()
-        val legacySummary = RemoteScheduleSummary(
-            id = "1C",
-            title = "Primer Cuatrimestre",
-            path = "1C.json",
-            hash = "hash1"
-        )
-        val api = FakeGitHubApi(
-            onCatalog = { url ->
-                requestedUrls.add(url)
-                Response.error(404, "".toResponseBody())
-            },
-            onIndex = { url ->
-                requestedUrls.add(url)
-                Response.success(listOf(legacySummary))
-            }
-        )
+        val legacySummary =
+            RemoteScheduleSummary(
+                id = "1C",
+                title = "Primer Cuatrimestre",
+                path = "1C.json",
+                hash = "hash1",
+            )
+        val api =
+            FakeGitHubApi(
+                onCatalog = { url ->
+                    requestedUrls.add(url)
+                    Response.error(404, "".toResponseBody())
+                },
+                onIndex = { url ->
+                    requestedUrls.add(url)
+                    Response.success(listOf(legacySummary))
+                },
+            )
 
-        val result = createFetcher(api).fetchFacultySchedules(
-            rawBaseUrl = "$customBase/",
-            facultyId = SettingsRepository.LEGACY_FALLBACK_FACULTY_ID,
-            cacheBust = true,
-            universityId = SettingsRepository.LEGACY_FALLBACK_UNIVERSITY_ID
-        )
+        val result =
+            createFetcher(api)
+                .fetchFacultySchedules(
+                    rawBaseUrl = "$customBase/",
+                    facultyId = SettingsRepository.LEGACY_FALLBACK_FACULTY_ID,
+                    cacheBust = true,
+                    universityId = SettingsRepository.LEGACY_FALLBACK_UNIVERSITY_ID,
+                )
 
         assertTrue(result.isSuccess)
         assertTrue(result.getOrThrow().isLegacyFallback)
@@ -193,7 +211,7 @@ class RemoteScheduleFetcherTest {
         val indexToken = requestedUrls[1].substringAfter("$customBase/schedules_index.json?t=", "")
         assertTrue(
             "Catalog URL missing numeric t param: ${requestedUrls[0]}",
-            catalogToken.isNotEmpty() && catalogToken.all { it.isDigit() }
+            catalogToken.isNotEmpty() && catalogToken.all { it.isDigit() },
         )
         assertEquals(catalogToken, indexToken)
     }
@@ -201,75 +219,84 @@ class RemoteScheduleFetcherTest {
     @Test
     fun fetchRemoteCatalog_appendsCacheBustWithAmpersandWhenUrlAlreadyHasQuery() = runTest {
         val requestedUrls = mutableListOf<String>()
-        val api = FakeGitHubApi(
-            onCatalog = { url ->
-                requestedUrls.add(url)
-                Response.success(sampleCatalog)
-            }
-        )
+        val api =
+            FakeGitHubApi(
+                onCatalog = { url ->
+                    requestedUrls.add(url)
+                    Response.success(sampleCatalog)
+                }
+            )
 
         val urlWithQuery = "$customBase/fetch?file=schedules_catalog.json"
-        val result = createFetcher(api).fetchRemoteCatalog(
-            rawBaseUrl = urlWithQuery,
-            cacheBust = true
-        )
+        val result =
+            createFetcher(api)
+                .fetchRemoteCatalog(
+                    rawBaseUrl = urlWithQuery,
+                    cacheBust = true,
+                )
 
         assertTrue(result.isSuccess)
         assertEquals(1, requestedUrls.size)
         val token = requestedUrls.single().substringAfter("$urlWithQuery&t=", "")
         assertTrue(
             "Expected numeric t param appended with &: ${requestedUrls.single()}",
-            token.isNotEmpty() && token.all { it.isDigit() }
+            token.isNotEmpty() && token.all { it.isDigit() },
         )
     }
 
     @Test
     fun fetchRemoteCatalog_doesNotDuplicateCatalogFileNameWhenAlreadyPresent() = runTest {
         val requestedUrls = mutableListOf<String>()
-        val api = FakeGitHubApi(
-            onCatalog = { url ->
-                requestedUrls.add(url)
-                Response.success(sampleCatalog)
-            }
-        )
+        val api =
+            FakeGitHubApi(
+                onCatalog = { url ->
+                    requestedUrls.add(url)
+                    Response.success(sampleCatalog)
+                }
+            )
 
         val explicitCatalogUrl = "$customBase/schedules_catalog.json"
-        val result = createFetcher(api).fetchRemoteCatalog(
-            rawBaseUrl = explicitCatalogUrl,
-            cacheBust = true
-        )
+        val result =
+            createFetcher(api)
+                .fetchRemoteCatalog(
+                    rawBaseUrl = explicitCatalogUrl,
+                    cacheBust = true,
+                )
 
         assertTrue(result.isSuccess)
         assertEquals(1, requestedUrls.size)
         val token = requestedUrls.single().substringAfter("$explicitCatalogUrl?t=", "")
         assertTrue(
             "Expected numeric t param without duplicated filename: ${requestedUrls.single()}",
-            token.isNotEmpty() && token.all { it.isDigit() }
+            token.isNotEmpty() && token.all { it.isDigit() },
         )
     }
 
     @Test
     fun fetchRemoteCatalog_retriesFallbackHostWhenPrimaryFailsAndSharesCacheBustTokenPerAttempt() = runTest {
         val requestedUrls = mutableListOf<String>()
-        val api = FakeGitHubApi(
-            onCatalog = { url ->
-                requestedUrls.add(url)
-                if (url.startsWith(fallbackBase)) {
-                    Response.success(sampleCatalog)
-                } else {
-                    throw IOException("Primary unreachable")
-                }
-            },
-            onIndex = { url ->
-                requestedUrls.add(url)
-                Response.error(503, "".toResponseBody())
-            }
-        )
+        val api =
+            FakeGitHubApi(
+                onCatalog = { url ->
+                    requestedUrls.add(url)
+                    if (url.startsWith(fallbackBase)) {
+                        Response.success(sampleCatalog)
+                    } else {
+                        throw IOException("Primary unreachable")
+                    }
+                },
+                onIndex = { url ->
+                    requestedUrls.add(url)
+                    Response.error(503, "".toResponseBody())
+                },
+            )
 
-        val result = createFetcher(api).fetchRemoteCatalog(
-            rawBaseUrl = customBase,
-            cacheBust = true
-        )
+        val result =
+            createFetcher(api)
+                .fetchRemoteCatalog(
+                    rawBaseUrl = customBase,
+                    cacheBust = true,
+                )
 
         assertTrue(result.isSuccess)
         val (effectiveBase, catalog) = result.getOrThrow()
@@ -298,18 +325,17 @@ class RemoteScheduleFetcherTest {
                 description = null,
                 remotePath = "$customBase/1C.json",
                 rawJson = validFlatScheduleJson,
-                nowMillis = initialTimestamp
+                nowMillis = initialTimestamp,
             )
 
-            val api = FakeGitHubApi(
-                onRaw = { throw IOException("Offline") }
-            )
-            val file = ImportFile(
-                id = fileId,
-                title = "1C",
-                remotePath = "$customBase/1C.json",
-                remoteHash = validFlatScheduleJson.sha256()
-            )
+            val api = FakeGitHubApi(onRaw = { throw IOException("Offline") })
+            val file =
+                ImportFile(
+                    id = fileId,
+                    title = "1C",
+                    remotePath = "$customBase/1C.json",
+                    remoteHash = validFlatScheduleJson.sha256(),
+                )
 
             val result = createFetcher(api, cache).fetchRemoteScheduleSchemaInDir(tempDir, file)
 
@@ -338,18 +364,17 @@ class RemoteScheduleFetcherTest {
                 description = null,
                 remotePath = "$customBase/1C.json",
                 rawJson = validFlatScheduleJson,
-                nowMillis = initialTimestamp
+                nowMillis = initialTimestamp,
             )
 
-            val api = FakeGitHubApi(
-                onRaw = { Response.success("[]".toResponseBody()) }
-            )
-            val file = ImportFile(
-                id = fileId,
-                title = "1C",
-                remotePath = "$customBase/1C.json",
-                remoteHash = expectedHash
-            )
+            val api = FakeGitHubApi(onRaw = { Response.success("[]".toResponseBody()) })
+            val file =
+                ImportFile(
+                    id = fileId,
+                    title = "1C",
+                    remotePath = "$customBase/1C.json",
+                    remoteHash = expectedHash,
+                )
 
             val result = createFetcher(api, cache).fetchRemoteScheduleSchemaInDir(tempDir, file)
 
@@ -375,19 +400,18 @@ class RemoteScheduleFetcherTest {
                 description = null,
                 remotePath = "$customBase/1C.json",
                 rawJson = validFlatScheduleJson,
-                nowMillis = initialTimestamp
+                nowMillis = initialTimestamp,
             )
 
-            val api = FakeGitHubApi(
-                onRaw = { Response.success("[]".toResponseBody()) }
-            )
+            val api = FakeGitHubApi(onRaw = { Response.success("[]".toResponseBody()) })
             val differentExpectedHash = "0000000000000000000000000000000000000000000000000000000000000000"
-            val file = ImportFile(
-                id = fileId,
-                title = "1C",
-                remotePath = "$customBase/1C.json",
-                remoteHash = differentExpectedHash
-            )
+            val file =
+                ImportFile(
+                    id = fileId,
+                    title = "1C",
+                    remotePath = "$customBase/1C.json",
+                    remoteHash = differentExpectedHash,
+                )
 
             val result = createFetcher(api, cache).fetchRemoteScheduleSchemaInDir(tempDir, file)
 
@@ -409,7 +433,7 @@ class RemoteScheduleFetcherTest {
         },
         private val onRaw: suspend (String) -> Response<ResponseBody> = {
             Response.error(404, "".toResponseBody())
-        }
+        },
     ) : GitHubScheduleApiService {
         override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> = onCatalog(url)
 

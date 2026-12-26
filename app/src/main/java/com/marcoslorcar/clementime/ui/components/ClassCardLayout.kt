@@ -10,7 +10,7 @@ internal fun classCardLayout(
     titleLinePx: Int,
     detailLinePx: Int,
     hasCode: Boolean,
-    hasProfessor: Boolean
+    hasProfessor: Boolean,
 ): ClassCardLayout {
     val requestedDetails = 1 + listOf(hasCode, hasProfessor).count { it }
     val details = ((availablePx - titleLinePx) / detailLinePx).coerceIn(0, requestedDetails)

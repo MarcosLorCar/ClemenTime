@@ -62,15 +62,15 @@ import java.time.format.DateTimeFormatter
 private val widgetPreviewTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 /**
- * Clean, wallpaper-free Android home screen mockup showcasing the ClemenTime Glance widget
- * rendered using the real [buildTimelineSegments] and [widgetTextLayout] engine.
+ * Clean, wallpaper-free Android home screen mockup showcasing the ClemenTime Glance widget rendered using the real
+ * [buildTimelineSegments] and [widgetTextLayout] engine.
  */
 @Composable
 internal fun WidgetHomeScreenShot(
     isSpanish: Boolean,
     highContrast: Boolean = false,
     isDarkWidget: Boolean = true,
-    selectedTheme: String = "clementine"
+    selectedTheme: String = "clementine",
 ) {
     val widgetDaySlots = remember(isSpanish) { StoreScreenshotFixtures.widgetDaySlots(isSpanish) }
     val segments = remember(widgetDaySlots) { buildTimelineSegments(widgetDaySlots) }
@@ -83,54 +83,50 @@ internal fun WidgetHomeScreenShot(
         AbstractMaterialWallpaper()
 
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
             // Minimal Pixel-style At a Glance header
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp),
-                horizontalAlignment = Alignment.Start
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+                horizontalAlignment = Alignment.Start,
             ) {
                 Text(
                     text = "09:42",
                     fontSize = 54.sp,
                     fontWeight = FontWeight.Light,
                     color = Color(0xFFF6EFE6),
-                    letterSpacing = (-1.5).sp
+                    letterSpacing = (-1.5).sp,
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = dateHeader,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFFE6DDD2)
+                        color = Color(0xFFE6DDD2),
                     )
                     Text(
                         text = "•",
                         fontSize = 14.sp,
-                        color = Color(0x99E6DDD2)
+                        color = Color(0x99E6DDD2),
                     )
                     Icon(
                         imageVector = Icons.Outlined.WbSunny,
                         contentDescription = null,
                         tint = Color(0xFFFFB74D),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
                     )
                     Text(
                         text = "16°C",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFFE6DDD2)
+                        color = Color(0xFFE6DDD2),
                     )
                 }
             }
@@ -145,32 +141,26 @@ internal fun WidgetHomeScreenShot(
                 highContrast = highContrast,
                 isDarkTheme = isDarkWidget,
                 selectedTheme = selectedTheme,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                modifier = Modifier.fillMaxWidth().weight(1f),
             )
 
             Spacer(modifier = Modifier.height(28.dp))
 
             // Subtle Pixel-style launcher search pill
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 shape = RoundedCornerShape(24.dp),
-                color = Color(0x33FFFFFF)
+                color = Color(0x33FFFFFF),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Search,
                         contentDescription = null,
                         tint = Color(0xCCF6EFE6),
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -179,26 +169,21 @@ internal fun WidgetHomeScreenShot(
 
             // Minimal themed home screen dock featuring ClemenTime icon
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 LauncherThemedIcon(icon = Icons.Outlined.CalendarMonth)
                 LauncherThemedIcon(icon = Icons.Outlined.Description)
                 Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .shadow(8.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(Color(0xFFFFF5E8)),
-                    contentAlignment = Alignment.Center
+                    modifier =
+                        Modifier.size(54.dp).shadow(8.dp, CircleShape).clip(CircleShape).background(Color(0xFFFFF5E8)),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Image(
                         painter = painterResource(R.drawable.ic_app_logo),
                         contentDescription = stringResource(R.string.app_name),
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(40.dp),
                     )
                 }
                 LauncherThemedIcon(icon = Icons.Outlined.Mail)
@@ -211,40 +196,45 @@ internal fun WidgetHomeScreenShot(
 private fun AbstractMaterialWallpaper() {
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color(0xFF1F1812),
-                    Color(0xFF2B2017),
-                    Color(0xFF191512)
+            brush =
+                Brush.verticalGradient(
+                    colors =
+                        listOf(
+                            Color(0xFF1F1812),
+                            Color(0xFF2B2017),
+                            Color(0xFF191512),
+                        )
                 )
-            )
         )
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0x66FF9F0A), Color(0x00FF9F0A)),
-                center = Offset(size.width * 0.85f, size.height * 0.14f),
-                radius = size.width * 0.72f
-            ),
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(Color(0x66FF9F0A), Color(0x00FF9F0A)),
+                    center = Offset(size.width * 0.85f, size.height * 0.14f),
+                    radius = size.width * 0.72f,
+                ),
             radius = size.width * 0.72f,
-            center = Offset(size.width * 0.85f, size.height * 0.14f)
+            center = Offset(size.width * 0.85f, size.height * 0.14f),
         )
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0x44009688), Color(0x00009688)),
-                center = Offset(size.width * 0.12f, size.height * 0.72f),
-                radius = size.width * 0.65f
-            ),
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(Color(0x44009688), Color(0x00009688)),
+                    center = Offset(size.width * 0.12f, size.height * 0.72f),
+                    radius = size.width * 0.65f,
+                ),
             radius = size.width * 0.65f,
-            center = Offset(size.width * 0.12f, size.height * 0.72f)
+            center = Offset(size.width * 0.12f, size.height * 0.72f),
         )
         drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0x38D97706), Color(0x00D97706)),
-                center = Offset(size.width * 0.78f, size.height * 0.88f),
-                radius = size.width * 0.58f
-            ),
+            brush =
+                Brush.radialGradient(
+                    colors = listOf(Color(0x38D97706), Color(0x00D97706)),
+                    center = Offset(size.width * 0.78f, size.height * 0.88f),
+                    radius = size.width * 0.58f,
+                ),
             radius = size.width * 0.58f,
-            center = Offset(size.width * 0.78f, size.height * 0.88f)
+            center = Offset(size.width * 0.78f, size.height * 0.88f),
         )
     }
 }
@@ -252,18 +242,18 @@ private fun AbstractMaterialWallpaper() {
 @Composable
 private fun LauncherThemedIcon(icon: ImageVector) {
     Box(
-        modifier = Modifier
-            .size(54.dp)
-            .clip(CircleShape)
-            .background(Color(0x38FFE0B2))
-            .border(1.dp, Color(0x26FFFFFF), CircleShape),
-        contentAlignment = Alignment.Center
+        modifier =
+            Modifier.size(54.dp)
+                .clip(CircleShape)
+                .background(Color(0x38FFE0B2))
+                .border(1.dp, Color(0x26FFFFFF), CircleShape),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = Color(0xFFF6EFE6),
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier.size(24.dp),
         )
     }
 }
@@ -276,25 +266,26 @@ private fun WidgetPreviewCard(
     highContrast: Boolean,
     isDarkTheme: Boolean,
     selectedTheme: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val themeAccent = if (isDarkTheme) {
-        when (selectedTheme.lowercase()) {
-            "blueberry" -> Color(0xFF5B8CFF)
-            "matcha" -> Color(0xFF81C784)
-            "espresso" -> Color(0xFFD7CCC8)
-            "grape" -> Color(0xFFBA68C8)
-            else -> Color(0xFFFF9F0A)
+    val themeAccent =
+        if (isDarkTheme) {
+            when (selectedTheme.lowercase()) {
+                "blueberry" -> Color(0xFF5B8CFF)
+                "matcha" -> Color(0xFF81C784)
+                "espresso" -> Color(0xFFD7CCC8)
+                "grape" -> Color(0xFFBA68C8)
+                else -> Color(0xFFFF9F0A)
+            }
+        } else {
+            when (selectedTheme.lowercase()) {
+                "blueberry" -> Color(0xFF1E56B7)
+                "matcha" -> Color(0xFF2E7D32)
+                "espresso" -> Color(0xFF5D4037)
+                "grape" -> Color(0xFF7B1FA2)
+                else -> Color(0xFFD97706)
+            }
         }
-    } else {
-        when (selectedTheme.lowercase()) {
-            "blueberry" -> Color(0xFF1E56B7)
-            "matcha" -> Color(0xFF2E7D32)
-            "espresso" -> Color(0xFF5D4037)
-            "grape" -> Color(0xFF7B1FA2)
-            else -> Color(0xFFD97706)
-        }
-    }
 
     val bgColor = if (isDarkTheme) Color(0xFF141416) else Color(0xFFF5F5F8)
     val headerBgColor = if (isDarkTheme) Color(0xFF1E1E22) else Color(0xFFE8E8EE)
@@ -303,80 +294,75 @@ private fun WidgetPreviewCard(
     val textColorSecondary = if (isDarkTheme) Color(0xFFE5E5EA) else Color(0xFF1C1C1E)
 
     Surface(
-        modifier = modifier
-            .shadow(18.dp, RoundedCornerShape(22.dp))
-            .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(22.dp)),
+        modifier =
+            modifier
+                .shadow(18.dp, RoundedCornerShape(22.dp))
+                .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(22.dp)),
         shape = RoundedCornerShape(22.dp),
-        color = bgColor
+        color = bgColor,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(headerBgColor)
-                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier =
+                    Modifier.fillMaxWidth().background(headerBgColor).padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(primaryPillBg)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.Center
+                    modifier =
+                        Modifier.clip(RoundedCornerShape(12.dp))
+                            .background(primaryPillBg)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = dayPillText,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        color = themeAccent
+                        color = themeAccent,
                     )
                 }
 
                 Spacer(modifier = Modifier.weight(1f))
 
                 Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(secondaryPillBg)
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.Center
+                    modifier =
+                        Modifier.clip(RoundedCornerShape(12.dp))
+                            .background(secondaryPillBg)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = forwardBtnText,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = textColorSecondary
+                            color = textColorSecondary,
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
                             tint = textColorSecondary,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                 }
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(vertical = 4.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxSize().padding(vertical = 4.dp)) {
                 segments.forEach { segment ->
                     when (segment) {
                         is WidgetTimelineSegment.ClusterSegment -> {
                             WidgetClusterPreviewRow(
                                 cluster = segment.cluster,
                                 highContrast = highContrast,
-                                isDarkTheme = isDarkTheme
+                                isDarkTheme = isDarkTheme,
                             )
                         }
                         is WidgetTimelineSegment.EmptySegment -> {
                             WidgetEmptyPreviewRow(
                                 segment = segment,
-                                isDarkTheme = isDarkTheme
+                                isDarkTheme = isDarkTheme,
                             )
                         }
                     }
@@ -390,33 +376,26 @@ private fun WidgetPreviewCard(
 private fun WidgetClusterPreviewRow(
     cluster: TimelineCluster,
     highContrast: Boolean,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
 ) {
     val fontScale = LocalDensity.current.fontScale
-    val durationMinutes = Duration.between(cluster.startTime, cluster.endTime)
-        .toMinutes()
-        .coerceAtLeast(HALF_HOUR_MINUTES)
+    val durationMinutes =
+        Duration.between(cluster.startTime, cluster.endTime).toMinutes().coerceAtLeast(HALF_HOUR_MINUTES)
     val heightDp = BLOCK_HEIGHT * (durationMinutes / HALF_HOUR_MINUTES.toFloat())
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(heightDp + 6.dp)
-            .padding(horizontal = 8.dp, vertical = 3.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxWidth().height(heightDp + 6.dp).padding(horizontal = 8.dp, vertical = 3.dp)) {
         Row(modifier = Modifier.fillMaxSize()) {
             cluster.columns.forEachIndexed { colIndex, columnItems ->
                 if (colIndex > 0) Spacer(modifier = Modifier.width(4.dp))
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
+                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     var lastEndTime = cluster.startTime
                     columnItems.forEach { (subject, slot) ->
                         val gapBeforeMinutes = Duration.between(lastEndTime, slot.startTime).toMinutes()
                         if (gapBeforeMinutes > 0) {
-                            Spacer(modifier = Modifier.height(BLOCK_HEIGHT * (gapBeforeMinutes / HALF_HOUR_MINUTES.toFloat())))
+                            Spacer(
+                                modifier =
+                                    Modifier.height(BLOCK_HEIGHT * (gapBeforeMinutes / HALF_HOUR_MINUTES.toFloat()))
+                            )
                         }
                         val itemDurationMinutes = Duration.between(slot.startTime, slot.endTime).toMinutes()
                         val itemHeight = BLOCK_HEIGHT * (itemDurationMinutes / HALF_HOUR_MINUTES.toFloat())
@@ -427,7 +406,7 @@ private fun WidgetClusterPreviewRow(
                             itemHeightDp = itemHeight.value,
                             fontScale = fontScale,
                             highContrast = highContrast,
-                            isDarkTheme = isDarkTheme
+                            isDarkTheme = isDarkTheme,
                         )
                         lastEndTime = slot.endTime
                     }
@@ -444,20 +423,22 @@ private fun WidgetSlotPreviewCard(
     itemHeightDp: Float,
     fontScale: Float,
     highContrast: Boolean,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
 ) {
     val rawColor = Color(subject.color)
     val cardBgColor = if (highContrast) rawColor.copy(alpha = 0.95f) else rawColor.copy(alpha = 0.35f)
-    val titleTextColor = if (highContrast) {
-        rawColor.contrastingTextColor()
-    } else {
-        if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
-    }
-    val subTextColor = if (highContrast) {
-        titleTextColor.copy(alpha = 0.75f)
-    } else {
-        if (isDarkTheme) Color(0xFFE5E5EA) else Color(0xFF343438)
-    }
+    val titleTextColor =
+        if (highContrast) {
+            rawColor.contrastingTextColor()
+        } else {
+            if (isDarkTheme) Color.White else Color(0xFF1C1C1E)
+        }
+    val subTextColor =
+        if (highContrast) {
+            titleTextColor.copy(alpha = 0.75f)
+        } else {
+            if (isDarkTheme) Color(0xFFE5E5EA) else Color(0xFF343438)
+        }
 
     val layout = widgetTextLayout(itemHeightDp, fontScale)
     val name = subject.name.ifBlank { subject.code }
@@ -467,17 +448,12 @@ private fun WidgetSlotPreviewCard(
     val time = "$start – $end"
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(itemHeightDp.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(cardBgColor)
+        modifier =
+            Modifier.fillMaxWidth().height(itemHeightDp.dp).clip(RoundedCornerShape(12.dp)).background(cardBgColor)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 2.dp),
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
             Text(
                 text = if (layout == WidgetTextLayout.INLINE) "$time · $name$group" else name,
@@ -485,7 +461,7 @@ private fun WidgetSlotPreviewCard(
                 overflow = TextOverflow.Ellipsis,
                 fontSize = layout.titleSizeSp.sp,
                 fontWeight = FontWeight.Bold,
-                color = titleTextColor
+                color = titleTextColor,
             )
             if (layout != WidgetTextLayout.INLINE) {
                 Text(
@@ -493,7 +469,7 @@ private fun WidgetSlotPreviewCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     fontSize = layout.timeSizeSp.sp,
-                    color = subTextColor
+                    color = subTextColor,
                 )
             }
         }
@@ -503,27 +479,23 @@ private fun WidgetSlotPreviewCard(
 @Composable
 private fun WidgetEmptyPreviewRow(
     segment: WidgetTimelineSegment.EmptySegment,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
 ) {
     val minutes = Duration.between(segment.startTime, segment.endTime).toMinutes().coerceAtLeast(1)
-    val lineColor = if (segment.startTime.minute == 0) {
-        if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFC6C6C8)
-    } else {
-        if (isDarkTheme) Color(0xFF222224) else Color(0xFFE5E5EA)
-    }
+    val lineColor =
+        if (segment.startTime.minute == 0) {
+            if (isDarkTheme) Color(0xFF3A3A3C) else Color(0xFFC6C6C8)
+        } else {
+            if (isDarkTheme) Color(0xFF222224) else Color(0xFFE5E5EA)
+        }
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(BLOCK_HEIGHT * (minutes / HALF_HOUR_MINUTES.toFloat()))
-            .padding(horizontal = 8.dp),
-        contentAlignment = Alignment.TopStart
+        modifier =
+            Modifier.fillMaxWidth()
+                .height(BLOCK_HEIGHT * (minutes / HALF_HOUR_MINUTES.toFloat()))
+                .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.TopStart,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(lineColor)
-        )
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(lineColor))
     }
 }

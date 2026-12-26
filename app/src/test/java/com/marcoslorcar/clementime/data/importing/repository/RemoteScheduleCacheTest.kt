@@ -4,6 +4,8 @@ import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.TrackingDispatcher
 import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
+import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -11,8 +13,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
-import java.nio.file.Files
 
 class RemoteScheduleCacheTest {
 
@@ -34,7 +34,7 @@ class RemoteScheduleCacheTest {
                     title = "1C",
                     description = null,
                     remotePath = "https://example.com/1C.json",
-                    rawJson = sampleJson
+                    rawJson = sampleJson,
                 )
                 cache.cacheRemoteSlotsInDir(
                     cacheDir = tempDir,
@@ -42,7 +42,7 @@ class RemoteScheduleCacheTest {
                     title = "2C",
                     description = null,
                     remotePath = "https://example.com/2C.json",
-                    rawJson = sampleJson
+                    rawJson = sampleJson,
                 )
                 File(tempDir, "cache_.json").writeText("[]")
                 File(tempDir, "other.json").writeText("[]")
@@ -94,7 +94,7 @@ class RemoteScheduleCacheTest {
                     rawJson = sampleJson,
                     universityId = "uclm",
                     facultyId = "esi",
-                    termId = "1C"
+                    termId = "1C",
                 )
                 val dispatches1 = ioTracker.dispatchCount.get()
                 assertTrue("cacheRemoteSlotsInDir must dispatch on ioDispatcher", dispatches1 > dispatches0)
@@ -109,16 +109,20 @@ class RemoteScheduleCacheTest {
                 assertEquals(setOf("uclm_esi_1C"), ids)
                 assertTrue("getCachedScheduleIdsInDir must dispatch on ioDispatcher", dispatches3 > dispatches2)
 
-                val slots = cache.getCachedRemoteSlotsForSemesterInDir(
-                    cacheDir = tempDir,
-                    semester = 1,
-                    universityId = "uclm",
-                    facultyId = "esi",
-                    periodType = PeriodType.SEMESTERS
-                )
+                val slots =
+                    cache.getCachedRemoteSlotsForSemesterInDir(
+                        cacheDir = tempDir,
+                        semester = 1,
+                        universityId = "uclm",
+                        facultyId = "esi",
+                        periodType = PeriodType.SEMESTERS,
+                    )
                 val dispatches4 = ioTracker.dispatchCount.get()
                 assertEquals(1, slots.size)
-                assertTrue("getCachedRemoteSlotsForSemesterInDir must dispatch on ioDispatcher", dispatches4 > dispatches3)
+                assertTrue(
+                    "getCachedRemoteSlotsForSemesterInDir must dispatch on ioDispatcher",
+                    dispatches4 > dispatches3,
+                )
 
                 val raw = cache.readCachedScheduleInDir(tempDir, "uclm_esi_1C")
                 val dispatches5 = ioTracker.dispatchCount.get()
@@ -145,10 +149,11 @@ class RemoteScheduleCacheTest {
         val defaultTracker = TrackingDispatcher(defaultDelegate)
         try {
             runBlocking(mainDispatcher) {
-                val repository = ImportRepository(
-                    dao = FakeScheduleDao(),
-                    defaultDispatcher = defaultTracker
-                )
+                val repository =
+                    ImportRepository(
+                        dao = FakeScheduleDao(),
+                        defaultDispatcher = defaultTracker,
+                    )
                 val jsonPayload = """{"title":"Custom","subjects":[{"code":"SO","name":"Sistemas"}]}"""
 
                 val result = repository.parseJsonString(jsonPayload)

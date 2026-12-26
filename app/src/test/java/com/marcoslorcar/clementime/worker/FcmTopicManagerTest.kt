@@ -45,7 +45,7 @@ class FcmTopicManagerTest {
             onEnsurePeriodicFallback = { ensureCount++ },
             onCancelPeriodicFallback = { cancelCount++ },
             callbackScope = this,
-            onLogWarning = { _, _ -> }
+            onLogWarning = { _, _ -> },
         )
 
         // Before subscribeToTopic completes, periodic fallback must NOT be canceled yet.
@@ -80,7 +80,7 @@ class FcmTopicManagerTest {
             onEnsurePeriodicFallback = { ensureCount++ },
             onCancelPeriodicFallback = { cancelCount++ },
             callbackScope = this,
-            onLogWarning = { _, _ -> }
+            onLogWarning = { _, _ -> },
         )
 
         capturedOnFailure?.invoke(IllegalStateException("Transient FIS error"))
@@ -109,7 +109,7 @@ class FcmTopicManagerTest {
             onEnsurePeriodicFallback = { ensureCount++ },
             onCancelPeriodicFallback = { cancelCount++ },
             callbackScope = this,
-            onLogWarning = { _, _ -> }
+            onLogWarning = { _, _ -> },
         )
 
         assertEquals(0, cancelCount)
@@ -137,7 +137,7 @@ class FcmTopicManagerTest {
             onEnsurePeriodicFallback = {},
             onCancelPeriodicFallback = { cancelCount++ },
             callbackScope = this,
-            onLogWarning = { _, _ -> }
+            onLogWarning = { _, _ -> },
         )
 
         assertEquals(listOf("sched_uclm_esi"), unsubscribed)
@@ -165,7 +165,7 @@ class FcmTopicManagerTest {
             onEnsurePeriodicFallback = { ensureCount++ },
             onCancelPeriodicFallback = {},
             callbackScope = this,
-            onLogWarning = { _, _ -> }
+            onLogWarning = { _, _ -> },
         )
 
         assertFalse(subscribeCalled)

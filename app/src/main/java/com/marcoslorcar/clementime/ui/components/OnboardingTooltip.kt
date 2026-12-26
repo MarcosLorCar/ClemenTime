@@ -33,14 +33,15 @@ fun OnboardingTooltip(
     title: String? = null,
     show: Boolean,
     onDismiss: () -> Unit,
-    content: @Composable () -> Unit
+    content: @Composable () -> Unit,
 ) {
     val tooltipState = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val positionProvider = remember(density) {
-        OnboardingTooltipPositionProvider(padding = 16.dp, density = density)
-    }
+    val positionProvider =
+        remember(density) {
+            OnboardingTooltipPositionProvider(padding = 16.dp, density = density)
+        }
 
     LaunchedEffect(show) {
         if (show) {
@@ -71,34 +72,34 @@ fun OnboardingTooltip(
                     ) {
                         Text(
                             text = stringResource(R.string.onboarding_got_it),
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
                     }
-                }
+                },
             ) {
                 Text(text = text, style = MaterialTheme.typography.bodyMedium)
             }
         },
         state = tooltipState,
-        content = content
+        content = content,
     )
 }
 
 private class OnboardingTooltipPositionProvider(
     private val padding: Dp,
-    private val density: androidx.compose.ui.unit.Density
+    private val density: androidx.compose.ui.unit.Density,
 ) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
-        popupContentSize: IntSize
+        popupContentSize: IntSize,
     ): IntOffset {
         val margin = with(density) { padding.roundToPx() }
-        
+
         // Horizontal: center on anchor
         var x = anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
-        
+
         // Boundary checks for X
         if (x < margin) x = margin
         if (x + popupContentSize.width > windowSize.width - margin) {
@@ -107,12 +108,12 @@ private class OnboardingTooltipPositionProvider(
 
         // Vertical: above anchor by default
         var y = anchorBounds.top - popupContentSize.height - margin
-        
+
         // If not enough space above, show below
         if (y < margin) {
             y = anchorBounds.bottom + margin
         }
-        
+
         // Final sanity check for bottom clipping
         if (y + popupContentSize.height > windowSize.height - margin) {
             y = windowSize.height - popupContentSize.height - margin

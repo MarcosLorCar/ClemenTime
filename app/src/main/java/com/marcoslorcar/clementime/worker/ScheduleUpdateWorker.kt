@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import androidx.core.graphics.toColorInt
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -35,6 +36,7 @@ import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import com.marcoslorcar.clementime.utils.SlotDiff
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -45,24 +47,24 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.util.concurrent.TimeUnit
-import androidx.core.graphics.toColorInt
 
 data class SyncResult(
     val diffs: List<SlotDiff> = emptyList(),
     val remoteSlots: List<JsonFlatSlot> = emptyList(),
     val remoteHash: String = "",
     val semester: Int? = null,
-    val hasTransientMismatch: Boolean = false
+    val hasTransientMismatch: Boolean = false,
 )
 
 @HiltWorker
-class ScheduleUpdateWorker @AssistedInject constructor(
+class ScheduleUpdateWorker
+@AssistedInject
+constructor(
     @Assisted private val context: Context,
     @Assisted params: WorkerParameters,
     private val settingsRepository: SettingsRepository,
     private val importRepository: ImportRepository,
-    private val apiService: GitHubScheduleApiService?
+    private val apiService: GitHubScheduleApiService?,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -82,7 +84,7 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                     val message = context.getString(R.string.exam_updates_found, subjects.joinToString(", "))
                     postNotification(context, message, showScheduleDiff = false)
                 },
-                onTimetableChanges = ::notifyTimetableChanges
+                onTimetableChanges = ::notifyTimetableChanges,
             )
         } catch (e: CancellationException) {
             throw e
@@ -117,24 +119,24 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             val semester: Int,
             val summary: RemoteScheduleSummary?,
             val existingActiveSubjects: List<SubjectWithSlots>,
-            val lastKnownHash: String
+            val lastKnownHash: String,
         ) {
-            val remoteHash: String get() = summary?.hash.orEmpty()
+            val remoteHash: String
+                get() = summary?.hash.orEmpty()
+
             val needsDownload: Boolean
-                get() = summary != null &&
-                    existingActiveSubjects.isNotEmpty() &&
-                    !(lastKnownHash.isNotBlank() && lastKnownHash == remoteHash)
+                get() =
+                    summary != null &&
+                        existingActiveSubjects.isNotEmpty() &&
+                        !(lastKnownHash.isNotBlank() && lastKnownHash == remoteHash)
         }
 
         fun enqueueOneTimeWork(context: Context, expedited: Boolean = false) {
             val workManager = WorkManager.getInstance(context)
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
+            val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-            val requestBuilder = OneTimeWorkRequestBuilder<ScheduleUpdateWorker>()
-                .setConstraints(constraints)
-                .addTag(WORK_TAG)
+            val requestBuilder =
+                OneTimeWorkRequestBuilder<ScheduleUpdateWorker>().setConstraints(constraints).addTag(WORK_TAG)
 
             if (expedited) {
                 requestBuilder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
@@ -143,35 +145,34 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             workManager.enqueueUniqueWork(
                 ONE_TIME_WORK_NAME,
                 ExistingWorkPolicy.REPLACE,
-                requestBuilder.build()
+                requestBuilder.build(),
             )
         }
 
         /**
-         * Re-arms periodic fallback work on app start or when FCM is unavailable.
-         * Uses KEEP rather than CANCEL_AND_REENQUEUE so frequent launches do not reset the interval.
+         * Re-arms periodic fallback work on app start or when FCM is unavailable. Uses KEEP rather than
+         * CANCEL_AND_REENQUEUE so frequent launches do not reset the interval.
          */
         fun ensurePeriodicWorkScheduled(context: Context, intervalMinutes: Int) {
             val workManager = WorkManager.getInstance(context)
             if (intervalMinutes <= 0) {
                 workManager.cancelUniqueWork(UNIQUE_WORK_NAME)
             } else {
-                val constraints = Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build()
+                val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-                val request = PeriodicWorkRequestBuilder<ScheduleUpdateWorker>(
-                    intervalMinutes.toLong(),
-                    TimeUnit.MINUTES
-                )
-                    .setConstraints(constraints)
-                    .addTag(WORK_TAG)
-                    .build()
+                val request =
+                    PeriodicWorkRequestBuilder<ScheduleUpdateWorker>(
+                            intervalMinutes.toLong(),
+                            TimeUnit.MINUTES,
+                        )
+                        .setConstraints(constraints)
+                        .addTag(WORK_TAG)
+                        .build()
 
                 workManager.enqueueUniquePeriodicWork(
                     UNIQUE_WORK_NAME,
                     ExistingPeriodicWorkPolicy.KEEP,
-                    request
+                    request,
                 )
             }
         }
@@ -187,16 +188,17 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             apiService: GitHubScheduleApiService?,
             onExamChanges: (List<String>) -> Unit,
             onTimetableChanges: suspend (SyncResult) -> Unit,
-            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         ): Result {
-            val result = performLinkedSync(
-                context = context,
-                settingsRepository = settingsRepository,
-                importRepository = importRepository,
-                apiService = apiService,
-                onExamChanges = onExamChanges,
-                defaultDispatcher = defaultDispatcher
-            )
+            val result =
+                performLinkedSync(
+                    context = context,
+                    settingsRepository = settingsRepository,
+                    importRepository = importRepository,
+                    apiService = apiService,
+                    onExamChanges = onExamChanges,
+                    defaultDispatcher = defaultDispatcher,
+                )
             if (result.diffs.isNotEmpty()) onTimetableChanges(result)
             return if (result.hasTransientMismatch) Result.retry() else Result.success()
         }
@@ -206,14 +208,15 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             settingsRepository: SettingsRepository,
             importRepository: ImportRepository,
             apiService: GitHubScheduleApiService?,
-            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
-        ): SyncResult = performLinkedSync(
-            context = context,
-            settingsRepository = settingsRepository,
-            importRepository = importRepository,
-            apiService = apiService,
-            defaultDispatcher = defaultDispatcher
-        )
+            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+        ): SyncResult =
+            performLinkedSync(
+                context = context,
+                settingsRepository = settingsRepository,
+                importRepository = importRepository,
+                apiService = apiService,
+                defaultDispatcher = defaultDispatcher,
+            )
 
         private suspend fun performLinkedSync(
             context: Context?,
@@ -221,7 +224,7 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             importRepository: ImportRepository,
             apiService: GitHubScheduleApiService?,
             onExamChanges: ((List<String>) -> Unit)? = null,
-            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         ): SyncResult {
             val syncMode = settingsRepository.syncModeFlow.first()
             if (syncMode == SyncMode.OFFLINE) return SyncResult()
@@ -231,41 +234,46 @@ class ScheduleUpdateWorker @AssistedInject constructor(
 
             val previousExamHash = settingsRepository.getLastKnownExamsHash()
             val baseUrl = settingsRepository.githubRepoBaseUrlFlow.first()
-            val fetched = importRepository.fetchFacultySchedules(
-                rawBaseUrl = baseUrl,
-                facultyId = faculty.facultyId,
-                cacheBust = true,
-                universityId = faculty.universityId
-            ).getOrNull() ?: return SyncResult()
+            val fetched =
+                importRepository
+                    .fetchFacultySchedules(
+                        rawBaseUrl = baseUrl,
+                        facultyId = faculty.facultyId,
+                        cacheBust = true,
+                        universityId = faculty.universityId,
+                    )
+                    .getOrNull() ?: return SyncResult()
 
-            val (examResult, timetableResult) = coroutineScope {
-                val examDeferred = fetched.exams?.let { examsEntry ->
-                    async {
-                        importRepository.syncRemoteExams(
-                            settingsRepository,
-                            faculty,
-                            fetched.baseUrl,
-                            examsEntry,
-                            previousExamHash,
-                            apiService
+            val (examResult, timetableResult) =
+                coroutineScope {
+                    val examDeferred =
+                        fetched.exams?.let { examsEntry ->
+                            async {
+                                importRepository.syncRemoteExams(
+                                    settingsRepository,
+                                    faculty,
+                                    fetched.baseUrl,
+                                    examsEntry,
+                                    previousExamHash,
+                                    apiService,
+                                )
+                            }
+                        }
+                    val timetableDeferred = async {
+                        performTimetableSync(
+                            context = context,
+                            settingsRepository = settingsRepository,
+                            importRepository = importRepository,
+                            apiService = apiService,
+                            effectiveBaseUrl = fetched.baseUrl,
+                            summaries = fetched.terms,
+                            universityId = faculty.universityId,
+                            facultyId = faculty.facultyId,
+                            defaultDispatcher = defaultDispatcher,
                         )
                     }
+                    examDeferred?.await() to timetableDeferred.await()
                 }
-                val timetableDeferred = async {
-                    performTimetableSync(
-                        context = context,
-                        settingsRepository = settingsRepository,
-                        importRepository = importRepository,
-                        apiService = apiService,
-                        effectiveBaseUrl = fetched.baseUrl,
-                        summaries = fetched.terms,
-                        universityId = faculty.universityId,
-                        facultyId = faculty.facultyId,
-                        defaultDispatcher = defaultDispatcher
-                    )
-                }
-                examDeferred?.await() to timetableDeferred.await()
-            }
 
             if (onExamChanges != null) {
                 examResult?.getOrNull()?.takeIf { it.isNotEmpty() }?.let(onExamChanges)
@@ -283,15 +291,15 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             summaries: List<RemoteScheduleSummary>,
             universityId: String,
             facultyId: String,
-            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         ): SyncResult {
             val currentSemester = settingsRepository.currentSemesterFlow.first()
             val periodConfig = settingsRepository.periodConfigFlow.first()
-            val semestersToCheck = (
-                listOf(currentSemester) +
-                    (1..periodConfig.count) +
-                    summaries.mapNotNull { TermCodeParser.parseTermIndex(it.id) }
-                ).distinct()
+            val semestersToCheck =
+                (listOf(currentSemester) +
+                        (1..periodConfig.count) +
+                        summaries.mapNotNull { TermCodeParser.parseTermIndex(it.id) })
+                    .distinct()
 
             val activeSubjectsBySemester = importRepository.getAllExistingActiveSubjectsBySemester()
             val candidates = semestersToCheck.map { semester ->
@@ -299,24 +307,26 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                 // would mark every subject as changed.
                 val summary = summaries.find { TermCodeParser.matchesSummary(it, semester) }
                 val existingActiveSubjects = activeSubjectsBySemester[semester].orEmpty()
-                val lastKnownHash = if (summary != null) {
-                    settingsRepository.getLastKnownScheduleHashFlow(semester).first()
-                } else {
-                    ""
-                }
+                val lastKnownHash =
+                    if (summary != null) {
+                        settingsRepository.getLastKnownScheduleHashFlow(semester).first()
+                    } else {
+                        ""
+                    }
                 SemesterSyncCandidate(
                     semester = semester,
                     summary = summary,
                     existingActiveSubjects = existingActiveSubjects,
-                    lastKnownHash = lastKnownHash
+                    lastKnownHash = lastKnownHash,
                 )
             }
 
-            val candidatesToDownload = if (apiService != null) {
-                candidates.filter { it.needsDownload }
-            } else {
-                emptyList()
-            }
+            val candidatesToDownload =
+                if (apiService != null) {
+                    candidates.filter { it.needsDownload }
+                } else {
+                    emptyList()
+                }
 
             val downloadsBySemester: Map<Int, kotlin.Result<RemoteScheduleFetcher.FlatScheduleDownload>> =
                 if (candidatesToDownload.isEmpty()) {
@@ -324,35 +334,39 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                 } else {
                     val downloadSemaphore = Semaphore(MAX_CONCURRENT_SCHEDULE_DOWNLOADS)
                     coroutineScope {
-                        candidatesToDownload.map { candidate ->
-                            async {
-                                val summary = requireNotNull(candidate.summary)
-                                val downloadResult = downloadSemaphore.withPermit {
-                                    importRepository.downloadFlatScheduleVerified(
-                                        baseUrl = effectiveBaseUrl,
-                                        summary = summary,
-                                        apiServiceOverride = apiService
-                                    )
+                        candidatesToDownload
+                            .map { candidate ->
+                                async {
+                                    val summary = requireNotNull(candidate.summary)
+                                    val downloadResult = downloadSemaphore.withPermit {
+                                        importRepository.downloadFlatScheduleVerified(
+                                            baseUrl = effectiveBaseUrl,
+                                            summary = summary,
+                                            apiServiceOverride = apiService,
+                                        )
+                                    }
+                                    candidate.semester to downloadResult
                                 }
-                                candidate.semester to downloadResult
                             }
-                        }.awaitAll().toMap()
+                            .awaitAll()
+                            .toMap()
                     }
                 }
 
             var hadTransientMismatch = false
             for (candidate in candidates) {
-                val result = performSyncForSemester(
-                    context = context,
-                    settingsRepository = settingsRepository,
-                    importRepository = importRepository,
-                    candidate = candidate,
-                    downloadResult = downloadsBySemester[candidate.semester],
-                    universityId = universityId,
-                    facultyId = facultyId,
-                    periodType = periodConfig.type,
-                    defaultDispatcher = defaultDispatcher
-                )
+                val result =
+                    performSyncForSemester(
+                        context = context,
+                        settingsRepository = settingsRepository,
+                        importRepository = importRepository,
+                        candidate = candidate,
+                        downloadResult = downloadsBySemester[candidate.semester],
+                        universityId = universityId,
+                        facultyId = facultyId,
+                        periodType = periodConfig.type,
+                        defaultDispatcher = defaultDispatcher,
+                    )
                 if (result?.hasTransientMismatch == true) {
                     hadTransientMismatch = true
                 }
@@ -379,7 +393,7 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             universityId: String,
             facultyId: String,
             periodType: com.marcoslorcar.clementime.data.PeriodType,
-            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+            defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
         ): SyncResult? {
             if (candidate.summary == null) return null
             val semester = candidate.semester
@@ -410,33 +424,36 @@ class ScheduleUpdateWorker @AssistedInject constructor(
 
             var previousSubjectHashes = settingsRepository.getLastRemoteSubjectHashesFlow(semester).first()
             if (previousSubjectHashes.isEmpty()) {
-                val cachedSlots = importRepository.getCachedRemoteSlotsForSemester(
-                    context = context,
-                    semester = semester,
-                    universityId = universityId,
-                    facultyId = facultyId,
-                    periodType = periodType
-                )
+                val cachedSlots =
+                    importRepository.getCachedRemoteSlotsForSemester(
+                        context = context,
+                        semester = semester,
+                        universityId = universityId,
+                        facultyId = facultyId,
+                        periodType = periodType,
+                    )
                 if (cachedSlots.isNotEmpty()) {
-                    previousSubjectHashes = withContext(defaultDispatcher) {
-                        ScheduleDiffChecker.computeRemoteSubjectHashes(
-                            existingSubjects = existingActiveSubjects,
-                            remoteSlots = cachedSlots,
-                            currentSemester = semester
-                        )
-                    }
+                    previousSubjectHashes =
+                        withContext(defaultDispatcher) {
+                            ScheduleDiffChecker.computeRemoteSubjectHashes(
+                                existingSubjects = existingActiveSubjects,
+                                remoteSlots = cachedSlots,
+                                currentSemester = semester,
+                            )
+                        }
                     settingsRepository.setLastRemoteSubjectHashes(semester, previousSubjectHashes)
                 }
             }
 
-            val evaluation = withContext(defaultDispatcher) {
-                ScheduleDiffChecker.evaluateRemoteSchedule(
-                    existingSubjects = existingActiveSubjects,
-                    remoteSlots = remoteSlots,
-                    currentSemester = semester,
-                    previousRemoteSubjectHashes = previousSubjectHashes
-                )
-            }
+            val evaluation =
+                withContext(defaultDispatcher) {
+                    ScheduleDiffChecker.evaluateRemoteSchedule(
+                        existingSubjects = existingActiveSubjects,
+                        remoteSlots = remoteSlots,
+                        currentSemester = semester,
+                        previousRemoteSubjectHashes = previousSubjectHashes,
+                    )
+                }
             val currentSubjectHashes = evaluation.currentSubjectHashes
             val diffs = evaluation.diffs
 
@@ -452,7 +469,7 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                         semester = semester,
                         periodType = periodType,
                         universityId = universityId,
-                        facultyId = facultyId
+                        facultyId = facultyId,
                     )
                 }
             }
@@ -461,7 +478,7 @@ class ScheduleUpdateWorker @AssistedInject constructor(
                 diffs = diffs,
                 remoteSlots = remoteSlots,
                 remoteHash = remoteHash,
-                semester = semester
+                semester = semester,
             )
         }
 
@@ -470,47 +487,53 @@ class ScheduleUpdateWorker @AssistedInject constructor(
             val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channel = NotificationChannel(
-                    CHANNEL_ID,
-                    context.getString(R.string.schedule_updates_channel_name),
-                    NotificationManager.IMPORTANCE_DEFAULT
-                ).apply {
-                    description = context.getString(R.string.schedule_updates_channel_desc)
-                }
+                val channel =
+                    NotificationChannel(
+                            CHANNEL_ID,
+                            context.getString(R.string.schedule_updates_channel_name),
+                            NotificationManager.IMPORTANCE_DEFAULT,
+                        )
+                        .apply {
+                            description = context.getString(R.string.schedule_updates_channel_desc)
+                        }
                 notificationManager.createNotificationChannel(channel)
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val permission = androidx.core.content.ContextCompat.checkSelfPermission(
-                    context,
-                    android.Manifest.permission.POST_NOTIFICATIONS
-                )
+                val permission =
+                    androidx.core.content.ContextCompat.checkSelfPermission(
+                        context,
+                        android.Manifest.permission.POST_NOTIFICATIONS,
+                    )
                 if (permission != android.content.pm.PackageManager.PERMISSION_GRANTED) {
                     return
                 }
             }
 
-            val intent = Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                if (showScheduleDiff) putExtra(EXTRA_SHOW_SCHEDULE_DIFF, true)
-            }
+            val intent =
+                Intent(context, MainActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    if (showScheduleDiff) putExtra(EXTRA_SHOW_SCHEDULE_DIFF, true)
+                }
             val notificationId = if (showScheduleDiff) 1001 else 1002
-            val pendingIntent = PendingIntent.getActivity(
-                context,
-                notificationId,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            val pendingIntent =
+                PendingIntent.getActivity(
+                    context,
+                    notificationId,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
 
-            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setColor("#f8981d".toColorInt())
-                .setContentTitle(context.getString(R.string.app_name))
-                .setContentText(contentText)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-                .setContentIntent(pendingIntent)
-                .setAutoCancel(true)
-                .build()
+            val notification =
+                NotificationCompat.Builder(context, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_notification)
+                    .setColor("#f8981d".toColorInt())
+                    .setContentTitle(context.getString(R.string.app_name))
+                    .setContentText(contentText)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setContentIntent(pendingIntent)
+                    .setAutoCancel(true)
+                    .build()
 
             try {
                 notificationManager.notify(notificationId, notification)

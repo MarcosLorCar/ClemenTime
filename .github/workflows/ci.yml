@@ -45,8 +45,9 @@ jobs:
       - name: Lint Python Scripts (ruff)
         id: python_lint
         run: |
-          python3 -m pip install --quiet ruff
+          python3 -m pip install --quiet ruff==0.17.8
           ruff check .
+          ruff format --check .
 
       - name: Validate Schedule Pipeline
         id: schedule_pipeline
@@ -74,7 +75,7 @@ jobs:
           - job: android-unit-tests
             tasks: testDebugUnitTest
           - job: android-static-analysis
-            tasks: lintDebug detektDebug detektTest detektDebugScreenshotTestSourceSet --continue
+            tasks: spotlessCheck lintDebug detektDebug detektTest detektDebugScreenshotTestSourceSet --continue
           - job: android-build-debug
             tasks: assembleDebug :app:compileDebugScreenshotTestKotlin :app:compileDebugAndroidTestKotlin
           - job: release-build

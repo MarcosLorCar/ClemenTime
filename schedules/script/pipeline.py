@@ -48,10 +48,7 @@ def _claim_output_path(
     ):
         raise ValueError(f"Invalid output path for {key}: {raw_path}")
     target_ci = target.as_posix().lower()
-    if (
-        target_ci in paths_ci
-        or any(target.is_relative_to(known) or known.is_relative_to(target) for known in paths)
-    ):
+    if target_ci in paths_ci or any(target.is_relative_to(known) or known.is_relative_to(target) for known in paths):
         raise ValueError(f"Conflicting or unsafe output path for {key}: {raw_path}")
     paths.add(target)
     paths_ci.add(target_ci)
@@ -148,33 +145,33 @@ def serialize_schedule(spec: FacultySpec, schedule: FacultySchedule) -> dict[str
             existing_name = code_to_name.get(code_key)
             if existing_name is not None and existing_name != name:
                 raise ValueError(
-                    f"Conflicting subject code {code!r} in {period_id} for {spec.key}: "
-                    f"{existing_name!r} vs {name!r}."
+                    f"Conflicting subject code {code!r} in {period_id} for {spec.key}: {existing_name!r} vs {name!r}."
                 )
             code_to_name[code_key] = name
-            if (
-                not 1 <= session.day <= 7
-                or any(value.second or value.microsecond or value.tzinfo is not None for value in (session.start, session.end))
+            if not 1 <= session.day <= 7 or any(
+                value.second or value.microsecond or value.tzinfo is not None for value in (session.start, session.end)
             ):
                 raise ValueError(f"Invalid day or time for {session.subject_code!r} in {period_id}.")
         slots = sorted(sessions, key=lambda session: (session.group, session.day, session.start, session.subject_code))
-        output[period.path] = json_bytes([
-            {
-                "grupo": slot.group,
-                "cuatrimestre": period_id,
-                "dia": DAY_NAMES[slot.day - 1],
-                "hora_inicio": slot.start.strftime("%H:%M"),
-                "hora_fin": slot.end.strftime("%H:%M"),
-                "codigo": slot.subject_code,
-                "asignatura": slot.subject_name,
-                "tipo": slot.kind,
-                "aula": slot.room,
-                "profesor": slot.professor,
-                "es_laboratorio": slot.is_lab,
-                "grupo_practicas": slot.subgroup,
-            }
-            for slot in slots
-        ])
+        output[period.path] = json_bytes(
+            [
+                {
+                    "grupo": slot.group,
+                    "cuatrimestre": period_id,
+                    "dia": DAY_NAMES[slot.day - 1],
+                    "hora_inicio": slot.start.strftime("%H:%M"),
+                    "hora_fin": slot.end.strftime("%H:%M"),
+                    "codigo": slot.subject_code,
+                    "asignatura": slot.subject_name,
+                    "tipo": slot.kind,
+                    "aula": slot.room,
+                    "profesor": slot.professor,
+                    "es_laboratorio": slot.is_lab,
+                    "grupo_practicas": slot.subgroup,
+                }
+                for slot in slots
+            ]
+        )
     if not output:
         raise ValueError(f"No publishable periods for {spec.key}.")
     return output

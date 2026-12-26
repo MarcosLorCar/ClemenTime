@@ -50,11 +50,13 @@ class TestNotifyFcm(unittest.TestCase):
         }
         with open(self.catalog_path, "w", encoding="utf-8") as f:
             json.dump(self.sample_catalog, f)
-        self.sa_json = json.dumps({
-            "project_id": "clementime-test",
-            "client_email": "fcm@clementime-test.iam.gserviceaccount.com",
-            "private_key": "-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----\n",
-        })
+        self.sa_json = json.dumps(
+            {
+                "project_id": "clementime-test",
+                "client_email": "fcm@clementime-test.iam.gserviceaccount.com",
+                "private_key": "-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----\n",
+            }
+        )
 
     def tearDown(self):
         shutil.rmtree(self.test_dir, ignore_errors=True)
@@ -162,7 +164,9 @@ class TestNotifyFcm(unittest.TestCase):
     @patch("schedules.script.notify_fcm.time.sleep")
     @patch("schedules.script.notify_fcm.urllib.request.urlopen")
     @patch("schedules.script.notify_fcm.fetch_oauth_access_token", return_value="fake-oauth-token")
-    def test_partial_fcm_failure_continues_other_faculties_and_writes_retry_guidance(self, mock_token, mock_urlopen, mock_sleep):
+    def test_partial_fcm_failure_continues_other_faculties_and_writes_retry_guidance(
+        self, mock_token, mock_urlopen, mock_sleep
+    ):
         summary_path = os.path.join(self.test_dir, "summary.md")
         bad_req = urllib.error.HTTPError(
             "https://fcm.googleapis.com/v1/projects/clementime-test/messages:send",

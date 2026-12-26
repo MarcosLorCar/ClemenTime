@@ -35,6 +35,8 @@ Gradle (`./gradlew` on Linux/Bash, `.\gradlew` on PowerShell):
 ./gradlew assembleRelease                                                                 # minified release APK with R8 (CI, debug keystore fallback)
 ./gradlew lintDebug                                                                       # Android Lint (incl. UnusedResources, CI)
 ./gradlew detektDebug detektTest detektDebugScreenshotTestSourceSet                       # Kotlin static analysis with type resolution (CI)
+./gradlew spotlessCheck                                                                   # Kotlin & Gradle formatting check (CI)
+./gradlew spotlessApply                                                                   # auto-format Kotlin & Gradle .kts files
 ./gradlew :app:compileDebugScreenshotTestKotlin                                           # compile Compose preview screenshot tests (CI)
 ./gradlew connectedDebugAndroidTest                                                       # instrumented tests on connected device/emulator
 ```
@@ -45,10 +47,19 @@ Python schedule pipeline (stdlib-only, requires Python >= 3.11):
 
 ```bash
 ruff check .                                                  # Python lint (CI)
+ruff format --check .                                         # Python formatting check (CI)
+ruff format .                                                 # auto-format Python files
 python -m unittest discover -s schedules/script -p "test_*.py" # pipeline & FCM tests (CI)
 python process_schedules.py --all --sync --strict             # sync all registered faculties
 python process_schedules.py --check-esi                       # legacy alias: sync ESI endpoint
 python process_schedules.py                                   # regenerate ESI dist/{1C,2C}.json and indexes
+```
+
+Pre-commit hooks (runs pinned Ruff, file hygiene, and Gradle Spotless locally before commit):
+
+```bash
+pre-commit install                                            # install git pre-commit hook once
+pre-commit run --all-files                                    # run all pre-commit hooks across the repo
 ```
 
 ---

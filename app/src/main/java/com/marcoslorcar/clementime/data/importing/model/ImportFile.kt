@@ -4,7 +4,7 @@ import com.marcoslorcar.clementime.data.PeriodConfig
 
 enum class ImportSourceType {
     REMOTE,
-    CUSTOM
+    CUSTOM,
 }
 
 data class ImportFile(
@@ -25,5 +25,5 @@ data class ImportFile(
     val fcmTopicPrefix: String? = null,
     val termId: String? = null,
     val isLinkedFaculty: Boolean = false,
-    val facultyPeriodConfig: PeriodConfig? = null
+    val facultyPeriodConfig: PeriodConfig? = null,
 )

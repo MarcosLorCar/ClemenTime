@@ -11,9 +11,9 @@ import com.marcoslorcar.clementime.data.importing.model.JsonSubject
 import com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot
 import com.marcoslorcar.clementime.data.importing.model.JsonYear
 import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
-import kotlinx.serialization.json.Json
 import java.time.DateTimeException
 import javax.inject.Inject
+import kotlinx.serialization.json.Json
 
 class JsonScheduleParser @Inject constructor() {
 
@@ -36,7 +36,7 @@ class JsonScheduleParser @Inject constructor() {
 
     fun exportToJson(
         subjectsWithSlots: List<SubjectWithSlots>,
-        periodType: PeriodType = PeriodType.SEMESTERS
+        periodType: PeriodType = PeriodType.SEMESTERS,
     ): String {
         val flatSlots = mutableListOf<JsonFlatSlot>()
 
@@ -49,20 +49,21 @@ class JsonScheduleParser @Inject constructor() {
 
             slots.forEach { slot ->
                 val isLab = slot.entryType == EntryType.LAB
-                val flatSlot = JsonFlatSlot(
-                    grupo = fullGroup,
-                    cuatrimestre = cuatrimestreStr,
-                    dia = dayOfWeekToSpanish(slot.dayOfWeek),
-                    horaInicio = slot.startTime.toString(),
-                    horaFin = slot.endTime.toString(),
-                    codigo = codigoStr,
-                    asignatura = asignaturaStr,
-                    tipo = if (isLab) "laboratorio" else "teoría",
-                    aula = slot.classroom.orEmpty(),
-                    profesor = slot.professor.orEmpty(),
-                    esLaboratorio = isLab,
-                    grupoPracticas = slot.labGroupName.orEmpty()
-                )
+                val flatSlot =
+                    JsonFlatSlot(
+                        grupo = fullGroup,
+                        cuatrimestre = cuatrimestreStr,
+                        dia = dayOfWeekToSpanish(slot.dayOfWeek),
+                        horaInicio = slot.startTime.toString(),
+                        horaFin = slot.endTime.toString(),
+                        codigo = codigoStr,
+                        asignatura = asignaturaStr,
+                        tipo = if (isLab) "laboratorio" else "teoría",
+                        aula = slot.classroom.orEmpty(),
+                        profesor = slot.professor.orEmpty(),
+                        esLaboratorio = isLab,
+                        grupoPracticas = slot.labGroupName.orEmpty(),
+                    )
                 flatSlots.add(flatSlot)
             }
         }
@@ -78,25 +79,27 @@ class JsonScheduleParser @Inject constructor() {
         val rawTerms = flatSlots.map { it.cuatrimestre.trim().uppercase() }.filter { it.isNotBlank() }
         val distinctSemesters = flatSlots.map { TermCodeParser.parseTermIndex(it.cuatrimestre) ?: 1 }.distinct()
         val schemaSemester = distinctSemesters.singleOrNull()
-        val title = when {
-            distinctSemesters.size > 1 -> "Full Schedule"
-            else -> {
-                val sem = distinctSemesters.first()
-                when {
-                    rawTerms.any { it == "ANUAL" || it == "ANNUAL" || it == "YEAR" || it == "1A" || it == "A1" } -> "Anual"
-                    rawTerms.any { it.endsWith("T") || it.startsWith("T") } -> "${sem}º Trimestre"
-                    rawTerms.any { it.endsWith("Q") || it.startsWith("Q") } -> "${sem}º Cuarto"
-                    sem == 1 -> "Primer Cuatrimestre"
-                    sem == 2 -> "Segundo Cuatrimestre"
-                    else -> "Periodo $sem"
+        val title =
+            when {
+                distinctSemesters.size > 1 -> "Full Schedule"
+                else -> {
+                    val sem = distinctSemesters.first()
+                    when {
+                        rawTerms.any { it == "ANUAL" || it == "ANNUAL" || it == "YEAR" || it == "1A" || it == "A1" } ->
+                            "Anual"
+                        rawTerms.any { it.endsWith("T") || it.startsWith("T") } -> "${sem}º Trimestre"
+                        rawTerms.any { it.endsWith("Q") || it.startsWith("Q") } -> "${sem}º Cuarto"
+                        sem == 1 -> "Primer Cuatrimestre"
+                        sem == 2 -> "Segundo Cuatrimestre"
+                        else -> "Periodo $sem"
+                    }
                 }
             }
-        }
 
         class SubjectAccumulator(
             val code: String,
             val name: String,
-            val semester: Int
+            val semester: Int,
         ) {
             var isDummy: Boolean = false
             val theorySlots = mutableListOf<JsonTimeSlot>()
@@ -135,31 +138,34 @@ class JsonScheduleParser @Inject constructor() {
                 professor = null
             }
 
-            val timeSlot = JsonTimeSlot(
-                dayOfWeek = dayOfWeek,
-                startTime = startTime,
-                endTime = endTime,
-                classroom = classroom,
-                groupName = labGroup,
-                entryType = entryType,
-                professor = professor
-            )
+            val timeSlot =
+                JsonTimeSlot(
+                    dayOfWeek = dayOfWeek,
+                    startTime = startTime,
+                    endTime = endTime,
+                    classroom = classroom,
+                    groupName = labGroup,
+                    entryType = entryType,
+                    professor = professor,
+                )
 
-            val targetSubjectMap: MutableMap<String, SubjectAccumulator> = when {
-                yearName == null || isEvento -> rootSubjects
-                groupName == null -> years.getOrPut(yearName) { YearBucket(yearName) }.commonSubjects
-                else -> {
-                    val yearBucket = years.getOrPut(yearName) { YearBucket(yearName) }
-                    val groupBucket = yearBucket.groups.getOrPut(groupName) { GroupBucket(groupName) }
-                    groupBucket.subjects
+            val targetSubjectMap: MutableMap<String, SubjectAccumulator> =
+                when {
+                    yearName == null || isEvento -> rootSubjects
+                    groupName == null -> years.getOrPut(yearName) { YearBucket(yearName) }.commonSubjects
+                    else -> {
+                        val yearBucket = years.getOrPut(yearName) { YearBucket(yearName) }
+                        val groupBucket = yearBucket.groups.getOrPut(groupName) { GroupBucket(groupName) }
+                        groupBucket.subjects
+                    }
                 }
-            }
 
             val subjectKey = "$asig|$slotSemester"
-            val subjectAcc = targetSubjectMap.getOrPut(subjectKey) {
-                val resolvedCode = slot.codigo ?: generateCode(asig)
-                SubjectAccumulator(code = resolvedCode, name = asig, semester = slotSemester)
-            }
+            val subjectAcc =
+                targetSubjectMap.getOrPut(subjectKey) {
+                    val resolvedCode = slot.codigo ?: generateCode(asig)
+                    SubjectAccumulator(code = resolvedCode, name = asig, semester = slotSemester)
+                }
             if (isEvento) {
                 subjectAcc.isDummy = true
             }
@@ -184,31 +190,37 @@ class JsonScheduleParser @Inject constructor() {
                 semester = acc.semester,
                 theorySlots = acc.theorySlots,
                 labVariants = acc.labVariants,
-                isDummy = acc.isDummy
+                isDummy = acc.isDummy,
             )
         }
 
         val jsonRootSubjects = rootSubjects.values.map { createJsonSubject(it) }
 
-        val jsonYears = years.values.map { yAcc ->
-            JsonYear(
-                name = yAcc.name,
-                subjects = yAcc.commonSubjects.values.map { createJsonSubject(it) },
-                groups = yAcc.groups.values.map { gAcc ->
-                    JsonGroup(
-                        name = gAcc.name,
-                        subjects = gAcc.subjects.values.map { createJsonSubject(it) }
+        val jsonYears =
+            years.values
+                .map { yAcc ->
+                    JsonYear(
+                        name = yAcc.name,
+                        subjects = yAcc.commonSubjects.values.map { createJsonSubject(it) },
+                        groups =
+                            yAcc.groups.values
+                                .map { gAcc ->
+                                    JsonGroup(
+                                        name = gAcc.name,
+                                        subjects = gAcc.subjects.values.map { createJsonSubject(it) },
+                                    )
+                                }
+                                .sortedBy { it.name },
                     )
-                }.sortedBy { it.name }
-            )
-        }.sortedBy { it.name }
+                }
+                .sortedBy { it.name }
 
         return ScheduleJsonSchema(
             version = 1,
             title = title,
             semester = schemaSemester,
             subjects = jsonRootSubjects,
-            years = jsonYears
+            years = jsonYears,
         )
     }
 
@@ -237,14 +249,16 @@ class JsonScheduleParser @Inject constructor() {
         return Pair(yearName, null)
     }
 
-    private fun formatTime(time: String): String = try {
-        parseLocalTime(time).toString()
-    } catch (_: DateTimeException) {
-        time
-    }
+    private fun formatTime(time: String): String =
+        try {
+            parseLocalTime(time).toString()
+        } catch (_: DateTimeException) {
+            time
+        }
 
     private fun generateCode(name: String): String {
-        return name.split(" ")
+        return name
+            .split(" ")
             .filter { it.length > 2 }
             .joinToString("") { it.take(3).uppercase() }
             .ifBlank { name.take(5).uppercase().trim() }
@@ -260,24 +274,26 @@ class JsonScheduleParser @Inject constructor() {
             classroom = this.classroom,
             labGroupName = this.groupName,
             entryType = runCatching { EntryType.valueOf(this.entryType.uppercase()) }.getOrDefault(EntryType.THEORY),
-            professor = this.professor
+            professor = this.professor,
         )
     }
 
     fun JsonSubject.toClassSlots(
         subjectId: Long = 0,
-        nextSlotId: () -> Long = { 0L }
+        nextSlotId: () -> Long = { 0L },
     ): List<ClassSlot> {
         val theory = theorySlots.map { slot ->
             slot.toClassSlot(subjectId).copy(id = nextSlotId())
         }
         val labs = labVariants.flatMap { (groupName, variantSlots) ->
             variantSlots.map { slot ->
-                slot.toClassSlot(subjectId).copy(
-                    id = nextSlotId(),
-                    labGroupName = groupName,
-                    entryType = EntryType.LAB
-                )
+                slot
+                    .toClassSlot(subjectId)
+                    .copy(
+                        id = nextSlotId(),
+                        labGroupName = groupName,
+                        entryType = EntryType.LAB,
+                    )
             }
         }
         return theory + labs

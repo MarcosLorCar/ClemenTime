@@ -11,14 +11,16 @@ import kotlinx.coroutines.withContext
 
 interface AttachmentInspector {
     suspend fun inspect(fileItem: AttachedFileItem): AttachmentMetadata
-    suspend fun inspectAll(files: List<AttachedFileItem>): Map<String, AttachmentMetadata> =
-        files.associate { it.id to inspect(it) }
+
+    suspend fun inspectAll(files: List<AttachedFileItem>): Map<String, AttachmentMetadata> = files.associate {
+        it.id to inspect(it)
+    }
 }
 
 class DefaultAttachmentInspector(
     private val context: Context?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val inspectAction: (Context, AttachedFileItem) -> AttachmentMetadata = ::inspectAttachmentWithContext
+    private val inspectAction: (Context, AttachedFileItem) -> AttachmentMetadata = ::inspectAttachmentWithContext,
 ) : AttachmentInspector {
 
     override suspend fun inspect(fileItem: AttachedFileItem): AttachmentMetadata {
@@ -45,7 +47,7 @@ class DefaultAttachmentInspector(
 internal fun inspectAttachment(
     uriString: String,
     isAccessibleCheck: () -> Boolean,
-    resolveMimeType: () -> String?
+    resolveMimeType: () -> String?,
 ): AttachmentMetadata {
     if (!isAccessibleCheck()) {
         return AttachmentMetadata(isAccessible = false)
@@ -55,15 +57,16 @@ internal fun inspectAttachment(
     return AttachmentMetadata(
         isAccessible = true,
         isImage = image,
-        resolvedMimeType = resolvedMimeType
+        resolvedMimeType = resolvedMimeType,
     )
 }
 
 internal fun inspectAttachmentWithContext(
     context: Context,
-    fileItem: AttachedFileItem
-): AttachmentMetadata = inspectAttachment(
-    uriString = fileItem.uriString,
-    isAccessibleCheck = { isUriAccessible(context, fileItem.uriString) },
-    resolveMimeType = { resolveAttachmentMimeType(context, fileItem) }
-)
+    fileItem: AttachedFileItem,
+): AttachmentMetadata =
+    inspectAttachment(
+        uriString = fileItem.uriString,
+        isAccessibleCheck = { isUriAccessible(context, fileItem.uriString) },
+        resolveMimeType = { resolveAttachmentMimeType(context, fileItem) },
+    )

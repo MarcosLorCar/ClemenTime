@@ -7,13 +7,12 @@ import java.time.format.DateTimeParseException
 
 private val labType = Regex("""\b(?:labs?|laboratorios?|laborator(?:y|ies))\b""", RegexOption.IGNORE_CASE)
 private val groupNoise = Regex("GRUPO|GRADO|BILINGÜE|BILINGUE|[ºª.\\- ]")
-private val daysByName = DayOfWeek.entries
-    .associateBy { dayOfWeekToSpanish(it).uppercase() } +
-    DayOfWeek.entries.associateBy { it.name } +
-    mapOf("MIERCOLES" to DayOfWeek.WEDNESDAY, "SABADO" to DayOfWeek.SATURDAY)
+private val daysByName =
+    DayOfWeek.entries.associateBy { dayOfWeekToSpanish(it).uppercase() } +
+        DayOfWeek.entries.associateBy { it.name } +
+        mapOf("MIERCOLES" to DayOfWeek.WEDNESDAY, "SABADO" to DayOfWeek.SATURDAY)
 
-internal fun parseDayOfWeek(day: String): DayOfWeek =
-    daysByName[day.trim().uppercase()] ?: DayOfWeek.MONDAY
+internal fun parseDayOfWeek(day: String): DayOfWeek = daysByName[day.trim().uppercase()] ?: DayOfWeek.MONDAY
 
 internal fun dayOfWeekToSpanish(day: DayOfWeek): String {
     return when (day) {
@@ -43,10 +42,11 @@ internal fun parseLocalTime(time: String): LocalTime {
     return LocalTime.parse(trimmed)
 }
 
-internal fun parseRemoteTime(time: String): LocalTime = try {
-    parseLocalTime(time)
-} catch (_: DateTimeParseException) {
-    LocalTime.MIDNIGHT
-}
+internal fun parseRemoteTime(time: String): LocalTime =
+    try {
+        parseLocalTime(time)
+    } catch (_: DateTimeParseException) {
+        LocalTime.MIDNIGHT
+    }
 
 internal fun JsonFlatSlot.isLab(): Boolean = esLaboratorio || labType.containsMatchIn(tipo)

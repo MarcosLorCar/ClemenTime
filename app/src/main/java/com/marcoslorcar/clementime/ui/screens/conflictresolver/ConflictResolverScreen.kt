@@ -1,4 +1,5 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
+
 package com.marcoslorcar.clementime.ui.screens.conflictresolver
 
 import androidx.compose.foundation.layout.Box
@@ -59,15 +60,16 @@ import kotlinx.coroutines.launch
 @Composable
 fun ConflictResolverScreen(
     onBack: () -> Unit,
-    viewModel: ConflictResolverViewModel = hiltViewModel()
+    viewModel: ConflictResolverViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
     var showSolutionsSheet by remember { mutableStateOf(false) }
     var solutionToConfirm by remember { mutableStateOf<ScheduleSolution?>(null) }
     var showIgnoreHelpDialog by remember { mutableStateOf(false) }
@@ -87,7 +89,7 @@ fun ConflictResolverScreen(
                 TextButton(onClick = { showGeneralHelpDialog = false }) {
                     Text(stringResource(R.string.onboarding_got_it))
                 }
-            }
+            },
         )
     }
 
@@ -100,7 +102,7 @@ fun ConflictResolverScreen(
                 TextButton(onClick = { showIgnoreHelpDialog = false }) {
                     Text(stringResource(R.string.onboarding_got_it))
                 }
-            }
+            },
         )
     }
 
@@ -113,14 +115,14 @@ fun ConflictResolverScreen(
                 TextButton(onClick = { showLabHelpDialog = false }) {
                     Text(stringResource(R.string.onboarding_got_it))
                 }
-            }
+            },
         )
     }
 
     solutionToConfirm?.let { pendingSolution ->
         ModalBottomSheet(
             onDismissRequest = { solutionToConfirm = null },
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+            dragHandle = { BottomSheetDefaults.DragHandle() },
         ) {
             ConfirmationSheetContent(
                 solution = pendingSolution,
@@ -131,16 +133,17 @@ fun ConflictResolverScreen(
                     solutionToConfirm = null
                     showSolutionsSheet = false
                     scope.launch {
-                        val result = snackbarHostState.showSnackbar(
-                            message = appliedMessage,
-                            actionLabel = undoAction
-                        )
+                        val result =
+                            snackbarHostState.showSnackbar(
+                                message = appliedMessage,
+                                actionLabel = undoAction,
+                            )
                         if (result == SnackbarResult.ActionPerformed) {
                             viewModel.undoLastApply()
                         }
                     }
                 },
-                onCancel = { solutionToConfirm = null }
+                onCancel = { solutionToConfirm = null },
             )
         }
     }
@@ -153,73 +156,77 @@ fun ConflictResolverScreen(
                 actions = {
                     if (uiState.canUndo) {
                         IconButton(onClick = { viewModel.undoLastApply() }) {
-                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = stringResource(R.string.content_description_undo))
+                            Icon(
+                                Icons.AutoMirrored.Filled.Undo,
+                                contentDescription = stringResource(R.string.content_description_undo),
+                            )
                         }
                     }
                     IconButton(onClick = { showGeneralHelpDialog = true }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.HelpOutline,
-                            contentDescription = stringResource(R.string.content_description_help)
+                            contentDescription = stringResource(R.string.content_description_help),
                         )
                     }
-                }
+                },
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (!uiState.isLoading && uiState.solutions.isNotEmpty()) {
-                val perfectPossible = remember(uiState.solutions) {
-                    uiState.solutions.any { it.overlappingSlotIds.isEmpty() }
-                }
-                val currentHasOverlaps = remember(uiState.solutions) {
-                    uiState.solutions.any { it.isCurrent && it.overlappingSlotIds.isNotEmpty() }
-                }
+                val perfectPossible =
+                    remember(uiState.solutions) {
+                        uiState.solutions.any { it.overlappingSlotIds.isEmpty() }
+                    }
+                val currentHasOverlaps =
+                    remember(uiState.solutions) {
+                        uiState.solutions.any { it.isCurrent && it.overlappingSlotIds.isNotEmpty() }
+                    }
 
                 Surface(
                     tonalElevation = 4.dp,
-                    shadowElevation = 10.dp
+                    shadowElevation = 10.dp,
                 ) {
                     Box(modifier = Modifier.navigationBarsPadding()) {
                         Button(
                             onClick = { showSolutionsSheet = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp)
-                                .height(56.dp),
+                            modifier = Modifier.fillMaxWidth().padding(16.dp).height(56.dp),
                             shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (perfectPossible) MaterialTheme.colorScheme.primaryContainer
-                                else MaterialTheme.colorScheme.errorContainer,
-                                contentColor = if (perfectPossible) MaterialTheme.colorScheme.onPrimaryContainer
-                                else MaterialTheme.colorScheme.onErrorContainer
-                            )
+                            colors =
+                                ButtonDefaults.buttonColors(
+                                    containerColor =
+                                        if (perfectPossible) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.errorContainer,
+                                    contentColor =
+                                        if (perfectPossible) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onErrorContainer,
+                                ),
                         ) {
                             Icon(
                                 imageVector = if (perfectPossible) Icons.Default.AutoAwesome else Icons.Default.Warning,
-                                contentDescription = null
+                                contentDescription = null,
                             )
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                text = if (currentHasOverlaps) {
-                                    if (perfectPossible) stringResource(R.string.conflict_resolver_generate_preview)
-                                    else stringResource(R.string.conflict_resolver_generate_preview_warning)
-                                } else {
-                                    stringResource(R.string.conflict_resolver_continue)
-                                },
+                                text =
+                                    if (currentHasOverlaps) {
+                                        if (perfectPossible) stringResource(R.string.conflict_resolver_generate_preview)
+                                        else stringResource(R.string.conflict_resolver_generate_preview_warning)
+                                    } else {
+                                        stringResource(R.string.conflict_resolver_continue)
+                                    },
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
                             )
                         }
                     }
                 }
             }
-        }
+        },
     ) { padding ->
         Box(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-            contentAlignment = Alignment.Center
+            modifier = Modifier.padding(padding).fillMaxSize(),
+            contentAlignment = Alignment.Center,
         ) {
             if (uiState.isLoading) {
                 LoadingIndicator(modifier = Modifier.size(100.dp))
@@ -234,7 +241,7 @@ fun ConflictResolverScreen(
                     onShowLabHelp = { showLabHelpDialog = true },
                     onboardingTooltipsEnabled = uiState.onboardingTooltipsEnabled,
                     hasSeenPrioritiesTooltip = uiState.hasSeenPrioritiesTooltip,
-                    onMarkPrioritiesTooltipSeen = viewModel::markPrioritiesTooltipSeen
+                    onMarkPrioritiesTooltipSeen = viewModel::markPrioritiesTooltipSeen,
                 )
             }
         }
@@ -244,7 +251,7 @@ fun ConflictResolverScreen(
         ModalBottomSheet(
             onDismissRequest = { showSolutionsSheet = false },
             sheetState = sheetState,
-            dragHandle = { BottomSheetDefaults.DragHandle() }
+            dragHandle = { BottomSheetDefaults.DragHandle() },
         ) {
             SolutionsSheetContent(
                 solutions = uiState.solutions,
@@ -253,7 +260,7 @@ fun ConflictResolverScreen(
                 ambiguousSubjectIds = uiState.ambiguousSubjectIds,
                 onboardingTooltipsEnabled = uiState.onboardingTooltipsEnabled,
                 hasSeenApplyTooltip = uiState.hasSeenApplyTooltip,
-                onMarkApplyTooltipSeen = viewModel::markApplyTooltipSeen
+                onMarkApplyTooltipSeen = viewModel::markApplyTooltipSeen,
             )
         }
     }

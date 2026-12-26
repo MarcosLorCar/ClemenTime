@@ -14,6 +14,10 @@ import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.utils.AttachmentInspector
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -24,7 +28,6 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.CoroutineContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,9 +35,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddEditSubjectViewModelTest {
@@ -79,8 +79,8 @@ class AddEditSubjectViewModelTest {
                 professor = "Dr. Turing",
                 classroom = "Room A",
                 entryType = EntryType.LAB,
-                labGroupName = "Lab-1"
-            )
+                labGroupName = "Lab-1",
+            ),
         )
 
         viewModel.addSlot()
@@ -100,10 +100,13 @@ class AddEditSubjectViewModelTest {
         val viewModel = AddEditSubjectViewModel(savedStateHandle, fakeDao, fakeSettingsRepository)
 
         viewModel.addSlot()
-        val slot1 = viewModel.uiState.value.slots.first().copy(
-            professor = "Prof. Hopper",
-            classroom = "B202"
-        )
+        val slot1 =
+            viewModel.uiState.value.slots
+                .first()
+                .copy(
+                    professor = "Prof. Hopper",
+                    classroom = "B202",
+                )
         viewModel.updateSlot(0, slot1)
 
         viewModel.duplicateSlot(0)
@@ -118,21 +121,24 @@ class AddEditSubjectViewModelTest {
     fun saveSubject_persistsIgnoredStatus() {
         val savedStateHandle = SavedStateHandle()
         val viewModel = AddEditSubjectViewModel(savedStateHandle, fakeDao, fakeSettingsRepository)
-        
+
         viewModel.updateCode("TEST")
         viewModel.updateName("Test Subject")
         viewModel.addSlot()
-        
-        val slot = viewModel.uiState.value.slots.first().copy(
-            startTime = LocalTime.of(9, 0),
-            endTime = LocalTime.of(10, 0),
-            isIgnored = true
-        )
+
+        val slot =
+            viewModel.uiState.value.slots
+                .first()
+                .copy(
+                    startTime = LocalTime.of(9, 0),
+                    endTime = LocalTime.of(10, 0),
+                    isIgnored = true,
+                )
         viewModel.updateSlot(0, slot)
-        
+
         viewModel.saveSubject()
         testDispatcher.scheduler.advanceUntilIdle()
-        
+
         assertEquals(true, fakeDao.slots.first().isIgnored)
     }
 
@@ -163,7 +169,7 @@ class AddEditSubjectViewModelTest {
             name = "notes.pdf",
             fileType = "PDF",
             uriString = "/path/to/notes.pdf",
-            fileSizeBytes = 1024L
+            fileSizeBytes = 1024L,
         )
 
         val files = viewModel.uiState.value.attachedFiles
@@ -218,27 +224,30 @@ class AddEditSubjectViewModelTest {
     @Test
     fun existingSubject_observesAndManagesManualAndRemoteExams() {
         val subject = Subject(id = 7L, code = "SO", name = "Sistemas Operativos", color = 1, isActive = true)
-        val remoteExam = Exam(
-            id = 100L,
-            subjectId = 7L,
-            convocatoria = "Ordinaria",
-            date = LocalDate.of(2026, 12, 17),
-            startTime = LocalTime.of(9, 0),
-            rooms = "Charles Babbage",
-            isFromRemote = true,
-            remoteKey = "ord-1c:SO",
-            isHidden = false
-        )
-        fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(SubjectWithSlots(subject, emptyList())),
-            initialExams = listOf(remoteExam)
-        )
+        val remoteExam =
+            Exam(
+                id = 100L,
+                subjectId = 7L,
+                convocatoria = "Ordinaria",
+                date = LocalDate.of(2026, 12, 17),
+                startTime = LocalTime.of(9, 0),
+                rooms = "Charles Babbage",
+                isFromRemote = true,
+                remoteKey = "ord-1c:SO",
+                isHidden = false,
+            )
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects = listOf(SubjectWithSlots(subject, emptyList())),
+                initialExams = listOf(remoteExam),
+            )
 
-        val viewModel = AddEditSubjectViewModel(
-            SavedStateHandle(mapOf("subjectId" to 7L)),
-            fakeDao,
-            fakeSettingsRepository
-        )
+        val viewModel =
+            AddEditSubjectViewModel(
+                SavedStateHandle(mapOf("subjectId" to 7L)),
+                fakeDao,
+                fakeSettingsRepository,
+            )
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(listOf(100L), viewModel.uiState.value.exams.map { it.id })
@@ -251,7 +260,7 @@ class AddEditSubjectViewModelTest {
                 date = LocalDate.of(2026, 11, 2),
                 startTime = LocalTime.of(12, 0),
                 rooms = "Aula 2.1",
-                notes = "Unit 1"
+                notes = "Unit 1",
             )
         )
         testDispatcher.scheduler.advanceUntilIdle()
@@ -289,7 +298,7 @@ class AddEditSubjectViewModelTest {
             ExamDraft(
                 subjectId = 1L,
                 convocatoria = "Parcial",
-                date = LocalDate.of(2026, 11, 2)
+                date = LocalDate.of(2026, 11, 2),
             )
         )
         testDispatcher.scheduler.advanceUntilIdle()
@@ -318,42 +327,44 @@ class AddEditSubjectViewModelTest {
 
     @Test
     fun selectLabGroup_inViewMode_updatesOnlySelectedLabGroupAndRefreshesHoursAndWidget() = runTest {
-        val subject = Subject(
-            id = 1L,
-            code = "SO",
-            name = "Sistemas Operativos",
-            color = 1,
-            isActive = true,
-            selectedLabGroup = "L2"
-        )
-        val slots = listOf(
-            ClassSlot(
-                id = 10L,
-                subjectId = 1L,
-                dayOfWeek = DayOfWeek.MONDAY,
-                startTime = LocalTime.of(9, 0),
-                endTime = LocalTime.of(11, 0),
-                entryType = EntryType.THEORY
-            ),
-            ClassSlot(
-                id = 11L,
-                subjectId = 1L,
-                dayOfWeek = DayOfWeek.TUESDAY,
-                startTime = LocalTime.of(11, 0),
-                endTime = LocalTime.of(13, 0),
-                entryType = EntryType.LAB,
-                labGroupName = "L1"
-            ),
-            ClassSlot(
-                id = 12L,
-                subjectId = 1L,
-                dayOfWeek = DayOfWeek.WEDNESDAY,
-                startTime = LocalTime.of(16, 0),
-                endTime = LocalTime.of(18, 0),
-                entryType = EntryType.LAB,
-                labGroupName = "L2"
+        val subject =
+            Subject(
+                id = 1L,
+                code = "SO",
+                name = "Sistemas Operativos",
+                color = 1,
+                isActive = true,
+                selectedLabGroup = "L2",
             )
-        )
+        val slots =
+            listOf(
+                ClassSlot(
+                    id = 10L,
+                    subjectId = 1L,
+                    dayOfWeek = DayOfWeek.MONDAY,
+                    startTime = LocalTime.of(9, 0),
+                    endTime = LocalTime.of(11, 0),
+                    entryType = EntryType.THEORY,
+                ),
+                ClassSlot(
+                    id = 11L,
+                    subjectId = 1L,
+                    dayOfWeek = DayOfWeek.TUESDAY,
+                    startTime = LocalTime.of(11, 0),
+                    endTime = LocalTime.of(13, 0),
+                    entryType = EntryType.LAB,
+                    labGroupName = "L1",
+                ),
+                ClassSlot(
+                    id = 12L,
+                    subjectId = 1L,
+                    dayOfWeek = DayOfWeek.WEDNESDAY,
+                    startTime = LocalTime.of(16, 0),
+                    endTime = LocalTime.of(18, 0),
+                    entryType = EntryType.LAB,
+                    labGroupName = "L2",
+                ),
+            )
         fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, slots)))
         val settings = inMemorySettingsRepository {
             setDayStartTime(8, 30)
@@ -361,11 +372,13 @@ class AddEditSubjectViewModelTest {
         }
         var widgetUpdateCalls = 0
 
-        val viewModel = AddEditSubjectViewModel(
-            SavedStateHandle(mapOf("subjectId" to 1L)),
-            fakeDao,
-            settings
-        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        val viewModel =
+            AddEditSubjectViewModel(
+                    SavedStateHandle(mapOf("subjectId" to 1L)),
+                    fakeDao,
+                    settings,
+                )
+                .apply { widgetUpdater = { widgetUpdateCalls++ } }
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.selectLabGroup("L1")
@@ -388,39 +401,44 @@ class AddEditSubjectViewModelTest {
     fun updateActive_inViewMode_updatesOnlyActiveStatusAndRefreshesHoursAndWidget() = runTest {
         val subject1 = Subject(id = 1L, code = "SO", name = "Sistemas", color = 1, isActive = true)
         val subject2 = Subject(id = 2L, code = "BD", name = "Bases", color = 2, isActive = true)
-        val slot1 = ClassSlot(
-            id = 10L,
-            subjectId = 1L,
-            dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(17, 0),
-            endTime = LocalTime.of(19, 0),
-            entryType = EntryType.THEORY
-        )
-        val slot2 = ClassSlot(
-            id = 20L,
-            subjectId = 2L,
-            dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(10, 0),
-            endTime = LocalTime.of(14, 0),
-            entryType = EntryType.THEORY
-        )
-        fakeDao = FakeScheduleDao(
-            listOf(
-                SubjectWithSlots(subject1, listOf(slot1)),
-                SubjectWithSlots(subject2, listOf(slot2))
+        val slot1 =
+            ClassSlot(
+                id = 10L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(17, 0),
+                endTime = LocalTime.of(19, 0),
+                entryType = EntryType.THEORY,
             )
-        )
+        val slot2 =
+            ClassSlot(
+                id = 20L,
+                subjectId = 2L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(10, 0),
+                endTime = LocalTime.of(14, 0),
+                entryType = EntryType.THEORY,
+            )
+        fakeDao =
+            FakeScheduleDao(
+                listOf(
+                    SubjectWithSlots(subject1, listOf(slot1)),
+                    SubjectWithSlots(subject2, listOf(slot2)),
+                )
+            )
         val settings = inMemorySettingsRepository {
             setDayStartTime(8, 30)
             setDayEndTime(21, 30)
         }
         var widgetUpdateCalls = 0
 
-        val viewModel = AddEditSubjectViewModel(
-            SavedStateHandle(mapOf("subjectId" to 1L)),
-            fakeDao,
-            settings
-        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        val viewModel =
+            AddEditSubjectViewModel(
+                    SavedStateHandle(mapOf("subjectId" to 1L)),
+                    fakeDao,
+                    settings,
+                )
+                .apply { widgetUpdater = { widgetUpdateCalls++ } }
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.updateActive(false)
@@ -444,18 +462,21 @@ class AddEditSubjectViewModelTest {
         val subject = Subject(id = 1L, code = "SO", name = "Sistemas", color = 1, isActive = true)
         fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
         val store = CountingPreferencesForAddEdit()
-        val settings = SettingsRepository(store).apply {
-            setDayStartTime(8, 30)
-            setDayEndTime(21, 30)
-        }
+        val settings =
+            SettingsRepository(store).apply {
+                setDayStartTime(8, 30)
+                setDayEndTime(21, 30)
+            }
         store.writeCalls = 0
         var widgetUpdateCalls = 0
 
-        val viewModel = AddEditSubjectViewModel(
-            SavedStateHandle(mapOf("subjectId" to 1L)),
-            fakeDao,
-            settings
-        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        val viewModel =
+            AddEditSubjectViewModel(
+                    SavedStateHandle(mapOf("subjectId" to 1L)),
+                    fakeDao,
+                    settings,
+                )
+                .apply { widgetUpdater = { widgetUpdateCalls++ } }
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.addAttachedFile("syllabus.pdf", "PDF", "/files/syllabus.pdf", 2048L)
@@ -488,22 +509,25 @@ class AddEditSubjectViewModelTest {
 
     @Test
     fun saveNotesIfChanged_inViewMode_skipsUnchangedAndTargetsNotesColumnWhenEdited() {
-        val subject = Subject(
-            id = 1L,
-            code = "SO",
-            name = "Sistemas",
-            color = 1,
-            isActive = true,
-            notes = "Initial notes"
-        )
+        val subject =
+            Subject(
+                id = 1L,
+                code = "SO",
+                name = "Sistemas",
+                color = 1,
+                isActive = true,
+                notes = "Initial notes",
+            )
         fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
         var widgetUpdateCalls = 0
 
-        val viewModel = AddEditSubjectViewModel(
-            SavedStateHandle(mapOf("subjectId" to 1L)),
-            fakeDao,
-            fakeSettingsRepository
-        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        val viewModel =
+            AddEditSubjectViewModel(
+                    SavedStateHandle(mapOf("subjectId" to 1L)),
+                    fakeDao,
+                    fakeSettingsRepository,
+                )
+                .apply { widgetUpdater = { widgetUpdateCalls++ } }
         testDispatcher.scheduler.advanceUntilIdle()
 
         // Dismiss without editing notes: zero DAO writes
@@ -536,11 +560,13 @@ class AddEditSubjectViewModelTest {
     @Test
     fun viewModeUpdates_withoutPersistedSubjectId_doNotWriteToDao() {
         var widgetUpdateCalls = 0
-        val viewModel = AddEditSubjectViewModel(
-            SavedStateHandle(),
-            fakeDao,
-            fakeSettingsRepository
-        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        val viewModel =
+            AddEditSubjectViewModel(
+                    SavedStateHandle(),
+                    fakeDao,
+                    fakeSettingsRepository,
+                )
+                .apply { widgetUpdater = { widgetUpdateCalls++ } }
         testDispatcher.scheduler.advanceUntilIdle()
 
         viewModel.toggleEditMode()
@@ -564,22 +590,25 @@ class AddEditSubjectViewModelTest {
 
     @Test
     fun saveSubject_inEditMode_preservesCourseGroupWithoutReloadingSubject() {
-        val subject = Subject(
-            id = 5L,
-            code = "ALG",
-            name = "Algebra",
-            color = 3,
-            courseGroup = "2º B",
-            isActive = true
-        )
+        val subject =
+            Subject(
+                id = 5L,
+                code = "ALG",
+                name = "Algebra",
+                color = 3,
+                courseGroup = "2º B",
+                isActive = true,
+            )
         fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
         var widgetUpdateCalls = 0
 
-        val viewModel = AddEditSubjectViewModel(
-            SavedStateHandle(mapOf("subjectId" to 5L)),
-            fakeDao,
-            fakeSettingsRepository
-        ).apply { widgetUpdater = { widgetUpdateCalls++ } }
+        val viewModel =
+            AddEditSubjectViewModel(
+                    SavedStateHandle(mapOf("subjectId" to 5L)),
+                    fakeDao,
+                    fakeSettingsRepository,
+                )
+                .apply { widgetUpdater = { widgetUpdateCalls++ } }
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(1, fakeDao.getSubjectWithSlotsByIdCallCount)
@@ -612,10 +641,13 @@ class AddEditSubjectViewModelTest {
         viewModel.updateCode("ALG")
         viewModel.updateName("Algorithms")
         viewModel.addSlot()
-        val slot = viewModel.uiState.value.slots.first().copy(
-            startTime = LocalTime.of(8, 0),
-            endTime = LocalTime.of(13, 30)
-        )
+        val slot =
+            viewModel.uiState.value.slots
+                .first()
+                .copy(
+                    startTime = LocalTime.of(8, 0),
+                    endTime = LocalTime.of(13, 30),
+                )
         viewModel.updateSlot(0, slot)
 
         viewModel.saveSubject()
@@ -632,52 +664,66 @@ class AddEditSubjectViewModelTest {
     @Test
     fun loadSubject_resolvesAttachmentMetadataOffMainThread_forImageNonImageAndInaccessible() {
         val ioDispatcher = QueueingDispatcher()
-        val imageFile = AttachedFileItem(
-            id = "img-1",
-            name = "diagram.png",
-            fileType = "Image",
-            uriString = "/attachments/diagram.png",
-            fileSizeBytes = 2048L
-        )
-        val pdfFile = AttachedFileItem(
-            id = "pdf-1",
-            name = "syllabus.pdf",
-            fileType = "PDF",
-            uriString = "/attachments/syllabus.pdf",
-            fileSizeBytes = 4096L
-        )
-        val missingFile = AttachedFileItem(
-            id = "missing-1",
-            name = "deleted.pdf",
-            fileType = "PDF",
-            uriString = "/attachments/deleted.pdf",
-            fileSizeBytes = 1024L
-        )
-        val subject = Subject(
-            id = 42L,
-            code = "ALG",
-            name = "Algorithms",
-            color = 1,
-            isActive = true,
-            attachedFiles = listOf(imageFile, pdfFile, missingFile)
-        )
+        val imageFile =
+            AttachedFileItem(
+                id = "img-1",
+                name = "diagram.png",
+                fileType = "Image",
+                uriString = "/attachments/diagram.png",
+                fileSizeBytes = 2048L,
+            )
+        val pdfFile =
+            AttachedFileItem(
+                id = "pdf-1",
+                name = "syllabus.pdf",
+                fileType = "PDF",
+                uriString = "/attachments/syllabus.pdf",
+                fileSizeBytes = 4096L,
+            )
+        val missingFile =
+            AttachedFileItem(
+                id = "missing-1",
+                name = "deleted.pdf",
+                fileType = "PDF",
+                uriString = "/attachments/deleted.pdf",
+                fileSizeBytes = 1024L,
+            )
+        val subject =
+            Subject(
+                id = 42L,
+                code = "ALG",
+                name = "Algorithms",
+                color = 1,
+                isActive = true,
+                attachedFiles = listOf(imageFile, pdfFile, missingFile),
+            )
         fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(subject, emptyList())))
 
-        val fakeInspector = RecordingAttachmentInspector(
-            ioDispatcher = ioDispatcher,
-            metadataById = mutableMapOf(
-                "img-1" to AttachmentMetadata(isAccessible = true, isImage = true, resolvedMimeType = "image/png"),
-                "pdf-1" to AttachmentMetadata(isAccessible = true, isImage = false, resolvedMimeType = "application/pdf"),
-                "missing-1" to AttachmentMetadata(isAccessible = false, isImage = false, resolvedMimeType = null)
+        val fakeInspector =
+            RecordingAttachmentInspector(
+                ioDispatcher = ioDispatcher,
+                metadataById =
+                    mutableMapOf(
+                        "img-1" to
+                            AttachmentMetadata(isAccessible = true, isImage = true, resolvedMimeType = "image/png"),
+                        "pdf-1" to
+                            AttachmentMetadata(
+                                isAccessible = true,
+                                isImage = false,
+                                resolvedMimeType = "application/pdf",
+                            ),
+                        "missing-1" to
+                            AttachmentMetadata(isAccessible = false, isImage = false, resolvedMimeType = null),
+                    ),
             )
-        )
 
-        val viewModel = AddEditSubjectViewModel(
-            savedStateHandle = SavedStateHandle(mapOf("subjectId" to 42L)),
-            scheduleDao = fakeDao,
-            settingsRepository = fakeSettingsRepository,
-            attachmentInspector = fakeInspector
-        )
+        val viewModel =
+            AddEditSubjectViewModel(
+                savedStateHandle = SavedStateHandle(mapOf("subjectId" to 42L)),
+                scheduleDao = fakeDao,
+                settingsRepository = fakeSettingsRepository,
+                attachmentInspector = fakeInspector,
+            )
 
         // Advance only Main dispatcher; IO work must NOT have executed synchronously on Main.
         testDispatcher.scheduler.advanceUntilIdle()
@@ -693,37 +739,39 @@ class AddEditSubjectViewModelTest {
         val metadata = viewModel.uiState.value.attachmentMetadata
         assertEquals(
             AttachmentMetadata(isAccessible = true, isImage = true, resolvedMimeType = "image/png"),
-            metadata["img-1"]
+            metadata["img-1"],
         )
         assertEquals(
             AttachmentMetadata(isAccessible = true, isImage = false, resolvedMimeType = "application/pdf"),
-            metadata["pdf-1"]
+            metadata["pdf-1"],
         )
         assertEquals(
             AttachmentMetadata(isAccessible = false, isImage = false, resolvedMimeType = null),
-            metadata["missing-1"]
+            metadata["missing-1"],
         )
     }
 
     @Test
     fun addRenameAndRemoveAttachedFile_managesMetadataOffThreadWithoutRedundantInspection() {
         val ioDispatcher = QueueingDispatcher()
-        val fakeInspector = RecordingAttachmentInspector(
-            ioDispatcher = ioDispatcher,
-            defaultProvider = { file ->
-                AttachmentMetadata(
-                    isAccessible = true,
-                    isImage = file.uriString.endsWith(".jpg"),
-                    resolvedMimeType = if (file.uriString.endsWith(".jpg")) "image/jpeg" else "application/pdf"
-                )
-            }
-        )
-        val viewModel = AddEditSubjectViewModel(
-            savedStateHandle = SavedStateHandle(),
-            scheduleDao = fakeDao,
-            settingsRepository = fakeSettingsRepository,
-            attachmentInspector = fakeInspector
-        )
+        val fakeInspector =
+            RecordingAttachmentInspector(
+                ioDispatcher = ioDispatcher,
+                defaultProvider = { file ->
+                    AttachmentMetadata(
+                        isAccessible = true,
+                        isImage = file.uriString.endsWith(".jpg"),
+                        resolvedMimeType = if (file.uriString.endsWith(".jpg")) "image/jpeg" else "application/pdf",
+                    )
+                },
+            )
+        val viewModel =
+            AddEditSubjectViewModel(
+                savedStateHandle = SavedStateHandle(),
+                scheduleDao = fakeDao,
+                settingsRepository = fakeSettingsRepository,
+                attachmentInspector = fakeInspector,
+            )
 
         viewModel.addAttachedFile("photo.jpg", "Image", "/attachments/photo.jpg", 512L)
         val fileId = viewModel.uiState.value.attachedFiles.single().id
@@ -739,7 +787,7 @@ class AddEditSubjectViewModelTest {
         assertEquals(1, fakeInspector.inspectionCount)
         assertEquals(
             AttachmentMetadata(isAccessible = true, isImage = true, resolvedMimeType = "image/jpeg"),
-            viewModel.uiState.value.attachmentMetadata[fileId]
+            viewModel.uiState.value.attachmentMetadata[fileId],
         )
 
         // Rename preserves existing metadata without triggering another inspection.
@@ -750,7 +798,7 @@ class AddEditSubjectViewModelTest {
         assertEquals("lecture_board.jpg", viewModel.uiState.value.attachedFiles.single().name)
         assertEquals(
             AttachmentMetadata(isAccessible = true, isImage = true, resolvedMimeType = "image/jpeg"),
-            viewModel.uiState.value.attachmentMetadata[fileId]
+            viewModel.uiState.value.attachmentMetadata[fileId],
         )
 
         // Remove cleans up metadata entry.
@@ -762,33 +810,38 @@ class AddEditSubjectViewModelTest {
     @Test
     fun refreshAttachmentMetadata_rechecksAccessibilityOffThread() {
         val ioDispatcher = QueueingDispatcher()
-        val file = AttachedFileItem(
-            id = "doc-1",
-            name = "lab.pdf",
-            fileType = "PDF",
-            uriString = "/attachments/lab.pdf"
-        )
-        val subject = Subject(
-            id = 9L,
-            code = "OS",
-            name = "Operating Systems",
-            color = 2,
-            isActive = true,
-            attachedFiles = listOf(file)
-        )
+        val file =
+            AttachedFileItem(
+                id = "doc-1",
+                name = "lab.pdf",
+                fileType = "PDF",
+                uriString = "/attachments/lab.pdf",
+            )
+        val subject =
+            Subject(
+                id = 9L,
+                code = "OS",
+                name = "Operating Systems",
+                color = 2,
+                isActive = true,
+                attachedFiles = listOf(file),
+            )
         fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(subject, emptyList())))
 
-        val metadataMap = mutableMapOf(
-            "doc-1" to AttachmentMetadata(isAccessible = true, isImage = false, resolvedMimeType = "application/pdf")
-        )
+        val metadataMap =
+            mutableMapOf(
+                "doc-1" to
+                    AttachmentMetadata(isAccessible = true, isImage = false, resolvedMimeType = "application/pdf")
+            )
         val fakeInspector = RecordingAttachmentInspector(ioDispatcher = ioDispatcher, metadataById = metadataMap)
 
-        val viewModel = AddEditSubjectViewModel(
-            savedStateHandle = SavedStateHandle(mapOf("subjectId" to 9L)),
-            scheduleDao = fakeDao,
-            settingsRepository = fakeSettingsRepository,
-            attachmentInspector = fakeInspector
-        )
+        val viewModel =
+            AddEditSubjectViewModel(
+                savedStateHandle = SavedStateHandle(mapOf("subjectId" to 9L)),
+                scheduleDao = fakeDao,
+                settingsRepository = fakeSettingsRepository,
+                attachmentInspector = fakeInspector,
+            )
         testDispatcher.scheduler.advanceUntilIdle()
         ioDispatcher.runPending()
         testDispatcher.scheduler.advanceUntilIdle()
@@ -824,7 +877,7 @@ class AddEditSubjectViewModelTest {
     private class RecordingAttachmentInspector(
         private val ioDispatcher: CoroutineDispatcher,
         private val metadataById: MutableMap<String, AttachmentMetadata> = mutableMapOf(),
-        private val defaultProvider: (AttachedFileItem) -> AttachmentMetadata = { AttachmentMetadata() }
+        private val defaultProvider: (AttachedFileItem) -> AttachmentMetadata = { AttachmentMetadata() },
     ) : AttachmentInspector {
         var inspectionCount: Int = 0
             private set
@@ -845,9 +898,8 @@ class AddEditSubjectViewModelTest {
     }
 }
 
-private class CountingPreferencesForAddEdit(
-    private val delegate: InMemoryPreferences = InMemoryPreferences()
-) : DataStore<Preferences> by delegate {
+private class CountingPreferencesForAddEdit(private val delegate: InMemoryPreferences = InMemoryPreferences()) :
+    DataStore<Preferences> by delegate {
     var writeCalls = 0
 
     override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {

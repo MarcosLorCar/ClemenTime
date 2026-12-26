@@ -11,8 +11,7 @@ class InMemoryPreferences : DataStore<Preferences> {
     override val data = MutableStateFlow(emptyPreferences())
     private val lock = Mutex()
 
-    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
-        lock.withLock {
-            transform(data.value).also { data.value = it }
-        }
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences = lock.withLock {
+        transform(data.value).also { data.value = it }
+    }
 }

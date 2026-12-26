@@ -56,57 +56,66 @@ fun ClassSlotItemCard(
     onGoToSchedule: (DayOfWeek, Long) -> Unit = { _, _ -> },
     onDuplicate: () -> Unit = {},
     onDelete: () -> Unit = {},
-    isEditMode: Boolean = true
+    isEditMode: Boolean = true,
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val locale = LocalLocale.current.platformLocale
 
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(enabled = onEditClick != null) { onEditClick?.invoke() }
-            .animateContentSize()
-            .alpha(if (slot.isIgnored) 0.6f else 1f),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clickable(enabled = onEditClick != null) { onEditClick?.invoke() }
+                .animateContentSize()
+                .alpha(if (slot.isIgnored) 0.6f else 1f),
         shape = RoundedCornerShape(12.dp),
-        border = if (isHighlighted) {
-            BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-        },
-        colors = when {
-            isHighlighted -> CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
-            )
-            slot.isIgnored -> CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            )
-            else -> CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        },
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border =
+            if (isHighlighted) {
+                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            },
+        colors =
+            when {
+                isHighlighted ->
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f)
+                    )
+                slot.isIgnored ->
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    )
+                else -> CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            },
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            color = if (slot.entryType == EntryType.LAB) MaterialTheme.colorScheme.secondaryContainer
-                            else MaterialTheme.colorScheme.tertiaryContainer,
-                            shape = RoundedCornerShape(4.dp)
+                            color =
+                                if (slot.entryType == EntryType.LAB) MaterialTheme.colorScheme.secondaryContainer
+                                else MaterialTheme.colorScheme.tertiaryContainer,
+                            shape = RoundedCornerShape(4.dp),
                         ) {
                             Text(
-                                text = if (slot.entryType == EntryType.LAB) stringResource(R.string.lab_label) else stringResource(R.string.theory_label),
+                                text =
+                                    if (slot.entryType == EntryType.LAB) stringResource(R.string.lab_label)
+                                    else stringResource(R.string.theory_label),
                                 style = MaterialTheme.typography.labelSmall,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                color = if (slot.entryType == EntryType.LAB) MaterialTheme.colorScheme.onSecondaryContainer
-                                else MaterialTheme.colorScheme.onTertiaryContainer
+                                color =
+                                    if (slot.entryType == EntryType.LAB) MaterialTheme.colorScheme.onSecondaryContainer
+                                    else MaterialTheme.colorScheme.onTertiaryContainer,
                             )
                         }
 
@@ -115,7 +124,7 @@ fun ClassSlotItemCard(
                             Text(
                                 text = slot.labGroupName,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
                             )
                         }
 
@@ -125,13 +134,13 @@ fun ClassSlotItemCard(
                                 imageVector = Icons.Default.EventBusy,
                                 contentDescription = stringResource(R.string.conflict_resolver_ignored_badge),
                                 tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(16.dp),
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.conflict_resolver_ignored_badge),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error
+                                color = MaterialTheme.colorScheme.error,
                             )
                         }
                     }
@@ -139,28 +148,34 @@ fun ClassSlotItemCard(
                     Spacer(Modifier.height(4.dp))
 
                     Text(
-                        text = "${slot.dayOfWeek.shortName(locale)} • " +
+                        text =
+                            "${slot.dayOfWeek.shortName(locale)} • " +
                                 (if (slot.startTime != null && slot.endTime != null)
                                     "${slot.startTime.format(timeFormatter)} - ${slot.endTime.format(timeFormatter)}"
                                 else "--:-- - --:--"),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
 
-                    val roomAndProf = listOfNotNull(slot.classroom?.let { stringResource(R.string.room_prefix_simple, it) }, slot.professor).joinToString(" • ")
+                    val roomAndProf =
+                        listOfNotNull(
+                                slot.classroom?.let { stringResource(R.string.room_prefix_simple, it) },
+                                slot.professor,
+                            )
+                            .joinToString(" • ")
                     if (roomAndProf.isNotBlank()) {
                         Text(
                             text = roomAndProf,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     if (slot.id > 0L) {
                         IconButton(onClick = { onGoToSchedule(slot.dayOfWeek, slot.id) }) {
@@ -168,7 +183,7 @@ fun ClassSlotItemCard(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = stringResource(R.string.show_in_schedule_label),
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
@@ -179,7 +194,7 @@ fun ClassSlotItemCard(
                                 imageVector = Icons.Default.ContentCopy,
                                 contentDescription = stringResource(R.string.duplicate_slot_label),
                                 tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                         IconButton(onClick = { showDeleteConfirmation = true }) {
@@ -187,7 +202,7 @@ fun ClassSlotItemCard(
                                 imageVector = Icons.Default.Delete,
                                 contentDescription = stringResource(R.string.delete_slot_label),
                                 tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
@@ -207,7 +222,7 @@ fun ClassSlotItemCard(
                         onDelete()
                         showDeleteConfirmation = false
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
                     Text(stringResource(R.string.delete_subject_confirm))
                 }
@@ -216,7 +231,7 @@ fun ClassSlotItemCard(
                 TextButton(onClick = { showDeleteConfirmation = false }) {
                     Text(stringResource(R.string.cancel))
                 }
-            }
+            },
         )
     }
 }

@@ -36,22 +36,23 @@ import com.marcoslorcar.clementime.R
 internal fun WhatsNewSheet(onDismiss: () -> Unit, onOpenExams: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        )
+        sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp)
+            modifier =
+                Modifier.fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             Text(
                 text = stringResource(R.string.whats_new_title),
                 style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.semantics { heading() }
+                modifier = Modifier.semantics { heading() },
             )
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 NewsItem(Icons.AutoMirrored.Outlined.Assignment, stringResource(R.string.whats_new_exams))
@@ -61,7 +62,7 @@ internal fun WhatsNewSheet(onDismiss: () -> Unit, onOpenExams: () -> Unit) {
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
                 Button(onClick = onOpenExams) { Text(stringResource(R.string.whats_new_open)) }
@@ -74,7 +75,7 @@ internal fun WhatsNewSheet(onDismiss: () -> Unit, onOpenExams: () -> Unit) {
 private fun NewsItem(icon: ImageVector, text: String) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
         Text(text = text, style = MaterialTheme.typography.bodyLarge)

@@ -77,9 +77,8 @@ sealed interface ExamSheetTarget {
 }
 
 /**
- * Shared host for the Exam Detail and Add/Edit Manual Exam sheets, used by the Subjects screen and
- * by the per-subject Exams section. When [isSubjectLocked] is set, [subjectOptions] must contain
- * the single subject the exam is bound to.
+ * Shared host for the Exam Detail and Add/Edit Manual Exam sheets, used by the Subjects screen and by the per-subject
+ * Exams section. When [isSubjectLocked] is set, [subjectOptions] must contain the single subject the exam is bound to.
  */
 @Composable
 fun ExamSheetHost(
@@ -90,39 +89,42 @@ fun ExamSheetHost(
     onSaveExam: (ExamDraft) -> Unit,
     onDeleteExam: (Long) -> Unit,
     onHideExam: (Long) -> Unit,
-    onOpenSubject: ((Long) -> Unit)? = null
+    onOpenSubject: ((Long) -> Unit)? = null,
 ) {
     when (target) {
         null -> Unit
-        is ExamSheetTarget.Detail -> ExamDetailSheet(
-            item = target.exam,
-            onDismiss = { onTargetChange(null) },
-            onEdit = { onTargetChange(ExamSheetTarget.Editor(target.exam)) },
-            onDelete = {
-                onDeleteExam(target.exam.exam.id)
-                onTargetChange(null)
-            },
-            onHide = {
-                onHideExam(target.exam.exam.id)
-                onTargetChange(null)
-            },
-            onOpenSubject = onOpenSubject?.let { open ->
-                {
+        is ExamSheetTarget.Detail ->
+            ExamDetailSheet(
+                item = target.exam,
+                onDismiss = { onTargetChange(null) },
+                onEdit = { onTargetChange(ExamSheetTarget.Editor(target.exam)) },
+                onDelete = {
+                    onDeleteExam(target.exam.exam.id)
                     onTargetChange(null)
-                    open(target.exam.exam.subjectId)
-                }
-            }
-        )
-        is ExamSheetTarget.Editor -> ExamEditorSheet(
-            initial = target.exam,
-            subjectOptions = subjectOptions,
-            isSubjectLocked = isSubjectLocked,
-            onDismiss = { onTargetChange(null) },
-            onSave = { draft ->
-                onSaveExam(draft)
-                onTargetChange(null)
-            }
-        )
+                },
+                onHide = {
+                    onHideExam(target.exam.exam.id)
+                    onTargetChange(null)
+                },
+                onOpenSubject =
+                    onOpenSubject?.let { open ->
+                        {
+                            onTargetChange(null)
+                            open(target.exam.exam.subjectId)
+                        }
+                    },
+            )
+        is ExamSheetTarget.Editor ->
+            ExamEditorSheet(
+                initial = target.exam,
+                subjectOptions = subjectOptions,
+                isSubjectLocked = isSubjectLocked,
+                onDismiss = { onTargetChange(null) },
+                onSave = { draft ->
+                    onSaveExam(draft)
+                    onTargetChange(null)
+                },
+            )
     }
 }
 
@@ -134,7 +136,7 @@ private fun ExamDetailSheet(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onHide: () -> Unit,
-    onOpenSubject: (() -> Unit)?
+    onOpenSubject: (() -> Unit)?,
 ) {
     val exam = item.exam
     val today = remember { LocalDate.now() }
@@ -144,47 +146,40 @@ private fun ExamDetailSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        ),
-        dragHandle = { BottomSheetDefaults.DragHandle() }
+        sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
+        dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier =
+                Modifier.fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(subjectColor.copy(alpha = 0.18f)),
-                    contentAlignment = Alignment.Center
+                    modifier = Modifier.size(28.dp).clip(CircleShape).background(subjectColor.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(12.dp)
-                            .clip(CircleShape)
-                            .background(subjectColor)
-                    )
+                    Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(subjectColor))
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = item.subjectName,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = exam.convocatoria,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -192,25 +187,26 @@ private fun ExamDetailSheet(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     ExamDetailRow(icon = Icons.Outlined.Event) {
                         Text(
                             text = examFullDate(exam.date),
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
                         )
                         Text(
-                            text = "${formatExamTime(exam.startTime)} · ${examRelativeLabel(examDayOffset(exam.date, today))}",
+                            text =
+                                "${formatExamTime(exam.startTime)} · ${examRelativeLabel(examDayOffset(exam.date, today))}",
                             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
 
                     HorizontalDivider(
                         modifier = Modifier.padding(start = 52.dp, end = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                     )
 
                     ExamDetailRow(icon = Icons.Outlined.Place) {
@@ -218,23 +214,23 @@ private fun ExamDetailSheet(
                             Text(
                                 text = stringResource(R.string.exam_detail_no_rooms),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else {
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 rooms.forEach { room ->
                                     Surface(
                                         shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                                     ) {
                                         Text(
                                             text = room,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                         )
                                     }
                                 }
@@ -245,7 +241,7 @@ private fun ExamDetailSheet(
                     if (exam.notes.isNotBlank()) {
                         HorizontalDivider(
                             modifier = Modifier.padding(start = 52.dp, end = 16.dp),
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                         )
                         ExamDetailRow(icon = Icons.Outlined.Description) {
                             Text(text = exam.notes, style = MaterialTheme.typography.bodyMedium)
@@ -259,16 +255,14 @@ private fun ExamDetailSheet(
                     text = stringResource(R.string.exam_detail_official_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
             }
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (onOpenSubject != null) {
                     TextButton(onClick = onOpenSubject) { Text(stringResource(R.string.exam_action_open_subject)) }
@@ -277,11 +271,15 @@ private fun ExamDetailSheet(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (exam.isFromRemote) {
                         OutlinedButton(onClick = onHide) {
-                            Icon(Icons.Default.VisibilityOff, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Default.VisibilityOff,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(stringResource(R.string.exam_action_hide))
                         }
@@ -290,7 +288,7 @@ private fun ExamDetailSheet(
                             Icon(
                                 imageVector = Icons.Default.Delete,
                                 contentDescription = stringResource(R.string.exam_action_delete),
-                                tint = MaterialTheme.colorScheme.error
+                                tint = MaterialTheme.colorScheme.error,
                             )
                         }
                         Button(onClick = onEdit) {
@@ -315,12 +313,14 @@ private fun ExamDetailSheet(
                         showDeleteConfirmation = false
                         onDelete()
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
-                ) { Text(stringResource(R.string.exam_action_delete)) }
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(stringResource(R.string.exam_action_delete))
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirmation = false }) { Text(stringResource(R.string.cancel)) }
-            }
+            },
         )
     }
 }
@@ -328,24 +328,22 @@ private fun ExamDetailSheet(
 @Composable
 private fun ExamDetailRow(icon: ImageVector, content: @Composable () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.Top
+        verticalAlignment = Alignment.Top,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .padding(top = 1.dp)
-                .size(22.dp)
+            modifier = Modifier.padding(top = 1.dp).size(22.dp),
         )
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) { content() }
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            content()
+        }
     }
 }
 
@@ -356,47 +354,49 @@ private fun ExamEditorSheet(
     subjectOptions: List<ExamSubjectOption>,
     isSubjectLocked: Boolean,
     onDismiss: () -> Unit,
-    onSave: (ExamDraft) -> Unit
+    onSave: (ExamDraft) -> Unit,
 ) {
-    var draft by remember(initial) {
-        mutableStateOf(initial?.exam?.toDraft() ?: ExamDraft(subjectId = subjectOptions.singleOrNull()?.id))
-    }
+    var draft by
+        remember(initial) {
+            mutableStateOf(initial?.exam?.toDraft() ?: ExamDraft(subjectId = subjectOptions.singleOrNull()?.id))
+        }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-        ),
+        sheetState =
+            rememberBottomSheetState(
+                initialValue = SheetValue.Hidden,
+                enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+            ),
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets.ime) }
+        contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets.ime) },
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier =
+                Modifier.fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .padding(horizontal = 24.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 text = stringResource(if (initial == null) R.string.exams_add_title else R.string.exams_edit_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
 
             ExamSubjectPicker(
                 options = subjectOptions,
                 selectedId = draft.subjectId,
                 isLocked = isSubjectLocked,
-                onSelect = { draft = draft.copy(subjectId = it) }
+                onSelect = { draft = draft.copy(subjectId = it) },
             )
 
             ExamConvocatoriaField(
                 value = draft.convocatoria,
-                onValueChange = { draft = draft.copy(convocatoria = it) }
+                onValueChange = { draft = draft.copy(convocatoria = it) },
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
@@ -406,7 +406,7 @@ private fun ExamEditorSheet(
                     Text(
                         text = draft.date?.let { examShortDate(it) } ?: stringResource(R.string.exam_editor_pick_date),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 OutlinedButton(onClick = { showTimePicker = true }, modifier = Modifier.weight(1f)) {
@@ -422,7 +422,7 @@ private fun ExamEditorSheet(
                 label = { Text(stringResource(R.string.exam_editor_rooms_label)) },
                 supportingText = { Text(stringResource(R.string.exam_editor_rooms_hint)) },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
 
             OutlinedTextField(
@@ -430,15 +430,13 @@ private fun ExamEditorSheet(
                 onValueChange = { draft = draft.copy(notes = it) },
                 label = { Text(stringResource(R.string.exam_editor_notes_label)) },
                 minLines = 2,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             )
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
                 horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -450,23 +448,26 @@ private fun ExamEditorSheet(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = (draft.date ?: LocalDate.now()).toDatePickerMillis()
-        )
+        val pickerState =
+            rememberDatePickerState(initialSelectedDateMillis = (draft.date ?: LocalDate.now()).toDatePickerMillis())
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        pickerState.selectedDateMillis?.let { draft = draft.copy(date = datePickerMillisToLocalDate(it)) }
+                        pickerState.selectedDateMillis?.let {
+                            draft = draft.copy(date = datePickerMillisToLocalDate(it))
+                        }
                         showDatePicker = false
                     },
-                    enabled = pickerState.selectedDateMillis != null
-                ) { Text(stringResource(android.R.string.ok)) }
+                    enabled = pickerState.selectedDateMillis != null,
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.cancel)) }
-            }
+            },
         ) {
             DatePicker(state = pickerState)
         }
@@ -479,7 +480,7 @@ private fun ExamEditorSheet(
             onTimeConfirm = {
                 draft = draft.copy(startTime = it)
                 showTimePicker = false
-            }
+            },
         )
     }
 }
@@ -489,13 +490,13 @@ private fun ExamSubjectPicker(
     options: List<ExamSubjectOption>,
     selectedId: Long?,
     isLocked: Boolean,
-    onSelect: (Long) -> Unit
+    onSelect: (Long) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = stringResource(R.string.exam_editor_subject_label),
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             items(options, key = { it.id }) { option ->
@@ -505,13 +506,8 @@ private fun ExamSubjectPicker(
                     enabled = !isLocked,
                     label = { Text(option.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(Color(option.color))
-                        )
-                    }
+                        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(Color(option.color)))
+                    },
                 )
             }
         }
@@ -526,7 +522,7 @@ private fun ExamConvocatoriaField(value: String, onValueChange: (String) -> Unit
                 FilterChip(
                     selected = value.trim() == preset,
                     onClick = { onValueChange(preset) },
-                    label = { Text(preset) }
+                    label = { Text(preset) },
                 )
             }
         }
@@ -535,7 +531,7 @@ private fun ExamConvocatoriaField(value: String, onValueChange: (String) -> Unit
             onValueChange = onValueChange,
             label = { Text(stringResource(R.string.exam_editor_convocatoria_label)) },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }

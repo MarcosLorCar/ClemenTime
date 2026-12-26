@@ -162,7 +162,9 @@ class EsiExamNormalizationTest(unittest.TestCase):
         feed = json.loads(EXAMS_FIXTURE.read_text(encoding="utf-8"))
         feed["convocatorias"][1]["id"] = "ord-9c"
         self.assertIsInstance(self.normalize(json.dumps(feed).encode("utf-8")), ParseFailure)
-        only_unmapped = {"convocatorias": [{**feed["convocatorias"][0], "examenes": feed["convocatorias"][0]["examenes"][:1]}]}
+        only_unmapped = {
+            "convocatorias": [{**feed["convocatorias"][0], "examenes": feed["convocatorias"][0]["examenes"][:1]}]
+        }
         only_unmapped["convocatorias"][0]["id"] = "ord-2c"
         self.assertIsInstance(self.normalize(json.dumps(only_unmapped).encode("utf-8")), ParseFailure)
 
@@ -224,7 +226,10 @@ class EsiExamPublicationTest(unittest.TestCase):
 
     def adapter(self, outcome, *, day: int = 1) -> StubEsiAdapter:
         return StubEsiAdapter(
-            self.root, mappings_path=REAL_MAPPINGS, exams_url="https://example.test", exam_outcome=outcome,
+            self.root,
+            mappings_path=REAL_MAPPINGS,
+            exams_url="https://example.test",
+            exam_outcome=outcome,
             timetable_day=day,
         )
 
@@ -252,7 +257,9 @@ class EsiExamPublicationTest(unittest.TestCase):
         result = _run(self.adapter(_exam_candidate(self.cache, b'{"convocatorias": [{"id": "x"}]}')), self.dist)
         self.assertFalse(self.cache.exists())
         self.assertFalse((self.dist / EXAMS_PATH).exists())
-        self.assertNotIn("exams", json.loads((self.dist / CATALOG).read_text(encoding="utf-8"))["universities"][0]["faculties"][0])
+        self.assertNotIn(
+            "exams", json.loads((self.dist / CATALOG).read_text(encoding="utf-8"))["universities"][0]["faculties"][0]
+        )
         self.assertEqual("published", result.outcomes[0].status)
 
     def test_transient_exam_failure_retains_previous_exams_and_still_publishes_timetable(self):
@@ -266,7 +273,11 @@ class EsiExamPublicationTest(unittest.TestCase):
         for day, failure in enumerate(failures, start=2):
             with redirect_stdout(io.StringIO()):
                 result = run_batch_pipeline(
-                    entries=((SPEC, self.adapter(failure, day=day)),), dist=self.dist, today=later, remote=True, strict=True
+                    entries=((SPEC, self.adapter(failure, day=day)),),
+                    dist=self.dist,
+                    today=later,
+                    remote=True,
+                    strict=True,
                 )
             self.assertEqual("ok", result.status)
             self.assertEqual(before_bytes, (self.dist / EXAMS_PATH).read_bytes())
@@ -283,8 +294,16 @@ class EsiExamPublicationTest(unittest.TestCase):
         later = date(2026, 12, 20)
         with redirect_stdout(io.StringIO()):
             result = run_batch_pipeline(
-                entries=((SPEC, self.adapter(_exam_candidate(self.cache, json.dumps(feed).encode("utf-8"))),),),
-                dist=self.dist, today=later, remote=True, strict=True,
+                entries=(
+                    (
+                        SPEC,
+                        self.adapter(_exam_candidate(self.cache, json.dumps(feed).encode("utf-8"))),
+                    ),
+                ),
+                dist=self.dist,
+                today=later,
+                remote=True,
+                strict=True,
             )
         self.assertEqual((), result.outcomes[0].changed_periods)
         self.assertEqual(["uclm/esi"], [str(key) for key in result.changed_schedule_faculties])
@@ -294,8 +313,16 @@ class EsiExamPublicationTest(unittest.TestCase):
 
         with redirect_stdout(io.StringIO()):
             unchanged = run_batch_pipeline(
-                entries=((SPEC, self.adapter(_exam_candidate(self.cache, json.dumps(feed).encode("utf-8"))),),),
-                dist=self.dist, today=date(2026, 12, 25), remote=True, strict=True,
+                entries=(
+                    (
+                        SPEC,
+                        self.adapter(_exam_candidate(self.cache, json.dumps(feed).encode("utf-8"))),
+                    ),
+                ),
+                dist=self.dist,
+                today=date(2026, 12, 25),
+                remote=True,
+                strict=True,
             )
         self.assertEqual((), unchanged.changed_schedule_faculties)
         self.assertEqual(later.isoformat(), self.catalog_exams()["updatedTime"])
@@ -316,9 +343,7 @@ class EsiExamPublicationTest(unittest.TestCase):
         self.assertEqual(0, code)
         repo_exams = SCRIPT_DIR.parent / "dist" / EXAMS_PATH
         self.assertEqual(repo_exams.read_bytes(), (self.dist / EXAMS_PATH).read_bytes())
-        self.assertEqual(
-            hashlib.sha256(repo_exams.read_bytes()).hexdigest(), self.catalog_exams()["hash"]
-        )
+        self.assertEqual(hashlib.sha256(repo_exams.read_bytes()).hexdigest(), self.catalog_exams()["hash"])
 
     def test_malformed_convocatoria_examenes_fails_validation_and_retains_previous_feed(self):
         _run(self.adapter(_exam_candidate(self.cache)), self.dist)

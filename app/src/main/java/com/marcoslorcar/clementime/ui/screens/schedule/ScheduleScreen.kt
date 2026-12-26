@@ -1,4 +1,5 @@
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package com.marcoslorcar.clementime.ui.screens.schedule
 
 import androidx.compose.animation.AnimatedVisibility
@@ -66,15 +67,13 @@ import com.marcoslorcar.clementime.ui.components.EmptyStateContent
 import com.marcoslorcar.clementime.ui.components.OnboardingTooltip
 import com.marcoslorcar.clementime.ui.components.ScheduleTimeline
 import com.marcoslorcar.clementime.ui.components.SemesterSwitcher
-import com.marcoslorcar.clementime.ui.navigation.ScheduleFocus
 import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
 import com.marcoslorcar.clementime.ui.model.toUiModel
+import com.marcoslorcar.clementime.ui.navigation.ScheduleFocus
 import com.marcoslorcar.clementime.ui.screens.subject.SlotEditBottomSheet
 import com.marcoslorcar.clementime.ui.theme.ClemenTimeTheme
 import com.marcoslorcar.clementime.utils.getNarrowLabel
 import com.marcoslorcar.clementime.utils.groupSlotsIntoClusters
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
@@ -82,6 +81,8 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val NOW_LINE_TICK_INTERVAL = 30.seconds
 
@@ -93,7 +94,7 @@ fun ScheduleScreen(
     onNavigateToImport: () -> Unit,
     onNavigateToConflictResolver: () -> Unit,
     viewModel: ScheduleViewModel = hiltViewModel(),
-    onMenuClick: (() -> Unit)? = null
+    onMenuClick: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -117,7 +118,7 @@ fun ScheduleScreen(
         onDeleteSlot = viewModel::deleteSlot,
         onFocusConsumed = onFocusConsumed,
         onMarkOptimizerTooltipSeen = viewModel::markOptimizerTooltipSeen,
-        onMarkAutoSemesterChangeTooltipSeen = viewModel::markAutoSemesterChangeTooltipSeen
+        onMarkAutoSemesterChangeTooltipSeen = viewModel::markAutoSemesterChangeTooltipSeen,
     )
 }
 
@@ -136,15 +137,16 @@ fun ScheduleContent(
     onDeleteSlot: (Long) -> Unit = { _ -> },
     onFocusConsumed: () -> Unit = {},
     onMarkOptimizerTooltipSeen: () -> Unit = {},
-    onMarkAutoSemesterChangeTooltipSeen: () -> Unit = {}
+    onMarkAutoSemesterChangeTooltipSeen: () -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val coroutineScope = rememberCoroutineScope()
     val tabs = ScheduleTab.entries
-    val pagerState = rememberPagerState(
-        initialPage = uiState.selectedTab.ordinal,
-        pageCount = { tabs.size }
-    )
+    val pagerState =
+        rememberPagerState(
+            initialPage = uiState.selectedTab.ordinal,
+            pageCount = { tabs.size },
+        )
 
     var selectedSlotForSheet by remember { mutableStateOf<Pair<Subject, ClassSlotUiModel>?>(null) }
 
@@ -222,9 +224,10 @@ fun ScheduleContent(
     // the wrong day and nothing pulled it out. A same-day request never tripped it, because then
     // the page and the tab already matched.
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.settledPage }.collect { page ->
-            onChangeTab(tabs[page])
-        }
+        snapshotFlow { pagerState.settledPage }
+            .collect { page ->
+                onChangeTab(tabs[page])
+            }
     }
 
     Scaffold(
@@ -238,14 +241,17 @@ fun ScheduleContent(
                             text = stringResource(R.string.tooltip_auto_semester_desc),
                             title = stringResource(R.string.tooltip_auto_semester_title),
                             show = uiState.onboardingTooltipsEnabled && uiState.showAutoChangeTooltip,
-                            onDismiss = onMarkAutoSemesterChangeTooltipSeen
+                            onDismiss = onMarkAutoSemesterChangeTooltipSeen,
                         ) {
                             if (uiState.hasAnySubjects && uiState.periodConfig.count > 1) {
                                 IconButton(onClick = onToggleSemesterSwitcher) {
                                     Icon(
                                         imageVector = Icons.Default.DateRange,
-                                        contentDescription = stringResource(R.string.content_description_toggle_semester_switcher),
-                                        tint = if (uiState.isSemesterSwitcherVisible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        contentDescription =
+                                            stringResource(R.string.content_description_toggle_semester_switcher),
+                                        tint =
+                                            if (uiState.isSemesterSwitcherVisible) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurface,
                                     )
                                 }
                             }
@@ -254,8 +260,11 @@ fun ScheduleContent(
                             OnboardingTooltip(
                                 text = stringResource(R.string.tooltip_optimizer_desc),
                                 title = stringResource(R.string.tooltip_optimizer_title),
-                                show = uiState.onboardingTooltipsEnabled && !uiState.hasSeenOptimizerTooltip && uiState.hasOverlaps,
-                                onDismiss = onMarkOptimizerTooltipSeen
+                                show =
+                                    uiState.onboardingTooltipsEnabled &&
+                                        !uiState.hasSeenOptimizerTooltip &&
+                                        uiState.hasOverlaps,
+                                onDismiss = onMarkOptimizerTooltipSeen,
                             ) {
                                 IconButton(onClick = onNavigateToConflictResolver) {
                                     if (uiState.hasOverlaps) {
@@ -268,31 +277,31 @@ fun ScheduleContent(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.AutoFixHigh,
-                                                contentDescription = stringResource(R.string.resolve_conflicts_tooltip)
+                                                contentDescription = stringResource(R.string.resolve_conflicts_tooltip),
                                             )
                                         }
                                     } else {
                                         Icon(
                                             imageVector = Icons.Default.AutoFixHigh,
-                                            contentDescription = stringResource(R.string.resolve_conflicts_tooltip)
+                                            contentDescription = stringResource(R.string.resolve_conflicts_tooltip),
                                         )
                                     }
                                 }
                             }
                         }
-                    }
+                    },
                 )
 
                 AnimatedVisibility(
                     visible = uiState.isSemesterSwitcherVisible && uiState.periodConfig.count > 1,
                     enter = expandVertically(),
-                    exit = shrinkVertically()
+                    exit = shrinkVertically(),
                 ) {
                     SemesterSwitcher(
                         selectedSemester = uiState.selectedSemester,
                         onSemesterSelected = onSemesterSelected,
                         periodConfig = uiState.periodConfig,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
 
@@ -304,12 +313,14 @@ fun ScheduleContent(
                     PrimaryScrollableTabRow(
                         selectedTabIndex = pagerState.currentPage,
                         containerColor = MaterialTheme.colorScheme.surface,
-                        edgePadding = 16.dp
+                        edgePadding = 16.dp,
                     ) {
                         tabs.forEachIndexed { index, day ->
                             val selected = index == pagerState.currentPage
-                            val fullWeekdayName = day.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
-                                .replaceFirstChar { it.uppercase(locale) }
+                            val fullWeekdayName =
+                                day.dayOfWeek.getDisplayName(TextStyle.FULL, locale).replaceFirstChar {
+                                    it.uppercase(locale)
+                                }
                             Tab(
                                 selected = selected,
                                 onClick = {
@@ -322,11 +333,12 @@ fun ScheduleContent(
                                         text = fullWeekdayName,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                        color = if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.secondary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
+                                        color =
+                                            if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
                                     )
-                                }
+                                },
                             )
                         }
                     }
@@ -343,19 +355,18 @@ fun ScheduleContent(
                                     coroutineScope.launch {
                                         pagerState.animateScrollToPage(index)
                                     }
-                                }
+                                },
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .padding(vertical = 6.dp)
-                                        .size(36.dp),
-                                    contentAlignment = Alignment.Center
+                                    modifier = Modifier.padding(vertical = 6.dp).size(36.dp),
+                                    contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         text = day.letter(locale),
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = if (selected) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.secondary
+                                        color =
+                                            if (selected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.secondary,
                                     )
                                 }
                             }
@@ -366,22 +377,24 @@ fun ScheduleContent(
         },
         floatingActionButton = {
             val isWeekday = today != DayOfWeek.SATURDAY && today != DayOfWeek.SUNDAY
-            val isWithinTimelineRange by remember(uiState.dayStartTime, uiState.dayEndTime, currentTimeProvider) {
-                derivedStateOf {
-                    currentTimeProvider() in uiState.dayStartTime..uiState.dayEndTime
+            val isWithinTimelineRange by
+                remember(uiState.dayStartTime, uiState.dayEndTime, currentTimeProvider) {
+                    derivedStateOf {
+                        currentTimeProvider() in uiState.dayStartTime..uiState.dayEndTime
+                    }
                 }
-            }
-            
-            val shouldShowFab = uiState.showNowLine && 
-                              isWeekday && 
-                              isWithinTimelineRange &&
-                              uiState.subjectsWithSlots.isNotEmpty() && 
-                              (!isNearNow || pagerState.currentPage != (tabs.find { it.dayOfWeek == today }?.ordinal ?: -1))
+
+            val shouldShowFab =
+                uiState.showNowLine &&
+                    isWeekday &&
+                    isWithinTimelineRange &&
+                    uiState.subjectsWithSlots.isNotEmpty() &&
+                    (!isNearNow || pagerState.currentPage != (tabs.find { it.dayOfWeek == today }?.ordinal ?: -1))
 
             AnimatedVisibility(
                 visible = shouldShowFab,
                 enter = scaleIn(transformOrigin = TransformOrigin(0.5f, 0.5f)),
-                exit = scaleOut(transformOrigin = TransformOrigin(0.5f, 0.5f))
+                exit = scaleOut(transformOrigin = TransformOrigin(0.5f, 0.5f)),
             ) {
                 FloatingActionButton(
                     onClick = {
@@ -395,22 +408,20 @@ fun ScheduleContent(
                         }
                     },
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 ) {
                     Icon(
                         imageVector = Icons.Default.Schedule,
-                        contentDescription = stringResource(R.string.jump_to_now_label)
+                        contentDescription = stringResource(R.string.jump_to_now_label),
                     )
                 }
             }
-        }
+        },
     ) { paddingValues ->
         if (uiState.isLoading) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                contentAlignment = Alignment.Center
+                modifier = Modifier.fillMaxSize().padding(paddingValues),
+                contentAlignment = Alignment.Center,
             ) {
                 LoadingIndicator(modifier = Modifier.size(100.dp))
             }
@@ -421,34 +432,35 @@ fun ScheduleContent(
                 subtitle = stringResource(R.string.no_schedule_data_subtitle),
                 onImportClick = onNavigateToImport,
                 onAddManuallyClick = { onClickSubject(0L, null) },
-                modifier = Modifier.padding(paddingValues)
+                modifier = Modifier.padding(paddingValues),
             )
         } else {
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
+                modifier = Modifier.fillMaxSize().padding(paddingValues),
             ) { pageIndex ->
                 val currentDay = tabs[pageIndex]
 
-                val daySlots = remember(uiState.subjectsWithSlots, currentDay) {
-                    uiState.subjectsWithSlots.flatMap { subjectWithSlots ->
-                        subjectWithSlots.slots
-                            .filter { it.dayOfWeek == currentDay.dayOfWeek }
-                            .map { slot -> subjectWithSlots.subject to slot }
+                val daySlots =
+                    remember(uiState.subjectsWithSlots, currentDay) {
+                        uiState.subjectsWithSlots.flatMap { subjectWithSlots ->
+                            subjectWithSlots.slots
+                                .filter { it.dayOfWeek == currentDay.dayOfWeek }
+                                .map { slot -> subjectWithSlots.subject to slot }
+                        }
                     }
-                }
 
-                val clusters = remember(daySlots) {
-                    groupSlotsIntoClusters(daySlots)
-                }
+                val clusters =
+                    remember(daySlots) {
+                        groupSlotsIntoClusters(daySlots)
+                    }
 
                 // Only the page that actually holds the slot gets the highlight. The pager keeps
                 // neighbouring pages composed, so handing every page the same id made each one
                 // race its own animateScrollTo.
-                val pageHighlightSlotId = activeHighlightSlotId
-                    ?.takeIf { id -> daySlots.any { (_, slot) -> slot.id == id } }
+                val pageHighlightSlotId = activeHighlightSlotId?.takeIf { id ->
+                    daySlots.any { (_, slot) -> slot.id == id }
+                }
 
                 ScheduleTimeline(
                     modifier = Modifier.fillMaxSize(),
@@ -465,14 +477,13 @@ fun ScheduleContent(
                     onClickSubject = onClickSubject,
                     onLongClickSubject = { subjectId, slotId ->
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        val subjectWithSlots =
-                            uiState.subjectsWithSlots.find { it.subject.id == subjectId }
+                        val subjectWithSlots = uiState.subjectsWithSlots.find { it.subject.id == subjectId }
                         val slot = subjectWithSlots?.slots?.find { it.id == slotId }
                         if (subjectWithSlots != null && slot != null) {
                             selectedSlotForSheet = subjectWithSlots.subject to slot.toUiModel()
                         }
                     },
-                    currentTimeProvider = currentTimeProvider
+                    currentTimeProvider = currentTimeProvider,
                 )
             }
         }
@@ -489,7 +500,7 @@ fun ScheduleContent(
             onDelete = {
                 onDeleteSlot(slot.id)
                 selectedSlotForSheet = null
-            }
+            },
         )
     }
 }
@@ -507,52 +518,56 @@ enum class ScheduleTab(val dayOfWeek: DayOfWeek) {
 @Preview(showBackground = true)
 @Composable
 fun ScheduleScreenPreview() {
-    val previewSubject = Subject(
-        id = 1,
-        name = "Computer Architecture",
-        color = 0xFF6200EE.toInt(),
-        code = "ARCH",
-        isActive = true
-    )
+    val previewSubject =
+        Subject(
+            id = 1,
+            name = "Computer Architecture",
+            color = 0xFF6200EE.toInt(),
+            code = "ARCH",
+            isActive = true,
+        )
 
-    val previewData = listOf(
-        SubjectWithSlots(
-            subject = previewSubject,
-            slots = listOf(
-                ClassSlot(
-                    id = 1,
-                    subjectId = 1,
-                    dayOfWeek = DayOfWeek.MONDAY,
-                    startTime = LocalTime.of(9, 0),
-                    endTime = LocalTime.of(11, 0),
-                    classroom = "A1.1",
-                    labGroupName = "Teoría",
-                ),
-                ClassSlot(
-                    id = 2,
-                    subjectId = 1,
-                    dayOfWeek = DayOfWeek.MONDAY,
-                    startTime = LocalTime.of(11, 30),
-                    endTime = LocalTime.of(13, 30),
-                    classroom = "L1.2",
-                    labGroupName = "Lab A1",
-                    entryType = EntryType.LAB,
-                )
+    val previewData =
+        listOf(
+            SubjectWithSlots(
+                subject = previewSubject,
+                slots =
+                    listOf(
+                        ClassSlot(
+                            id = 1,
+                            subjectId = 1,
+                            dayOfWeek = DayOfWeek.MONDAY,
+                            startTime = LocalTime.of(9, 0),
+                            endTime = LocalTime.of(11, 0),
+                            classroom = "A1.1",
+                            labGroupName = "Teoría",
+                        ),
+                        ClassSlot(
+                            id = 2,
+                            subjectId = 1,
+                            dayOfWeek = DayOfWeek.MONDAY,
+                            startTime = LocalTime.of(11, 30),
+                            endTime = LocalTime.of(13, 30),
+                            classroom = "L1.2",
+                            labGroupName = "Lab A1",
+                            entryType = EntryType.LAB,
+                        ),
+                    ),
             )
         )
-    )
 
     ClemenTimeTheme {
         ScheduleContent(
-            uiState = ScheduleUiState(
-                isLoading = false,
-                selectedTab = ScheduleTab.MONDAY,
-                subjectsWithSlots = previewData
-            ),
+            uiState =
+                ScheduleUiState(
+                    isLoading = false,
+                    selectedTab = ScheduleTab.MONDAY,
+                    subjectsWithSlots = previewData,
+                ),
             onChangeTab = {},
             onMenuClick = {},
             onNavigateToImport = {},
-            onNavigateToConflictResolver = {}
+            onNavigateToConflictResolver = {},
         )
     }
 }

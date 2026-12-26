@@ -23,30 +23,32 @@ fun SemesterSwitcher(
     onSemesterSelected: (Int) -> Unit,
     modifier: Modifier = Modifier,
     periodConfig: PeriodConfig = PeriodConfig.DEFAULT,
-    minVisibleCount: Int = periodConfig.count
+    minVisibleCount: Int = periodConfig.count,
 ) {
-    val effectiveCount = maxOf(periodConfig.count, minVisibleCount)
-        .coerceIn(PeriodConfig.MIN_PERIOD_COUNT, PeriodConfig.MAX_PERIOD_COUNT)
+    val effectiveCount =
+        maxOf(periodConfig.count, minVisibleCount)
+            .coerceIn(PeriodConfig.MIN_PERIOD_COUNT, PeriodConfig.MAX_PERIOD_COUNT)
 
     if (effectiveCount <= 1) return
 
     if (effectiveCount <= 3) {
         val compact = effectiveCount == 3
         // ButtonGroup's content lambda is not @Composable, so labels are resolved up front.
-        val options = (1..effectiveCount).map { semester ->
-            semester to periodLabel(semester = semester, type = periodConfig.type, compact = compact)
-        }
+        val options =
+            (1..effectiveCount).map { semester ->
+                semester to periodLabel(semester = semester, type = periodConfig.type, compact = compact)
+            }
 
         ButtonGroup(
             overflowIndicator = {},
-            modifier = modifier.fillMaxWidth()
+            modifier = modifier.fillMaxWidth(),
         ) {
             options.forEach { (semester, label) ->
                 toggleableItem(
                     checked = selectedSemester == semester,
                     label = label,
                     onCheckedChange = { if (it) onSemesterSelected(semester) },
-                    weight = 1f
+                    weight = 1f,
                 )
             }
         }
@@ -61,26 +63,28 @@ fun SemesterSwitcher(
 
         LazyRow(
             state = listState,
-            modifier = modifier
-                .fillMaxWidth()
-                .fadingEdges(
-                    state = listState,
-                    topEdgeHeight = 16.dp,
-                    bottomEdgeHeight = 16.dp,
-                    horizontal = true
-                ),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier =
+                modifier
+                    .fillMaxWidth()
+                    .fadingEdges(
+                        state = listState,
+                        topEdgeHeight = 16.dp,
+                        bottomEdgeHeight = 16.dp,
+                        horizontal = true,
+                    ),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(periods, key = { it }) { semester ->
-                val label = periodLabel(
-                    semester = semester,
-                    type = periodConfig.type,
-                    compact = false
-                )
+                val label =
+                    periodLabel(
+                        semester = semester,
+                        type = periodConfig.type,
+                        compact = false,
+                    )
                 FilterChip(
                     selected = selectedSemester == semester,
                     onClick = { onSemesterSelected(semester) },
-                    label = { Text(label) }
+                    label = { Text(label) },
                 )
             }
         }

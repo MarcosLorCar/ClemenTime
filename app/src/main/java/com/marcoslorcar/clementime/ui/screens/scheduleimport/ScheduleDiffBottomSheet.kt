@@ -62,24 +62,25 @@ fun ScheduleDiffBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     beforeSlots: List<Pair<Subject, ClassSlot>> = emptyList(),
-    afterSlots: List<Pair<Subject, ClassSlot>> = emptyList()
+    afterSlots: List<Pair<Subject, ClassSlot>> = emptyList(),
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        modifier = modifier
+        modifier = modifier,
     ) {
         ScheduleDiffSheetContent(
             diffs = diffs,
             onApply = onApply,
             onIgnore = onIgnore,
             beforeSlots = beforeSlots,
-            afterSlots = afterSlots
+            afterSlots = afterSlots,
         )
     }
 }
@@ -93,45 +94,53 @@ fun ScheduleDiffSheetContent(
     onIgnore: () -> Unit,
     modifier: Modifier = Modifier,
     beforeSlots: List<Pair<Subject, ClassSlot>> = emptyList(),
-    afterSlots: List<Pair<Subject, ClassSlot>> = emptyList()
+    afterSlots: List<Pair<Subject, ClassSlot>> = emptyList(),
 ) {
     val groupedBySubject = remember(diffs) { diffs.groupBy { it.groupKey() } }
     val hasMultipleSubjects = groupedBySubject.size > 1
     var selectedSubjectKeys by remember(diffs) { mutableStateOf(groupedBySubject.keys) }
 
-    val selectedDiffs = remember(diffs, selectedSubjectKeys) {
-        diffs.filter { it.groupKey() in selectedSubjectKeys }
-    }
+    val selectedDiffs =
+        remember(diffs, selectedSubjectKeys) {
+            diffs.filter { it.groupKey() in selectedSubjectKeys }
+        }
 
     // Compute synthetic before/after/changed slots if not explicitly passed
-    val parsedData = remember(diffs, selectedDiffs, beforeSlots, afterSlots) {
-        if (beforeSlots.isNotEmpty() || afterSlots.isNotEmpty()) {
-            Triple(beforeSlots, afterSlots, afterSlots.filter { pair ->
-                selectedDiffs.any { diff -> diff.subjectCode == pair.first.code || diff.subjectName == pair.first.name }
-            }.toSet())
-        } else {
-            val previewDiffs = if (selectedDiffs.isNotEmpty()) selectedDiffs else diffs
-            buildSlotsFromDiffs(previewDiffs)
+    val parsedData =
+        remember(diffs, selectedDiffs, beforeSlots, afterSlots) {
+            if (beforeSlots.isNotEmpty() || afterSlots.isNotEmpty()) {
+                Triple(
+                    beforeSlots,
+                    afterSlots,
+                    afterSlots
+                        .filter { pair ->
+                            selectedDiffs.any { diff ->
+                                diff.subjectCode == pair.first.code || diff.subjectName == pair.first.name
+                            }
+                        }
+                        .toSet(),
+                )
+            } else {
+                val previewDiffs = if (selectedDiffs.isNotEmpty()) selectedDiffs else diffs
+                buildSlotsFromDiffs(previewDiffs)
+            }
         }
-    }
 
     val displayBeforeSlots = parsedData.first
     val displayAfterSlots = parsedData.second
     val highlightedSlots = parsedData.third
 
-    var selectedTab by remember { mutableIntStateOf(1) } // 0 = Before, 1 = After (default to After to highlight changes)
+    var selectedTab by remember {
+        mutableIntStateOf(1)
+    } // 0 = Before, 1 = After (default to After to highlight changes)
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
-    ) {
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp)) {
         // Header Title
         Text(
             text = stringResource(R.string.schedule_changes_detected_title),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
         )
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -140,7 +149,7 @@ fun ScheduleDiffSheetContent(
         Text(
             text = stringResource(R.string.schedule_changes_detected_desc),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         if (diffs.any { it.isSubjectMissingUpstream }) {
@@ -148,13 +157,13 @@ fun ScheduleDiffSheetContent(
             Surface(
                 shape = RoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
                     text = stringResource(R.string.diff_discontinued_subjects_notice),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
         }
@@ -166,19 +175,19 @@ fun ScheduleDiffSheetContent(
         val newLabel = stringResource(R.string.diff_new_label)
         ButtonGroup(
             overflowIndicator = {},
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             toggleableItem(
                 checked = selectedTab == 0,
                 label = previousLabel,
                 onCheckedChange = { if (it) selectedTab = 0 },
-                weight = 1f
+                weight = 1f,
             )
             toggleableItem(
                 checked = selectedTab == 1,
                 label = newLabel,
                 onCheckedChange = { if (it) selectedTab = 1 },
-                weight = 1f
+                weight = 1f,
             )
         }
 
@@ -191,9 +200,7 @@ fun ScheduleDiffSheetContent(
         ScheduleMiniPreview(
             slots = currentPreviewSlots,
             highlightedSlots = currentHighlightedSlots,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(190.dp)
+            modifier = Modifier.fillMaxWidth().height(190.dp),
         )
 
         Spacer(modifier = Modifier.height(14.dp))
@@ -204,14 +211,12 @@ fun ScheduleDiffSheetContent(
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(bottom = 6.dp)
+            modifier = Modifier.padding(bottom = 6.dp),
         )
 
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f, fill = false)
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
         ) {
             if (hasMultipleSubjects) {
                 groupedBySubject.forEach { (key, subjectDiffs) ->
@@ -224,12 +229,13 @@ fun ScheduleDiffSheetContent(
                             diffs = subjectDiffs,
                             isSelected = isSelected,
                             onToggle = { checked ->
-                                selectedSubjectKeys = if (checked) {
-                                    selectedSubjectKeys + key
-                                } else {
-                                    selectedSubjectKeys - key
-                                }
-                            }
+                                selectedSubjectKeys =
+                                    if (checked) {
+                                        selectedSubjectKeys + key
+                                    } else {
+                                        selectedSubjectKeys - key
+                                    }
+                            },
                         )
                     }
                 }
@@ -246,11 +252,11 @@ fun ScheduleDiffSheetContent(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedButton(
                 onClick = onIgnore,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
                 Text(text = stringResource(R.string.dismiss))
             }
@@ -258,7 +264,7 @@ fun ScheduleDiffSheetContent(
             Button(
                 onClick = { onApply(selectedSubjectKeys) },
                 enabled = selectedSubjectKeys.isNotEmpty(),
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             ) {
                 Text(text = stringResource(R.string.apply_updates))
             }
@@ -275,68 +281,70 @@ private fun SubjectDiffGroupCard(
     diffs: List<SlotDiff>,
     isSelected: Boolean,
     onToggle: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val subjectTitle = if (subjectCode.isNotBlank() && subjectCode != subjectName) {
-        "$subjectCode - $subjectName"
-    } else {
-        subjectName
-    }
+    val subjectTitle =
+        if (subjectCode.isNotBlank() && subjectCode != subjectName) {
+            "$subjectCode - $subjectName"
+        } else {
+            subjectName
+        }
     Surface(
         onClick = { onToggle(!isSelected) },
         shape = RoundedCornerShape(10.dp),
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.6f)
-        },
+        color =
+            if (isSelected) {
+                MaterialTheme.colorScheme.surfaceContainerLow
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.6f)
+            },
         tonalElevation = if (isSelected) 1.dp else 0.dp,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Checkbox(
                     checked = isSelected,
-                    onCheckedChange = onToggle
+                    onCheckedChange = onToggle,
                 )
                 Text(
                     text = subjectTitle,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.onSurface
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.weight(1f)
+                    color =
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    modifier = Modifier.weight(1f),
                 )
             }
             diffs.forEach { diff ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
+                    verticalAlignment = Alignment.Top,
                 ) {
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         diff.oldSlot?.let { old ->
                             Text(
                                 text = stringResource(R.string.diff_previous_detail, formatDiffSlotDetail(old)),
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    textDecoration = TextDecoration.LineThrough
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style =
+                                    MaterialTheme.typography.bodySmall.copy(
+                                        textDecoration = TextDecoration.LineThrough
+                                    ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         diff.newSlot?.let { new ->
@@ -344,17 +352,18 @@ private fun SubjectDiffGroupCard(
                                 text = stringResource(R.string.diff_new_detail, formatDiffSlotDetail(new)),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium,
-                                color = if (isSelected) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                                color =
+                                    if (isSelected) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
                             )
                         }
                     }
                     DiffTypeBadge(
                         changeType = diff.changeType,
-                        isSubjectMissingUpstream = diff.isSubjectMissingUpstream
+                        isSubjectMissingUpstream = diff.isSubjectMissingUpstream,
                     )
                 }
             }
@@ -365,42 +374,43 @@ private fun SubjectDiffGroupCard(
 @Composable
 private fun SlotDiffFooterRow(
     diff: SlotDiff,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         tonalElevation = 1.dp,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Subject Code & Name
-                val subjectTitle = if (diff.subjectCode.isNotBlank() && diff.subjectCode != diff.subjectName) {
-                    "${diff.subjectCode} - ${diff.subjectName}"
-                } else {
-                    diff.subjectName
-                }
+                val subjectTitle =
+                    if (diff.subjectCode.isNotBlank() && diff.subjectCode != diff.subjectName) {
+                        "${diff.subjectCode} - ${diff.subjectName}"
+                    } else {
+                        diff.subjectName
+                    }
 
                 Text(
                     text = subjectTitle,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
 
                 // Change Type Badge
                 DiffTypeBadge(
                     changeType = diff.changeType,
-                    isSubjectMissingUpstream = diff.isSubjectMissingUpstream
+                    isSubjectMissingUpstream = diff.isSubjectMissingUpstream,
                 )
             }
 
@@ -408,10 +418,8 @@ private fun SlotDiffFooterRow(
             diff.oldSlot?.let { old ->
                 Text(
                     text = stringResource(R.string.diff_previous_detail, formatDiffSlotDetail(old)),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        textDecoration = TextDecoration.LineThrough
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.LineThrough),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -421,7 +429,7 @@ private fun SlotDiffFooterRow(
                     text = stringResource(R.string.diff_new_detail, formatDiffSlotDetail(new)),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
         }
@@ -432,36 +440,41 @@ private fun SlotDiffFooterRow(
 private fun DiffTypeBadge(
     changeType: DiffType,
     isSubjectMissingUpstream: Boolean = false,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
-    val (containerColor, contentColor, labelRes) = when (changeType) {
-        DiffType.MODIFIED -> Triple(
-            MaterialTheme.colorScheme.tertiaryContainer,
-            MaterialTheme.colorScheme.onTertiaryContainer,
-            R.string.diff_badge_modified
-        )
-        DiffType.ADDED -> Triple(
-            MaterialTheme.colorScheme.primaryContainer,
-            MaterialTheme.colorScheme.onPrimaryContainer,
-            R.string.diff_badge_added
-        )
-        DiffType.REMOVED -> Triple(
-            MaterialTheme.colorScheme.errorContainer,
-            MaterialTheme.colorScheme.onErrorContainer,
-            if (isSubjectMissingUpstream) R.string.diff_badge_discontinued else R.string.diff_badge_removed
-        )
-    }
+    val (containerColor, contentColor, labelRes) =
+        when (changeType) {
+            DiffType.MODIFIED ->
+                Triple(
+                    MaterialTheme.colorScheme.tertiaryContainer,
+                    MaterialTheme.colorScheme.onTertiaryContainer,
+                    R.string.diff_badge_modified,
+                )
+            DiffType.ADDED ->
+                Triple(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    MaterialTheme.colorScheme.onPrimaryContainer,
+                    R.string.diff_badge_added,
+                )
+            DiffType.REMOVED ->
+                Triple(
+                    MaterialTheme.colorScheme.errorContainer,
+                    MaterialTheme.colorScheme.onErrorContainer,
+                    if (isSubjectMissingUpstream) R.string.diff_badge_discontinued else R.string.diff_badge_removed,
+                )
+        }
 
     Box(
-        modifier = modifier
-            .background(color = containerColor, shape = RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+        modifier =
+            modifier
+                .background(color = containerColor, shape = RoundedCornerShape(4.dp))
+                .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
         Text(
             text = stringResource(labelRes),
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
-            color = contentColor
+            color = contentColor,
         )
     }
 }
@@ -469,15 +482,15 @@ private fun DiffTypeBadge(
 @Composable
 private fun formatDiffSlotDetail(snapshot: DiffSlotSnapshot): String {
     val locale = LocalLocale.current.platformLocale
-    val roomFormatted = snapshot.classroom?.trim()?.takeIf { it.isNotEmpty() }
-        ?.let { stringResource(R.string.room_prefix, it) }
-    val profFormatted = snapshot.professor?.trim()?.takeIf { it.isNotEmpty() }
-        ?.let { stringResource(R.string.prof_prefix, it) }
+    val roomFormatted =
+        snapshot.classroom?.trim()?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.room_prefix, it) }
+    val profFormatted =
+        snapshot.professor?.trim()?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.prof_prefix, it) }
     return formatDiffSlotDetail(
         snapshot = snapshot,
         locale = locale,
         roomFormatted = roomFormatted,
-        profFormatted = profFormatted
+        profFormatted = profFormatted,
     )
 }
 
@@ -485,25 +498,28 @@ internal fun formatDiffSlotDetail(
     snapshot: DiffSlotSnapshot,
     locale: Locale,
     roomFormatted: String?,
-    profFormatted: String?
+    profFormatted: String?,
 ): String {
-    val dayStr = snapshot.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
-        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
-    val timeStr = String.format(
-        Locale.US,
-        "%02d:%02d - %02d:%02d",
-        snapshot.startTime.hour,
-        snapshot.startTime.minute,
-        snapshot.endTime.hour,
-        snapshot.endTime.minute
-    )
+    val dayStr =
+        snapshot.dayOfWeek.getDisplayName(TextStyle.FULL, locale).replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(locale) else it.toString()
+        }
+    val timeStr =
+        String.format(
+            Locale.US,
+            "%02d:%02d - %02d:%02d",
+            snapshot.startTime.hour,
+            snapshot.startTime.minute,
+            snapshot.endTime.hour,
+            snapshot.endTime.minute,
+        )
     val extra = listOfNotNull(roomFormatted, profFormatted).joinToString(", ")
     return if (extra.isNotBlank()) "$dayStr $timeStr ($extra)" else "$dayStr $timeStr"
 }
 
 /**
- * Builds preview Subject/ClassSlot pairs directly from structured snapshots on [SlotDiff]
- * when no explicit full-schedule before/after lists were provided by the caller.
+ * Builds preview Subject/ClassSlot pairs directly from structured snapshots on [SlotDiff] when no explicit
+ * full-schedule before/after lists were provided by the caller.
  */
 internal fun buildSlotsFromDiffs(
     diffs: List<SlotDiff>
@@ -516,44 +532,47 @@ internal fun buildSlotsFromDiffs(
 
     diffs.forEach { diff ->
         val key = diff.groupKey()
-        val subject = subjectsByKey.getOrPut(key) {
-            val subjectIndex = subjectsByKey.size
-            Subject(
-                id = (subjectIndex + 1).toLong(),
-                code = diff.subjectCode.ifBlank { "SUBJ" },
-                name = diff.subjectName.ifBlank { "Subject" },
-                color = diff.subjectColor ?: getSubjectColor(subjectIndex),
-                isActive = true
-            )
-        }
+        val subject =
+            subjectsByKey.getOrPut(key) {
+                val subjectIndex = subjectsByKey.size
+                Subject(
+                    id = (subjectIndex + 1).toLong(),
+                    code = diff.subjectCode.ifBlank { "SUBJ" },
+                    name = diff.subjectName.ifBlank { "Subject" },
+                    color = diff.subjectColor ?: getSubjectColor(subjectIndex),
+                    isActive = true,
+                )
+            }
 
         diff.oldSlot?.let { snapshot ->
-            val slot = ClassSlot(
-                id = nextSlotId++,
-                subjectId = subject.id,
-                dayOfWeek = snapshot.dayOfWeek,
-                startTime = snapshot.startTime,
-                endTime = snapshot.endTime,
-                classroom = snapshot.classroom,
-                labGroupName = snapshot.labGroupName,
-                entryType = snapshot.entryType,
-                professor = snapshot.professor
-            )
+            val slot =
+                ClassSlot(
+                    id = nextSlotId++,
+                    subjectId = subject.id,
+                    dayOfWeek = snapshot.dayOfWeek,
+                    startTime = snapshot.startTime,
+                    endTime = snapshot.endTime,
+                    classroom = snapshot.classroom,
+                    labGroupName = snapshot.labGroupName,
+                    entryType = snapshot.entryType,
+                    professor = snapshot.professor,
+                )
             beforeSlots.add(Pair(subject, slot))
         }
 
         diff.newSlot?.let { snapshot ->
-            val slot = ClassSlot(
-                id = nextSlotId++,
-                subjectId = subject.id,
-                dayOfWeek = snapshot.dayOfWeek,
-                startTime = snapshot.startTime,
-                endTime = snapshot.endTime,
-                classroom = snapshot.classroom,
-                labGroupName = snapshot.labGroupName,
-                entryType = snapshot.entryType,
-                professor = snapshot.professor
-            )
+            val slot =
+                ClassSlot(
+                    id = nextSlotId++,
+                    subjectId = subject.id,
+                    dayOfWeek = snapshot.dayOfWeek,
+                    startTime = snapshot.startTime,
+                    endTime = snapshot.endTime,
+                    classroom = snapshot.classroom,
+                    labGroupName = snapshot.labGroupName,
+                    entryType = snapshot.entryType,
+                    professor = snapshot.professor,
+                )
             val pair = Pair(subject, slot)
             afterSlots.add(pair)
             changedSlots.add(pair)
@@ -564,13 +583,14 @@ internal fun buildSlotsFromDiffs(
 }
 
 private fun getSubjectColor(index: Int): Int {
-    val colors = listOf(
-        0xFF2196F3.toInt(), // Blue
-        0xFF4CAF50.toInt(), // Green
-        0xFFFF9800.toInt(), // Orange
-        0xFF9C27B0.toInt(), // Purple
-        0xFFE91E63.toInt()  // Pink
-    )
+    val colors =
+        listOf(
+            0xFF2196F3.toInt(), // Blue
+            0xFF4CAF50.toInt(), // Green
+            0xFFFF9800.toInt(), // Orange
+            0xFF9C27B0.toInt(), // Purple
+            0xFFE91E63.toInt(), // Pink
+        )
     return colors[index % colors.size]
 }
 
@@ -578,51 +598,56 @@ private fun getSubjectColor(index: Int): Int {
 // PREVIEWS
 // ==========================================
 
-private val sampleDiffs = listOf(
-    SlotDiff(
-        subjectCode = "PROG",
-        subjectName = "Programación I",
-        changeType = DiffType.MODIFIED,
-        oldSlot = DiffSlotSnapshot(
-            dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(9, 0),
-            endTime = LocalTime.of(11, 0),
-            entryType = EntryType.THEORY,
-            classroom = "1.1"
+private val sampleDiffs =
+    listOf(
+        SlotDiff(
+            subjectCode = "PROG",
+            subjectName = "Programación I",
+            changeType = DiffType.MODIFIED,
+            oldSlot =
+                DiffSlotSnapshot(
+                    dayOfWeek = DayOfWeek.MONDAY,
+                    startTime = LocalTime.of(9, 0),
+                    endTime = LocalTime.of(11, 0),
+                    entryType = EntryType.THEORY,
+                    classroom = "1.1",
+                ),
+            newSlot =
+                DiffSlotSnapshot(
+                    dayOfWeek = DayOfWeek.TUESDAY,
+                    startTime = LocalTime.of(11, 0),
+                    endTime = LocalTime.of(13, 0),
+                    entryType = EntryType.THEORY,
+                    classroom = "1.2",
+                ),
         ),
-        newSlot = DiffSlotSnapshot(
-            dayOfWeek = DayOfWeek.TUESDAY,
-            startTime = LocalTime.of(11, 0),
-            endTime = LocalTime.of(13, 0),
-            entryType = EntryType.THEORY,
-            classroom = "1.2"
-        )
-    ),
-    SlotDiff(
-        subjectCode = "ED",
-        subjectName = "Estructuras de Datos",
-        changeType = DiffType.ADDED,
-        newSlot = DiffSlotSnapshot(
-            dayOfWeek = DayOfWeek.THURSDAY,
-            startTime = LocalTime.of(15, 30),
-            endTime = LocalTime.of(17, 30),
-            entryType = EntryType.LAB,
-            classroom = "Lab 3"
-        )
-    ),
-    SlotDiff(
-        subjectCode = "FDD",
-        subjectName = "Fundamentos del Diseño",
-        changeType = DiffType.REMOVED,
-        oldSlot = DiffSlotSnapshot(
-            dayOfWeek = DayOfWeek.FRIDAY,
-            startTime = LocalTime.of(9, 0),
-            endTime = LocalTime.of(11, 0),
-            entryType = EntryType.THEORY,
-            classroom = "2.1"
-        )
+        SlotDiff(
+            subjectCode = "ED",
+            subjectName = "Estructuras de Datos",
+            changeType = DiffType.ADDED,
+            newSlot =
+                DiffSlotSnapshot(
+                    dayOfWeek = DayOfWeek.THURSDAY,
+                    startTime = LocalTime.of(15, 30),
+                    endTime = LocalTime.of(17, 30),
+                    entryType = EntryType.LAB,
+                    classroom = "Lab 3",
+                ),
+        ),
+        SlotDiff(
+            subjectCode = "FDD",
+            subjectName = "Fundamentos del Diseño",
+            changeType = DiffType.REMOVED,
+            oldSlot =
+                DiffSlotSnapshot(
+                    dayOfWeek = DayOfWeek.FRIDAY,
+                    startTime = LocalTime.of(9, 0),
+                    endTime = LocalTime.of(11, 0),
+                    entryType = EntryType.THEORY,
+                    classroom = "2.1",
+                ),
+        ),
     )
-)
 
 @Preview(showBackground = true, name = "Schedule Diff Content - Light Mode")
 @Composable
@@ -632,7 +657,7 @@ fun ScheduleDiffSheetContentPreview() {
             ScheduleDiffSheetContent(
                 diffs = sampleDiffs,
                 onApply = { _ -> },
-                onIgnore = {}
+                onIgnore = {},
             )
         }
     }
@@ -641,7 +666,7 @@ fun ScheduleDiffSheetContentPreview() {
 @Preview(
     showBackground = true,
     name = "Schedule Diff Content - Dark Mode",
-    uiMode = Configuration.UI_MODE_NIGHT_YES
+    uiMode = Configuration.UI_MODE_NIGHT_YES,
 )
 @Composable
 fun ScheduleDiffSheetContentDarkPreview() {
@@ -650,7 +675,7 @@ fun ScheduleDiffSheetContentDarkPreview() {
             ScheduleDiffSheetContent(
                 diffs = sampleDiffs,
                 onApply = { _ -> },
-                onIgnore = {}
+                onIgnore = {},
             )
         }
     }

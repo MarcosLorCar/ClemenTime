@@ -21,13 +21,14 @@ internal fun examCellColors(
     second: Color?,
     isPast: Boolean,
     highContrast: Boolean,
-    colors: ColorScheme
+    colors: ColorScheme,
 ): ExamCellColors {
-    val alpha = when {
-        highContrast -> SUBJECT_HIGH_CONTRAST_ALPHA
-        isPast -> PAST_EXAM_TINT
-        else -> EXAM_TINT
-    }
+    val alpha =
+        when {
+            highContrast -> SUBJECT_HIGH_CONTRAST_ALPHA
+            isPast -> PAST_EXAM_TINT
+            else -> EXAM_TINT
+        }
     fun tint(subject: Color): Color {
         val accent = if (isPast) lerp(colors.onSurfaceVariant, subject, PAST_SATURATION) else subject
         return accent.copy(alpha = alpha).compositeOver(colors.surfaceContainerLow)

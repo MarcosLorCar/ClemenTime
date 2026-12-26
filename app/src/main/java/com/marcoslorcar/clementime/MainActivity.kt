@@ -71,15 +71,14 @@ import com.marcoslorcar.clementime.ui.theme.ClemenTimeTheme
 import com.marcoslorcar.clementime.worker.FcmTopicManager
 import com.marcoslorcar.clementime.worker.ScheduleUpdateWorker.Companion.EXTRA_SHOW_SCHEDULE_DIFF
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.reflect.KClass
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
-    @Inject
-    lateinit var settingsRepository: SettingsRepository
+    @Inject lateinit var settingsRepository: SettingsRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -98,34 +97,39 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             val themeMode by settingsRepository.themeFlow.collectAsStateWithLifecycle(initialValue = "system")
-            val selectedTheme by settingsRepository.selectedThemeFlow.collectAsStateWithLifecycle(initialValue = "clementine")
-            val isOnboardingCompleted by settingsRepository.isOnboardingCompletedFlow.collectAsStateWithLifecycle(initialValue = null)
+            val selectedTheme by
+                settingsRepository.selectedThemeFlow.collectAsStateWithLifecycle(initialValue = "clementine")
+            val isOnboardingCompleted by
+                settingsRepository.isOnboardingCompletedFlow.collectAsStateWithLifecycle(initialValue = null)
 
-            val darkTheme = when (themeMode) {
-                "light" -> false
-                "dark" -> true
-                else -> isSystemInDarkTheme()
-            }
+            val darkTheme =
+                when (themeMode) {
+                    "light" -> false
+                    "dark" -> true
+                    else -> isSystemInDarkTheme()
+                }
 
             DisposableEffect(darkTheme) {
                 enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.auto(
-                        android.graphics.Color.TRANSPARENT,
-                        android.graphics.Color.TRANSPARENT,
-                        detectDarkMode = { darkTheme }
-                    ),
-                    navigationBarStyle = SystemBarStyle.auto(
-                        android.graphics.Color.TRANSPARENT,
-                        android.graphics.Color.TRANSPARENT,
-                        detectDarkMode = { darkTheme }
-                    )
+                    statusBarStyle =
+                        SystemBarStyle.auto(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                            detectDarkMode = { darkTheme },
+                        ),
+                    navigationBarStyle =
+                        SystemBarStyle.auto(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                            detectDarkMode = { darkTheme },
+                        ),
                 )
                 onDispose {}
             }
 
             ClemenTimeTheme(
                 darkTheme = darkTheme,
-                selectedTheme = selectedTheme
+                selectedTheme = selectedTheme,
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -136,7 +140,7 @@ class MainActivity : AppCompatActivity() {
                             ClemenTimeApp(
                                 settingsRepository = settingsRepository,
                                 isOnboardingCompleted = completed,
-                                showScheduleDiffOnLaunch = showScheduleDiff
+                                showScheduleDiffOnLaunch = showScheduleDiff,
                             )
                         }
                     }
@@ -155,14 +159,15 @@ private data class NavigationSuiteItem(
     val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
-    val routeClass: KClass<*>
+    val routeClass: KClass<*>,
 )
 
-private val TabRoutes = listOf(
-    ScheduleListRoute::class,
-    SubjectsRoute::class,
-    MoreRoute::class
-)
+private val TabRoutes =
+    listOf(
+        ScheduleListRoute::class,
+        SubjectsRoute::class,
+        MoreRoute::class,
+    )
 
 private fun getTabIndex(entry: NavBackStackEntry?): Int {
     return entry?.destination?.let { dest ->
@@ -170,13 +175,18 @@ private fun getTabIndex(entry: NavBackStackEntry?): Int {
     } ?: -1
 }
 
-private enum class NewsState { UNCHECKED, HIDDEN, AUTOMATIC, PREVIEW }
+private enum class NewsState {
+    UNCHECKED,
+    HIDDEN,
+    AUTOMATIC,
+    PREVIEW,
+}
 
 @Composable
 fun ClemenTimeApp(
     settingsRepository: SettingsRepository,
     isOnboardingCompleted: Boolean,
-    showScheduleDiffOnLaunch: Boolean = false
+    showScheduleDiffOnLaunch: Boolean = false,
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -188,39 +198,42 @@ fun ClemenTimeApp(
         }
     }
 
-    val isNavVisible = currentDestination?.let { dest ->
-        (dest.hasRoute(ScheduleListRoute::class) || 
-        dest.hasRoute(SubjectsRoute::class) || 
-        dest.hasRoute(MoreRoute::class)) && !dest.hasRoute(OnboardingRoute::class)
-    } ?: true
+    val isNavVisible =
+        currentDestination?.let { dest ->
+            (dest.hasRoute(ScheduleListRoute::class) ||
+                dest.hasRoute(SubjectsRoute::class) ||
+                dest.hasRoute(MoreRoute::class)) && !dest.hasRoute(OnboardingRoute::class)
+        } ?: true
 
     val adaptiveInfo = currentWindowAdaptiveInfo()
-    val layoutType = if (!isNavVisible) {
-        NavigationSuiteType.None
-    } else {
-        NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(adaptiveInfo)
-    }
+    val layoutType =
+        if (!isNavVisible) {
+            NavigationSuiteType.None
+        } else {
+            NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(adaptiveInfo)
+        }
 
-    val items = listOf(
-        NavigationSuiteItem(
-            label = stringResource(R.string.schedule_screen_title),
-            selectedIcon = ViewWeekFilled,
-            unselectedIcon = ViewWeekOutlined,
-            routeClass = ScheduleListRoute::class
-        ),
-        NavigationSuiteItem(
-            label = stringResource(R.string.subjects_screen_title),
-            selectedIcon = Icons.Filled.School,
-            unselectedIcon = Icons.Outlined.School,
-            routeClass = SubjectsRoute::class
-        ),
-        NavigationSuiteItem(
-            label = stringResource(R.string.more_screen_title),
-            selectedIcon = PageInfoFilled,
-            unselectedIcon = PageInfoOutlined,
-            routeClass = MoreRoute::class
+    val items =
+        listOf(
+            NavigationSuiteItem(
+                label = stringResource(R.string.schedule_screen_title),
+                selectedIcon = ViewWeekFilled,
+                unselectedIcon = ViewWeekOutlined,
+                routeClass = ScheduleListRoute::class,
+            ),
+            NavigationSuiteItem(
+                label = stringResource(R.string.subjects_screen_title),
+                selectedIcon = Icons.Filled.School,
+                unselectedIcon = Icons.Outlined.School,
+                routeClass = SubjectsRoute::class,
+            ),
+            NavigationSuiteItem(
+                label = stringResource(R.string.more_screen_title),
+                selectedIcon = PageInfoFilled,
+                unselectedIcon = PageInfoOutlined,
+                routeClass = MoreRoute::class,
+            ),
         )
-    )
 
     val navigateToTab = { route: Any ->
         navController.navigate(route) {
@@ -253,7 +266,7 @@ fun ClemenTimeApp(
                 dismissNews()
                 openExams = true
                 navigateToTab(SubjectsRoute)
-            }
+            },
         )
     }
 
@@ -274,25 +287,26 @@ fun ClemenTimeApp(
                     item(
                         selected = isSelected,
                         onClick = {
-                            val route = when (item.routeClass) {
-                                ScheduleListRoute::class -> ScheduleListRoute
-                                SubjectsRoute::class -> SubjectsRoute
-                                MoreRoute::class -> MoreRoute()
-                                else -> return@item
-                            }
+                            val route =
+                                when (item.routeClass) {
+                                    ScheduleListRoute::class -> ScheduleListRoute
+                                    SubjectsRoute::class -> SubjectsRoute
+                                    MoreRoute::class -> MoreRoute()
+                                    else -> return@item
+                                }
                             navigateToTab(route)
                         },
                         icon = {
                             Icon(
                                 imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                                contentDescription = null
+                                contentDescription = null,
                             )
                         },
-                        label = { Text(item.label) }
+                        label = { Text(item.label) },
                     )
                 }
             }
-        }
+        },
     ) {
         NavHost(
             navController = navController,
@@ -301,7 +315,7 @@ fun ClemenTimeApp(
             enterTransition = {
                 val fromIndex = getTabIndex(initialState)
                 val toIndex = getTabIndex(targetState)
-                
+
                 if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
                     if (toIndex > fromIndex) {
                         fadeIn(tween(300)) + slideInHorizontally(tween(300)) { it / 3 }
@@ -315,7 +329,7 @@ fun ClemenTimeApp(
             exitTransition = {
                 val fromIndex = getTabIndex(initialState)
                 val toIndex = getTabIndex(targetState)
-                
+
                 if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
                     if (toIndex > fromIndex) {
                         fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { -it / 3 }
@@ -329,7 +343,7 @@ fun ClemenTimeApp(
             popEnterTransition = {
                 val fromIndex = getTabIndex(initialState)
                 val toIndex = getTabIndex(targetState)
-                
+
                 if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
                     if (toIndex > fromIndex) {
                         fadeIn(tween(300)) + slideInHorizontally(tween(300)) { it / 3 }
@@ -343,7 +357,7 @@ fun ClemenTimeApp(
             popExitTransition = {
                 val fromIndex = getTabIndex(initialState)
                 val toIndex = getTabIndex(targetState)
-                
+
                 if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
                     if (toIndex > fromIndex) {
                         fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { -it / 3 }
@@ -353,7 +367,7 @@ fun ClemenTimeApp(
                 } else {
                     fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { it / 3 }
                 }
-            }
+            },
         ) {
             composable<OnboardingRoute> {
                 OnboardingScreen(
@@ -377,14 +391,12 @@ fun ClemenTimeApp(
                     },
                     onNavigateToConflictResolver = {
                         navController.navigate(ConflictResolverRoute)
-                    }
+                    },
                 )
             }
 
             composable<ConflictResolverRoute> {
-                ConflictResolverScreen(
-                    onBack = { navController.popBackStack() }
-                )
+                ConflictResolverScreen(onBack = { navController.popBackStack() })
             }
 
             composable<ImportRoute> {
@@ -397,7 +409,7 @@ fun ClemenTimeApp(
                     },
                     onNavigateToAddSubject = {
                         navController.navigate(AddEditSubjectRoute())
-                    }
+                    },
                 )
             }
 
@@ -408,7 +420,7 @@ fun ClemenTimeApp(
                     onShowWhatsNew = { news = NewsState.PREVIEW },
                     onNavigateToImport = {
                         navController.navigate(ImportRoute)
-                    }
+                    },
                 )
             }
 
@@ -422,14 +434,14 @@ fun ClemenTimeApp(
                     onNavigateToSchedule = focusScheduleSlot,
                     onNavigateToImport = {
                         navController.navigate(ImportRoute)
-                    }
+                    },
                 )
             }
 
             composable<AddEditSubjectRoute> {
                 AddEditSubjectScreen(
                     onBack = { navController.popBackStack() },
-                    onNavigateToSchedule = focusScheduleSlot
+                    onNavigateToSchedule = focusScheduleSlot,
                 )
             }
         }

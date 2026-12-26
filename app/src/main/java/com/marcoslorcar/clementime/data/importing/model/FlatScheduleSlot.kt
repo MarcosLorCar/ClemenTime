@@ -9,8 +9,7 @@ import kotlinx.serialization.json.JsonNames
 @Serializable
 data class JsonFlatSlot(
     val grupo: String = "",
-    @JsonNames("trimestre", "periodo", "term", "semester")
-    val cuatrimestre: String = "1C",
+    @JsonNames("trimestre", "periodo", "term", "semester") val cuatrimestre: String = "1C",
     val dia: String = "",
     @SerialName("hora_inicio") val horaInicio: String = "",
     @SerialName("hora_fin") val horaFin: String = "",
@@ -20,5 +19,5 @@ data class JsonFlatSlot(
     val aula: String = "",
     val profesor: String = "",
     @SerialName("es_laboratorio") val esLaboratorio: Boolean = false,
-    @SerialName("grupo_practicas") val grupoPracticas: String = ""
+    @SerialName("grupo_practicas") val grupoPracticas: String = "",
 )

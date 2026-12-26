@@ -11,13 +11,13 @@ val DAY_START_TIME: LocalTime = LocalTime.of(8, 30)
 val DAY_END_TIME: LocalTime = LocalTime.of(21, 30)
 
 /**
- * Returns a unique single-character label for the day of the week, handling common
- * linguistic collisions (e.g., Tuesday/Thursday in English, Tuesday/Wednesday in Spanish).
+ * Returns a unique single-character label for the day of the week, handling common linguistic collisions (e.g.,
+ * Tuesday/Thursday in English, Tuesday/Wednesday in Spanish).
  */
 fun DayOfWeek.getNarrowLabel(locale: Locale): String {
     val standard = this.getDisplayName(TextStyle.NARROW, locale)
     if (standard.isEmpty()) return ""
-    
+
     val firstChar = standard.first()
 
     return when {
@@ -25,42 +25,43 @@ fun DayOfWeek.getNarrowLabel(locale: Locale): String {
         this == DayOfWeek.WEDNESDAY && locale.language == "es" && firstChar.equals('m', true) -> {
             if (firstChar.isLowerCase()) "x" else "X"
         }
-        
+
         // English Thursday: Tuesday (T) vs Thursday (T) -> Thursday becomes 'R'
         this == DayOfWeek.THURSDAY && locale.language == "en" && firstChar.equals('t', true) -> {
             if (firstChar.isLowerCase()) "r" else "R"
         }
-        
+
         // English Sunday: Saturday (S) vs Sunday (S) -> Sunday becomes 'U'
         this == DayOfWeek.SUNDAY && locale.language == "en" && firstChar.equals('s', true) -> {
             if (firstChar.isLowerCase()) "u" else "U"
         }
-        
+
         else -> standard
     }
 }
 
 fun DayOfWeek.shortName(locale: Locale): String =
     getDisplayName(
-        TextStyle.FULL_STANDALONE,
-        locale
-    ).replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }.take(3)
+            TextStyle.FULL_STANDALONE,
+            locale,
+        )
+        .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
+        .take(3)
 
 /**
- * Represents a horizontal row/bucket in the timeline that contains
- * one or more overlapping class slots, organized into columns to minimize width.
+ * Represents a horizontal row/bucket in the timeline that contains one or more overlapping class slots, organized into
+ * columns to minimize width.
  */
 data class TimelineCluster(
     val startTime: LocalTime,
     val endTime: LocalTime,
-    val columns: List<List<Pair<Subject, ClassSlot>>>
+    val columns: List<List<Pair<Subject, ClassSlot>>>,
 ) {
-    val items: List<Pair<Subject, ClassSlot>> get() = columns.flatten()
+    val items: List<Pair<Subject, ClassSlot>>
+        get() = columns.flatten()
 }
 
-fun groupSlotsIntoClusters(
-    slots: List<Pair<Subject, ClassSlot>>
-): List<TimelineCluster> {
+fun groupSlotsIntoClusters(slots: List<Pair<Subject, ClassSlot>>): List<TimelineCluster> {
     if (slots.isEmpty()) return emptyList()
 
     val sorted = slots.sortedBy { it.second.startTime }
@@ -94,13 +95,11 @@ fun groupSlotsIntoClusters(
     return clusters
 }
 
-/**
- * Packs cluster items into the minimum number of columns using a greedy interval scheduling approach.
- */
+/** Packs cluster items into the minimum number of columns using a greedy interval scheduling approach. */
 private fun packCluster(
     start: LocalTime,
     end: LocalTime,
-    items: List<Pair<Subject, ClassSlot>>
+    items: List<Pair<Subject, ClassSlot>>,
 ): TimelineCluster {
     val sortedItems = items.sortedWith(compareBy({ it.second.startTime }, { it.second.endTime }))
     val columns = mutableListOf<MutableList<Pair<Subject, ClassSlot>>>()

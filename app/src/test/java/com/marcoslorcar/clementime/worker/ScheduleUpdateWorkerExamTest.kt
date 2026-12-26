@@ -10,25 +10,26 @@ import com.marcoslorcar.clementime.testing.ExamFeed
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.catalogExam
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalTime
 
 class ScheduleUpdateWorkerExamTest {
     private val subject = Subject(1, "CS101-ALT", "Programming", 0, isActive = true, semester = 1)
-    private val existing = Exam(
-        id = 2,
-        subjectId = subject.id,
-        convocatoria = "Ordinaria",
-        date = LocalDate.parse(catalogExam.fecha),
-        startTime = LocalTime.of(8, 0),
-        rooms = "Lab 1",
-        isFromRemote = true,
-        remoteKey = catalogExam.id
-    )
+    private val existing =
+        Exam(
+            id = 2,
+            subjectId = subject.id,
+            convocatoria = "Ordinaria",
+            date = LocalDate.parse(catalogExam.fecha),
+            startTime = LocalTime.of(8, 0),
+            rooms = "Lab 1",
+            isFromRemote = true,
+            remoteKey = catalogExam.id,
+        )
     private val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())), listOf(existing))
     private val settings = SettingsRepository(InMemoryPreferences())
     private val alerts = mutableListOf<List<String>>()
@@ -81,7 +82,7 @@ class ScheduleUpdateWorkerExamTest {
             context = null,
             settingsRepository = settings,
             importRepository = ImportRepository(dao, apiService = api),
-            apiService = api
+            apiService = api,
         )
 
         assertEquals(api.entry.hash, settings.getLastKnownExamsHash())
@@ -97,12 +98,13 @@ class ScheduleUpdateWorkerExamTest {
         assertEquals(false, FcmTopicManager.shouldEnqueueExamBackfill(settings))
     }
 
-    private suspend fun runWorker(api: ExamFeed): Result = ScheduleUpdateWorker.runBackgroundSync(
-        context = null,
-        settingsRepository = settings,
-        importRepository = ImportRepository(dao, apiService = api),
-        apiService = api,
-        onExamChanges = { alerts.add(it) },
-        onTimetableChanges = { error("Expected an exam-only update") }
-    )
+    private suspend fun runWorker(api: ExamFeed): Result =
+        ScheduleUpdateWorker.runBackgroundSync(
+            context = null,
+            settingsRepository = settings,
+            importRepository = ImportRepository(dao, apiService = api),
+            apiService = api,
+            onExamChanges = { alerts.add(it) },
+            onTimetableChanges = { error("Expected an exam-only update") },
+        )
 }

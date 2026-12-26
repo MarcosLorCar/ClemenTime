@@ -1,5 +1,10 @@
 package com.marcoslorcar.clementime.ui.widget
 
+import java.time.LocalDate
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -17,11 +22,6 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
-import java.util.concurrent.atomic.AtomicReference
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScheduleWidgetUtilsTest {
@@ -64,7 +64,7 @@ class ScheduleWidgetUtilsTest {
                 scheduleAlarm = {
                     alarmThread.set(Thread.currentThread().name)
                     done.complete(Unit)
-                }
+                },
             )
 
             done.await()
@@ -109,7 +109,7 @@ class ScheduleWidgetUtilsTest {
                     }
                     1
                 },
-                scheduleAlarm = { alarmCalls.incrementAndGet() }
+                scheduleAlarm = { alarmCalls.incrementAndGet() },
             )
         }
 
@@ -143,14 +143,14 @@ class ScheduleWidgetUtilsTest {
         var alarmCalls = 0
         ScheduleWidgetUtils.enqueueRefreshInternal(
             performUpdate = { 0 },
-            scheduleAlarm = { alarmCalls++ }
+            scheduleAlarm = { alarmCalls++ },
         )
         advanceUntilIdle()
         assertEquals(0, alarmCalls)
 
         ScheduleWidgetUtils.enqueueRefreshInternal(
             performUpdate = { 2 },
-            scheduleAlarm = { alarmCalls++ }
+            scheduleAlarm = { alarmCalls++ },
         )
         advanceUntilIdle()
         assertEquals(1, alarmCalls)
@@ -173,7 +173,7 @@ class ScheduleWidgetUtilsTest {
                 run1Gate.await()
                 1
             },
-            scheduleAlarm = {}
+            scheduleAlarm = {},
         )
         runCurrent()
         assertEquals(1, runs.get())
@@ -186,7 +186,7 @@ class ScheduleWidgetUtilsTest {
                 run2Gate.await()
                 1
             },
-            scheduleAlarm = {}
+            scheduleAlarm = {},
         )
         runCurrent()
 
@@ -215,7 +215,7 @@ class ScheduleWidgetUtilsTest {
             onFinish = { finishCalls++ },
             onFailure = { caughtException = it },
             performUpdate = { error("Glance failure") },
-            scheduleAlarm = { alarmCalls++ }
+            scheduleAlarm = { alarmCalls++ },
         )
         advanceUntilIdle()
 
@@ -237,7 +237,7 @@ class ScheduleWidgetUtilsTest {
                 onFinish = { finishCalls++ },
                 onFailure = { failureCalls++ },
                 performUpdate = { throw CancellationException("cancelled") },
-                scheduleAlarm = {}
+                scheduleAlarm = {},
             )
         } finally {
             assertEquals(1, finishCalls)
@@ -251,11 +251,12 @@ class ScheduleWidgetUtilsTest {
         ScheduleWidgetUtils.setDispatcherForTesting(testDispatcher)
 
         var finishCalls = 0
-        val cancelledJob = ScheduleWidgetUtils.enqueueBroadcastRefreshInternal(
-            onFinish = { finishCalls++ },
-            performUpdate = { throw CancellationException("cancelled") },
-            scheduleAlarm = {}
-        )
+        val cancelledJob =
+            ScheduleWidgetUtils.enqueueBroadcastRefreshInternal(
+                onFinish = { finishCalls++ },
+                performUpdate = { throw CancellationException("cancelled") },
+                scheduleAlarm = {},
+            )
         advanceUntilIdle()
         assertTrue(cancelledJob.isCancelled)
         assertEquals(1, finishCalls)
@@ -267,7 +268,7 @@ class ScheduleWidgetUtilsTest {
                 subsequentRuns++
                 1
             },
-            scheduleAlarm = {}
+            scheduleAlarm = {},
         )
         advanceUntilIdle()
         assertEquals(1, subsequentRuns)
@@ -285,33 +286,36 @@ class ScheduleWidgetUtilsTest {
         var alarmCount = 0
 
         // First launch on 2026-09-13 triggers a background refresh.
-        val firstTriggered = ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
-            performUpdate = {
-                refreshCount++
-                1
-            },
-            scheduleAlarm = { alarmCount++ }
-        )
+        val firstTriggered =
+            ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
+                performUpdate = {
+                    refreshCount++
+                    1
+                },
+                scheduleAlarm = { alarmCount++ },
+            )
         advanceUntilIdle()
         assertTrue(firstTriggered)
         assertEquals(1, refreshCount)
         assertEquals(1, alarmCount)
 
         // Subsequent same-day foreground resumes skip the refresh entirely.
-        val secondTriggered = ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
-            performUpdate = {
-                refreshCount++
-                1
-            },
-            scheduleAlarm = { alarmCount++ }
-        )
-        val thirdTriggered = ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
-            performUpdate = {
-                refreshCount++
-                1
-            },
-            scheduleAlarm = { alarmCount++ }
-        )
+        val secondTriggered =
+            ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
+                performUpdate = {
+                    refreshCount++
+                    1
+                },
+                scheduleAlarm = { alarmCount++ },
+            )
+        val thirdTriggered =
+            ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
+                performUpdate = {
+                    refreshCount++
+                    1
+                },
+                scheduleAlarm = { alarmCount++ },
+            )
         advanceUntilIdle()
         assertFalse(secondTriggered)
         assertFalse(thirdTriggered)
@@ -320,13 +324,14 @@ class ScheduleWidgetUtilsTest {
 
         // Day rollover triggers a new refresh.
         currentDate = LocalDate.of(2026, 9, 14)
-        val nextDayTriggered = ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
-            performUpdate = {
-                refreshCount++
-                1
-            },
-            scheduleAlarm = { alarmCount++ }
-        )
+        val nextDayTriggered =
+            ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
+                performUpdate = {
+                    refreshCount++
+                    1
+                },
+                scheduleAlarm = { alarmCount++ },
+            )
         advanceUntilIdle()
         assertTrue(nextDayTriggered)
         assertEquals(2, refreshCount)
@@ -341,26 +346,28 @@ class ScheduleWidgetUtilsTest {
         ScheduleWidgetUtils.todayProvider = { LocalDate.of(2026, 9, 13) }
         var attempts = 0
 
-        val firstTriggered = ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
-            onFailure = {},
-            performUpdate = {
-                attempts++
-                error("Transient error")
-            },
-            scheduleAlarm = {}
-        )
+        val firstTriggered =
+            ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
+                onFailure = {},
+                performUpdate = {
+                    attempts++
+                    error("Transient error")
+                },
+                scheduleAlarm = {},
+            )
         advanceUntilIdle()
         assertTrue(firstTriggered)
         assertEquals(1, attempts)
 
         // Because the first refresh failed, a same-day resume should retry.
-        val retryTriggered = ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
-            performUpdate = {
-                attempts++
-                1
-            },
-            scheduleAlarm = {}
-        )
+        val retryTriggered =
+            ScheduleWidgetUtils.enqueueRefreshIfDateChangedInternal(
+                performUpdate = {
+                    attempts++
+                    1
+                },
+                scheduleAlarm = {},
+            )
         advanceUntilIdle()
         assertTrue(retryTriggered)
         assertEquals(2, attempts)

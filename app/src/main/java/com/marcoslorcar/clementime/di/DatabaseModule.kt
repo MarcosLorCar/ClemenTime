@@ -21,8 +21,9 @@ object DatabaseModule {
         return Room.databaseBuilder(
                 context,
                 AppDatabase::class.java,
-                "clementime_database"
-            ).addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+                "clementime_database",
+            )
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .build()
     }
 

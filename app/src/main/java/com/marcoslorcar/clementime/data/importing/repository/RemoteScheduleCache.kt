@@ -4,13 +4,13 @@ import android.content.Context
 import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
+import java.io.File
+import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.io.File
-import java.io.IOException
 
 @Serializable
 data class CacheMetadata(
@@ -26,17 +26,14 @@ data class CacheMetadata(
     val facultyId: String? = null,
     val facultyName: String? = null,
     val fcmTopicPrefix: String? = null,
-    val termId: String? = null
+    val termId: String? = null,
 )
 
-@Serializable
-data class RemoteCacheList(
-    val entries: List<CacheMetadata> = emptyList()
-)
+@Serializable data class RemoteCacheList(val entries: List<CacheMetadata> = emptyList())
 
 internal class RemoteScheduleCache(
     private val json: Json,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     companion object {
         // Must exceed PeriodConfig.MAX_PERIOD_COUNT (8) so all periods in an N-period academic year
@@ -46,9 +43,10 @@ internal class RemoteScheduleCache(
         private const val CACHE_FILE_SUFFIX = ".json"
     }
 
-    internal suspend fun getCacheDir(context: Context): File = withContext(ioDispatcher) {
-        getCacheDirSync(context)
-    }
+    internal suspend fun getCacheDir(context: Context): File =
+        withContext(ioDispatcher) {
+            getCacheDirSync(context)
+        }
 
     private fun getCacheDirSync(context: Context): File {
         val dir = File(context.filesDir, "remote_cache")
@@ -58,28 +56,29 @@ internal class RemoteScheduleCache(
         return dir
     }
 
-    suspend fun hasCachedSchedule(context: Context, fileId: String): Boolean = withContext(ioDispatcher) {
-        cacheFile(getCacheDirSync(context), fileId).exists()
-    }
+    suspend fun hasCachedSchedule(context: Context, fileId: String): Boolean =
+        withContext(ioDispatcher) {
+            cacheFile(getCacheDirSync(context), fileId).exists()
+        }
 
-    suspend fun getCachedScheduleIds(context: Context): Set<String> = withContext(ioDispatcher) {
-        getCachedScheduleIdsInDirSync(getCacheDirSync(context))
-    }
+    suspend fun getCachedScheduleIds(context: Context): Set<String> =
+        withContext(ioDispatcher) {
+            getCachedScheduleIdsInDirSync(getCacheDirSync(context))
+        }
 
-    internal suspend fun getCachedScheduleIdsInDir(cacheDir: File): Set<String> = withContext(ioDispatcher) {
-        getCachedScheduleIdsInDirSync(cacheDir)
-    }
+    internal suspend fun getCachedScheduleIdsInDir(cacheDir: File): Set<String> =
+        withContext(ioDispatcher) {
+            getCachedScheduleIdsInDirSync(cacheDir)
+        }
 
     private fun getCachedScheduleIdsInDirSync(cacheDir: File): Set<String> {
         if (!cacheDir.exists()) return emptySet()
         val minLength = CACHE_FILE_PREFIX.length + CACHE_FILE_SUFFIX.length
-        return cacheDir.list()
+        return cacheDir
+            .list()
             .orEmpty()
             .mapNotNull { name ->
-                if (name.startsWith(CACHE_FILE_PREFIX) &&
-                    name.endsWith(CACHE_FILE_SUFFIX) &&
-                    name.length > minLength
-                ) {
+                if (name.startsWith(CACHE_FILE_PREFIX) && name.endsWith(CACHE_FILE_SUFFIX) && name.length > minLength) {
                     name.substring(CACHE_FILE_PREFIX.length, name.length - CACHE_FILE_SUFFIX.length)
                 } else {
                     null
@@ -100,8 +99,9 @@ internal class RemoteScheduleCache(
         val cacheFile = cacheFile(cacheDir, fileId)
         if (!cacheFile.exists()) return emptyList()
         return runCatching {
-            json.decodeFromString<List<JsonFlatSlot>>(cacheFile.readText())
-        }.getOrDefault(emptyList())
+                json.decodeFromString<List<JsonFlatSlot>>(cacheFile.readText())
+            }
+            .getOrDefault(emptyList())
     }
 
     suspend fun getCachedRemoteSlotsForSemester(
@@ -109,7 +109,7 @@ internal class RemoteScheduleCache(
         semester: Int,
         universityId: String? = null,
         facultyId: String? = null,
-        periodType: PeriodType = PeriodType.SEMESTERS
+        periodType: PeriodType = PeriodType.SEMESTERS,
     ): List<JsonFlatSlot> {
         if (context == null) return emptyList()
         return withContext(ioDispatcher) {
@@ -118,7 +118,7 @@ internal class RemoteScheduleCache(
                 semester = semester,
                 universityId = universityId,
                 facultyId = facultyId,
-                periodType = periodType
+                periodType = periodType,
             )
         }
     }
@@ -128,35 +128,40 @@ internal class RemoteScheduleCache(
         semester: Int,
         universityId: String? = null,
         facultyId: String? = null,
-        periodType: PeriodType = PeriodType.SEMESTERS
-    ): List<JsonFlatSlot> = withContext(ioDispatcher) {
-        getCachedRemoteSlotsForSemesterInDirSync(
-            cacheDir = cacheDir,
-            semester = semester,
-            universityId = universityId,
-            facultyId = facultyId,
-            periodType = periodType
-        )
-    }
+        periodType: PeriodType = PeriodType.SEMESTERS,
+    ): List<JsonFlatSlot> =
+        withContext(ioDispatcher) {
+            getCachedRemoteSlotsForSemesterInDirSync(
+                cacheDir = cacheDir,
+                semester = semester,
+                universityId = universityId,
+                facultyId = facultyId,
+                periodType = periodType,
+            )
+        }
 
     private fun getCachedRemoteSlotsForSemesterInDirSync(
         cacheDir: File,
         semester: Int,
         universityId: String? = null,
         facultyId: String? = null,
-        periodType: PeriodType = PeriodType.SEMESTERS
+        periodType: PeriodType = PeriodType.SEMESTERS,
     ): List<JsonFlatSlot> {
         val metadataEntries = readCacheMetadataInDirSync(cacheDir)
         val metadataMatch = metadataEntries.firstOrNull { entry ->
             val termMatches = TermCodeParser.parseTermIndex(entry.termId ?: entry.id) == semester
-            val uniMatches = universityId.isNullOrBlank() || entry.universityId.isNullOrBlank() ||
-                entry.universityId.equals(universityId, ignoreCase = true)
-            val facMatches = facultyId.isNullOrBlank() || entry.facultyId.isNullOrBlank() ||
-                entry.facultyId.equals(facultyId, ignoreCase = true)
+            val uniMatches =
+                universityId.isNullOrBlank() ||
+                    entry.universityId.isNullOrBlank() ||
+                    entry.universityId.equals(universityId, ignoreCase = true)
+            val facMatches =
+                facultyId.isNullOrBlank() ||
+                    entry.facultyId.isNullOrBlank() ||
+                    entry.facultyId.equals(facultyId, ignoreCase = true)
             termMatches && uniMatches && facMatches
         }
-        val metadataSlots = metadataMatch?.let { getCachedRemoteSlotsByIdInDirSync(cacheDir, it.id) }
-            ?.takeIf { it.isNotEmpty() }
+        val metadataSlots =
+            metadataMatch?.let { getCachedRemoteSlotsByIdInDirSync(cacheDir, it.id) }?.takeIf { it.isNotEmpty() }
         if (metadataSlots != null) return metadataSlots
 
         val candidateTermIds = buildList {
@@ -164,7 +169,8 @@ internal class RemoteScheduleCache(
             for (type in PeriodType.entries) {
                 add(TermCodeParser.formatTermCode(semester, type))
             }
-        }.distinct()
+        }
+            .distinct()
 
         val candidateIds = buildList {
             for (termId in candidateTermIds) {
@@ -199,13 +205,15 @@ internal class RemoteScheduleCache(
         }
     }
 
-    suspend fun readCacheMetadata(context: Context): List<CacheMetadata> = withContext(ioDispatcher) {
-        readCacheMetadataInDirSync(getCacheDirSync(context))
-    }
+    suspend fun readCacheMetadata(context: Context): List<CacheMetadata> =
+        withContext(ioDispatcher) {
+            readCacheMetadataInDirSync(getCacheDirSync(context))
+        }
 
-    internal suspend fun readCacheMetadataInDir(cacheDir: File): List<CacheMetadata> = withContext(ioDispatcher) {
-        readCacheMetadataInDirSync(cacheDir)
-    }
+    internal suspend fun readCacheMetadataInDir(cacheDir: File): List<CacheMetadata> =
+        withContext(ioDispatcher) {
+            readCacheMetadataInDirSync(cacheDir)
+        }
 
     private fun readCacheMetadataInDirSync(cacheDir: File): List<CacheMetadata> {
         val file = File(cacheDir, "metadata.json")
@@ -240,7 +248,7 @@ internal class RemoteScheduleCache(
         semester: Int,
         periodType: PeriodType = PeriodType.SEMESTERS,
         universityId: String? = null,
-        facultyId: String? = null
+        facultyId: String? = null,
     ) {
         withContext(ioDispatcher) {
             cacheDownloadedScheduleInDirSync(
@@ -249,7 +257,7 @@ internal class RemoteScheduleCache(
                 semester = semester,
                 periodType = periodType,
                 universityId = universityId,
-                facultyId = facultyId
+                facultyId = facultyId,
             )
         }
     }
@@ -261,7 +269,7 @@ internal class RemoteScheduleCache(
         periodType: PeriodType = PeriodType.SEMESTERS,
         universityId: String? = null,
         facultyId: String? = null,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
     ) {
         withContext(ioDispatcher) {
             cacheDownloadedScheduleInDirSync(
@@ -271,7 +279,7 @@ internal class RemoteScheduleCache(
                 periodType = periodType,
                 universityId = universityId,
                 facultyId = facultyId,
-                nowMillis = nowMillis
+                nowMillis = nowMillis,
             )
         }
     }
@@ -283,17 +291,18 @@ internal class RemoteScheduleCache(
         periodType: PeriodType = PeriodType.SEMESTERS,
         universityId: String? = null,
         facultyId: String? = null,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
     ) {
         val summary = download.summary
         val resolvedTermId = summary.id.ifBlank { TermCodeParser.formatTermCode(semester, periodType) }
         val normalizedUniversityId = universityId?.takeIf { it.isNotBlank() }
         val normalizedFacultyId = facultyId?.takeIf { it.isNotBlank() }
-        val scopedId = if (normalizedUniversityId != null && normalizedFacultyId != null) {
-            "${normalizedUniversityId}_${normalizedFacultyId}_$resolvedTermId"
-        } else {
-            resolvedTermId
-        }
+        val scopedId =
+            if (normalizedUniversityId != null && normalizedFacultyId != null) {
+                "${normalizedUniversityId}_${normalizedFacultyId}_$resolvedTermId"
+            } else {
+                resolvedTermId
+            }
         cacheRemoteSlotsInDirSync(
             cacheDir = cacheDir,
             fileId = scopedId,
@@ -305,7 +314,7 @@ internal class RemoteScheduleCache(
             universityId = normalizedUniversityId,
             facultyId = normalizedFacultyId,
             termId = resolvedTermId,
-            nowMillis = nowMillis
+            nowMillis = nowMillis,
         )
     }
 
@@ -322,7 +331,7 @@ internal class RemoteScheduleCache(
         facultyId: String? = null,
         facultyName: String? = null,
         fcmTopicPrefix: String? = null,
-        termId: String? = null
+        termId: String? = null,
     ) {
         withContext(ioDispatcher) {
             cacheRemoteSlotsInDirSync(
@@ -338,7 +347,7 @@ internal class RemoteScheduleCache(
                 facultyId = facultyId,
                 facultyName = facultyName,
                 fcmTopicPrefix = fcmTopicPrefix,
-                termId = termId
+                termId = termId,
             )
         }
     }
@@ -357,7 +366,7 @@ internal class RemoteScheduleCache(
         facultyName: String? = null,
         fcmTopicPrefix: String? = null,
         termId: String? = null,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
     ) {
         withContext(ioDispatcher) {
             cacheRemoteSlotsInDirSync(
@@ -374,7 +383,7 @@ internal class RemoteScheduleCache(
                 facultyName = facultyName,
                 fcmTopicPrefix = fcmTopicPrefix,
                 termId = termId,
-                nowMillis = nowMillis
+                nowMillis = nowMillis,
             )
         }
     }
@@ -393,7 +402,7 @@ internal class RemoteScheduleCache(
         facultyName: String? = null,
         fcmTopicPrefix: String? = null,
         termId: String? = null,
-        nowMillis: Long = System.currentTimeMillis()
+        nowMillis: Long = System.currentTimeMillis(),
     ) {
         if (!cacheDir.exists()) {
             cacheDir.mkdirs()
@@ -403,25 +412,27 @@ internal class RemoteScheduleCache(
         val existingEntry = metadataList.find { it.id == fileId }
         val newHash = rawJson.sha256()
 
-        val updatedEntry = CacheMetadata(
-            id = fileId,
-            title = title,
-            description = description ?: existingEntry?.description,
-            remotePath = remotePath,
-            lastUsed = nowMillis,
-            hash = newHash,
-            updatedTime = updatedTime ?: existingEntry?.updatedTime,
-            universityId = universityId ?: existingEntry?.universityId,
-            universityName = universityName ?: existingEntry?.universityName,
-            facultyId = facultyId ?: existingEntry?.facultyId,
-            facultyName = facultyName ?: existingEntry?.facultyName,
-            fcmTopicPrefix = fcmTopicPrefix ?: existingEntry?.fcmTopicPrefix,
-            termId = termId ?: existingEntry?.termId
-        )
+        val updatedEntry =
+            CacheMetadata(
+                id = fileId,
+                title = title,
+                description = description ?: existingEntry?.description,
+                remotePath = remotePath,
+                lastUsed = nowMillis,
+                hash = newHash,
+                updatedTime = updatedTime ?: existingEntry?.updatedTime,
+                universityId = universityId ?: existingEntry?.universityId,
+                universityName = universityName ?: existingEntry?.universityName,
+                facultyId = facultyId ?: existingEntry?.facultyId,
+                facultyName = facultyName ?: existingEntry?.facultyName,
+                fcmTopicPrefix = fcmTopicPrefix ?: existingEntry?.fcmTopicPrefix,
+                termId = termId ?: existingEntry?.termId,
+            )
 
-        val needsWrite = existingEntry == null ||
-            !existingEntry.hash.equals(newHash, ignoreCase = true) ||
-            !cacheFileMatchesHash(cacheFile, newHash)
+        val needsWrite =
+            existingEntry == null ||
+                !existingEntry.hash.equals(newHash, ignoreCase = true) ||
+                !cacheFileMatchesHash(cacheFile, newHash)
 
         if (needsWrite) {
             cacheFile.writeText(rawJson)

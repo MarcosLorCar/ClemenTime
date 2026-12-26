@@ -7,6 +7,8 @@ import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
+import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,8 +30,6 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
-import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SubjectsViewModelTest {
@@ -58,16 +58,18 @@ class SubjectsViewModelTest {
 
     @Test
     fun searchQueryFiltering_filtersByNameAndCode() = runTest {
-        val subjects = listOf(
-            SubjectWithSlots(
-                subject = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 0, isActive = true),
-                slots = emptyList()
-            ),
-            SubjectWithSlots(
-                subject = Subject(id = 2L, name = "Redes de Computadores", code = "RED", color = 0, isActive = true),
-                slots = emptyList()
+        val subjects =
+            listOf(
+                SubjectWithSlots(
+                    subject = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 0, isActive = true),
+                    slots = emptyList(),
+                ),
+                SubjectWithSlots(
+                    subject =
+                        Subject(id = 2L, name = "Redes de Computadores", code = "RED", color = 0, isActive = true),
+                    slots = emptyList(),
+                ),
             )
-        )
         fakeDao.subjectsFlow.value = subjects
 
         val viewModel = createViewModel()
@@ -256,19 +258,50 @@ class SubjectsViewModelTest {
 
     @Test
     fun examsFiltering_scopedBySemesterAndAutoResetsConvocatoriaFilter() = runTest {
-        val s1Active = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
+        val s1Active =
+            Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
         val s1Inactive = Subject(id = 2L, name = "Inactive", code = "IN", color = 2, isActive = false, semester = 1)
         val s2Active = Subject(id = 3L, name = "Redes", code = "RED", color = 3, isActive = true, semester = 2)
-        val exams = listOf(
-            Exam(id = 10L, subjectId = 1L, convocatoria = "Ordinaria", date = LocalDate.of(2026, 12, 17), startTime = LocalTime.of(9, 0), rooms = "Aula 1"),
-            Exam(id = 11L, subjectId = 1L, convocatoria = "Parcial", date = LocalDate.of(2026, 11, 10), startTime = LocalTime.of(10, 0), rooms = "Aula 2"),
-            Exam(id = 12L, subjectId = 2L, convocatoria = "Ordinaria", date = LocalDate.of(2026, 12, 18), startTime = LocalTime.of(9, 0), rooms = "Aula 3"),
-            Exam(id = 13L, subjectId = 3L, convocatoria = "Ordinaria", date = LocalDate.of(2027, 5, 20), startTime = LocalTime.of(12, 0), rooms = "Aula 4")
-        )
-        fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(s1Active, s1Inactive, s2Active).map { SubjectWithSlots(it, emptyList()) },
-            initialExams = exams
-        )
+        val exams =
+            listOf(
+                Exam(
+                    id = 10L,
+                    subjectId = 1L,
+                    convocatoria = "Ordinaria",
+                    date = LocalDate.of(2026, 12, 17),
+                    startTime = LocalTime.of(9, 0),
+                    rooms = "Aula 1",
+                ),
+                Exam(
+                    id = 11L,
+                    subjectId = 1L,
+                    convocatoria = "Parcial",
+                    date = LocalDate.of(2026, 11, 10),
+                    startTime = LocalTime.of(10, 0),
+                    rooms = "Aula 2",
+                ),
+                Exam(
+                    id = 12L,
+                    subjectId = 2L,
+                    convocatoria = "Ordinaria",
+                    date = LocalDate.of(2026, 12, 18),
+                    startTime = LocalTime.of(9, 0),
+                    rooms = "Aula 3",
+                ),
+                Exam(
+                    id = 13L,
+                    subjectId = 3L,
+                    convocatoria = "Ordinaria",
+                    date = LocalDate.of(2027, 5, 20),
+                    startTime = LocalTime.of(12, 0),
+                    rooms = "Aula 4",
+                ),
+            )
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects = listOf(s1Active, s1Inactive, s2Active).map { SubjectWithSlots(it, emptyList()) },
+                initialExams = exams,
+            )
 
         val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
@@ -285,7 +318,8 @@ class SubjectsViewModelTest {
         assertEquals("Parcial", fakeSettingsRepository.selectedExamConvocatoriaFlow.first())
         assertEquals(listOf(11L), viewModel.uiState.value.filteredExams.map { it.exam.id })
 
-        // Switch to Semester 2 where "Parcial" does not exist -> falls back to default (Ordinaria) without losing saved pref
+        // Switch to Semester 2 where "Parcial" does not exist -> falls back to default (Ordinaria) without losing saved
+        // pref
         viewModel.onEvent(SubjectsUiEvent.SemesterChanged(2))
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -302,15 +336,32 @@ class SubjectsViewModelTest {
 
     @Test
     fun examConvocatoriaSelection_persistsAllAndSpecificAcrossRecreatedViewModel() = runTest {
-        val subject = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
-        val exams = listOf(
-            Exam(id = 10L, subjectId = 1L, convocatoria = "Ordinaria", date = LocalDate.of(2026, 12, 17), startTime = LocalTime.of(9, 0), rooms = "Aula 1"),
-            Exam(id = 11L, subjectId = 1L, convocatoria = "Extraordinaria", date = LocalDate.of(2027, 6, 10), startTime = LocalTime.of(9, 0), rooms = "Aula 2")
-        )
-        fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(SubjectWithSlots(subject, emptyList())),
-            initialExams = exams
-        )
+        val subject =
+            Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
+        val exams =
+            listOf(
+                Exam(
+                    id = 10L,
+                    subjectId = 1L,
+                    convocatoria = "Ordinaria",
+                    date = LocalDate.of(2026, 12, 17),
+                    startTime = LocalTime.of(9, 0),
+                    rooms = "Aula 1",
+                ),
+                Exam(
+                    id = 11L,
+                    subjectId = 1L,
+                    convocatoria = "Extraordinaria",
+                    date = LocalDate.of(2027, 6, 10),
+                    startTime = LocalTime.of(9, 0),
+                    rooms = "Aula 2",
+                ),
+            )
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects = listOf(SubjectWithSlots(subject, emptyList())),
+                initialExams = exams,
+            )
 
         val firstVm = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
@@ -338,21 +389,24 @@ class SubjectsViewModelTest {
 
     @Test
     fun manualAndRemoteExamActions_updateDaoAndVisibleState() = runTest {
-        val subject = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
-        val remoteExam = Exam(
-            id = 50L,
-            subjectId = 1L,
-            convocatoria = "Ordinaria",
-            date = LocalDate.of(2026, 12, 20),
-            startTime = LocalTime.of(9, 0),
-            rooms = "Charles Babbage",
-            isFromRemote = true,
-            remoteKey = "ord-1c:SO"
-        )
-        fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(SubjectWithSlots(subject, emptyList())),
-            initialExams = listOf(remoteExam)
-        )
+        val subject =
+            Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
+        val remoteExam =
+            Exam(
+                id = 50L,
+                subjectId = 1L,
+                convocatoria = "Ordinaria",
+                date = LocalDate.of(2026, 12, 20),
+                startTime = LocalTime.of(9, 0),
+                rooms = "Charles Babbage",
+                isFromRemote = true,
+                remoteKey = "ord-1c:SO",
+            )
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects = listOf(SubjectWithSlots(subject, emptyList())),
+                initialExams = listOf(remoteExam),
+            )
 
         val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
@@ -367,7 +421,7 @@ class SubjectsViewModelTest {
                     date = LocalDate.of(2026, 11, 5),
                     startTime = LocalTime.of(11, 0),
                     rooms = "Lab 1, Lab 2",
-                    notes = "Topics 1-3"
+                    notes = "Topics 1-3",
                 )
             )
         )
@@ -377,9 +431,7 @@ class SubjectsViewModelTest {
 
         // Edit manual exam
         viewModel.onEvent(
-            SubjectsUiEvent.SaveManualExam(
-                manual.toDraft().copy(convocatoria = "Parcial 1", rooms = "Lab 3")
-            )
+            SubjectsUiEvent.SaveManualExam(manual.toDraft().copy(convocatoria = "Parcial 1", rooms = "Lab 3"))
         )
         testDispatcher.scheduler.advanceUntilIdle()
         val edited = fakeDao.observeExamsForSubject(1L).first().first { it.id == manual.id }
@@ -431,14 +483,17 @@ class SubjectsViewModelTest {
 
     @Test
     fun startupEmitsSingleConsolidatedReadyStateAndUsesSemesterScopedQueries() = runTest {
-        val sem1Subject = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
+        val sem1Subject =
+            Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
         val sem2Subject = Subject(id = 2L, name = "Redes", code = "RED", color = 2, isActive = true, semester = 2)
-        fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(
-                SubjectWithSlots(sem1Subject, emptyList()),
-                SubjectWithSlots(sem2Subject, emptyList())
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(sem1Subject, emptyList()),
+                        SubjectWithSlots(sem2Subject, emptyList()),
+                    )
             )
-        )
 
         val viewModel = SubjectsViewModel(fakeDao, fakeSettingsRepository, null)
         val observedStates = mutableListOf<SubjectsUiState>()
@@ -462,30 +517,50 @@ class SubjectsViewModelTest {
 
     @Test
     fun semesterSwitchQueriesTargetSemesterDropsMismatchedIntermediateStatesAndClearsSelection() = runTest {
-        val sem1Subject = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
+        val sem1Subject =
+            Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
         val sem2Subject = Subject(id = 2L, name = "Redes", code = "RED", color = 2, isActive = true, semester = 2)
-        val sem1Exam = Exam(id = 10L, subjectId = 1L, convocatoria = "Ordinaria", date = LocalDate.of(2026, 12, 17), startTime = LocalTime.of(9, 0), rooms = "Aula 1")
-        val sem2Exam = Exam(id = 20L, subjectId = 2L, convocatoria = "Ordinaria", date = LocalDate.of(2027, 5, 20), startTime = LocalTime.of(12, 0), rooms = "Aula 2")
-        val delegateDao = FakeScheduleDao(
-            initialSubjects = listOf(
-                SubjectWithSlots(sem1Subject, emptyList()),
-                SubjectWithSlots(sem2Subject, emptyList())
-            ),
-            initialExams = listOf(sem1Exam, sem2Exam)
-        )
+        val sem1Exam =
+            Exam(
+                id = 10L,
+                subjectId = 1L,
+                convocatoria = "Ordinaria",
+                date = LocalDate.of(2026, 12, 17),
+                startTime = LocalTime.of(9, 0),
+                rooms = "Aula 1",
+            )
+        val sem2Exam =
+            Exam(
+                id = 20L,
+                subjectId = 2L,
+                convocatoria = "Ordinaria",
+                date = LocalDate.of(2027, 5, 20),
+                startTime = LocalTime.of(12, 0),
+                rooms = "Aula 2",
+            )
+        val delegateDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(sem1Subject, emptyList()),
+                        SubjectWithSlots(sem2Subject, emptyList()),
+                    ),
+                initialExams = listOf(sem1Exam, sem2Exam),
+            )
         val releaseSem2Subjects = CompletableDeferred<Unit>()
         val releaseSem2Exams = CompletableDeferred<Unit>()
-        val delayedDao = object : ScheduleDao by delegateDao {
-            override fun getAllSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
-                val base = delegateDao.getAllSubjectsWithSlotsBySemester(semester)
-                return if (semester == 2) base.onStart { releaseSem2Subjects.await() } else base
-            }
-
-            override fun observeVisibleExamsBySemester(semester: Int) =
-                delegateDao.observeVisibleExamsBySemester(semester).let { base ->
-                    if (semester == 2) base.onStart { releaseSem2Exams.await() } else base
+        val delayedDao =
+            object : ScheduleDao by delegateDao {
+                override fun getAllSubjectsWithSlotsBySemester(semester: Int): Flow<List<SubjectWithSlots>> {
+                    val base = delegateDao.getAllSubjectsWithSlotsBySemester(semester)
+                    return if (semester == 2) base.onStart { releaseSem2Subjects.await() } else base
                 }
-        }
+
+                override fun observeVisibleExamsBySemester(semester: Int) =
+                    delegateDao.observeVisibleExamsBySemester(semester).let { base ->
+                        if (semester == 2) base.onStart { releaseSem2Exams.await() } else base
+                    }
+            }
 
         val viewModel = SubjectsViewModel(delayedDao, fakeSettingsRepository, null)
         val observedStates = mutableListOf<SubjectsUiState>()
@@ -506,13 +581,15 @@ class SubjectsViewModelTest {
         releaseSem2Subjects.complete(Unit)
         testDispatcher.scheduler.advanceUntilIdle()
         assertTrue(
-            observedStates.filterNot { it.isLoading }.all { state ->
-                state.subjects.all { it.subject.semester == state.selectedSemester } &&
-                    state.exams.all { exam ->
-                        (state.selectedSemester == 1 && exam.exam.subjectId == 1L) ||
-                            (state.selectedSemester == 2 && exam.exam.subjectId == 2L)
-                    }
-            }
+            observedStates
+                .filterNot { it.isLoading }
+                .all { state ->
+                    state.subjects.all { it.subject.semester == state.selectedSemester } &&
+                        state.exams.all { exam ->
+                            (state.selectedSemester == 1 && exam.exam.subjectId == 1L) ||
+                                (state.selectedSemester == 2 && exam.exam.subjectId == 2L)
+                        }
+                }
         )
 
         releaseSem2Exams.complete(Unit)
@@ -529,14 +606,30 @@ class SubjectsViewModelTest {
     fun unrelatedUiTogglesPreserveFilteredSubjectsAndExamsListReferences() = runTest {
         val s1 = Subject(id = 1L, name = "Sistemas Operativos", code = "SO", color = 1, isActive = true, semester = 1)
         val s2 = Subject(id = 2L, name = "Bases de Datos", code = "BD", color = 2, isActive = false, semester = 1)
-        val exams = listOf(
-            Exam(id = 10L, subjectId = 1L, convocatoria = "Ordinaria", date = LocalDate.of(2026, 12, 17), startTime = LocalTime.of(9, 0), rooms = "Aula 1"),
-            Exam(id = 11L, subjectId = 1L, convocatoria = "Parcial", date = LocalDate.of(2026, 11, 10), startTime = LocalTime.of(10, 0), rooms = "Aula 2")
-        )
-        fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(SubjectWithSlots(s1, emptyList()), SubjectWithSlots(s2, emptyList())),
-            initialExams = exams
-        )
+        val exams =
+            listOf(
+                Exam(
+                    id = 10L,
+                    subjectId = 1L,
+                    convocatoria = "Ordinaria",
+                    date = LocalDate.of(2026, 12, 17),
+                    startTime = LocalTime.of(9, 0),
+                    rooms = "Aula 1",
+                ),
+                Exam(
+                    id = 11L,
+                    subjectId = 1L,
+                    convocatoria = "Parcial",
+                    date = LocalDate.of(2026, 11, 10),
+                    startTime = LocalTime.of(10, 0),
+                    rooms = "Aula 2",
+                ),
+            )
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects = listOf(SubjectWithSlots(s1, emptyList()), SubjectWithSlots(s2, emptyList())),
+                initialExams = exams,
+            )
 
         val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()
@@ -547,19 +640,20 @@ class SubjectsViewModelTest {
         val initialConvocatorias = initialState.examConvocatorias
         val initialFilteredExams = initialState.filteredExams
 
-        val unrelatedEvents = listOf(
-            SubjectsUiEvent.ToggleTools,
-            SubjectsUiEvent.ToggleSemesterSwitcher,
-            SubjectsUiEvent.CloseSemesterSwitcher,
-            SubjectsUiEvent.EnterSelectionMode,
-            SubjectsUiEvent.ToggleSubjectSelection(1L),
-            SubjectsUiEvent.ClearSelection,
-            SubjectsUiEvent.ToggleExamsMode,
-            SubjectsUiEvent.SelectExamViewMode(ExamViewMode.LIST),
-            SubjectsUiEvent.SelectExamViewMode(ExamViewMode.CALENDAR),
-            SubjectsUiEvent.ToggleExamsMode,
-            SubjectsUiEvent.ToggleTools
-        )
+        val unrelatedEvents =
+            listOf(
+                SubjectsUiEvent.ToggleTools,
+                SubjectsUiEvent.ToggleSemesterSwitcher,
+                SubjectsUiEvent.CloseSemesterSwitcher,
+                SubjectsUiEvent.EnterSelectionMode,
+                SubjectsUiEvent.ToggleSubjectSelection(1L),
+                SubjectsUiEvent.ClearSelection,
+                SubjectsUiEvent.ToggleExamsMode,
+                SubjectsUiEvent.SelectExamViewMode(ExamViewMode.LIST),
+                SubjectsUiEvent.SelectExamViewMode(ExamViewMode.CALENDAR),
+                SubjectsUiEvent.ToggleExamsMode,
+                SubjectsUiEvent.ToggleTools,
+            )
 
         for (event in unrelatedEvents) {
             viewModel.onEvent(event)
@@ -583,13 +677,16 @@ class SubjectsViewModelTest {
     @Test
     fun globalPresenceReflectsOtherSemestersAndToggleSelectedActiveGuardsLoadedSubjects() = runTest {
         val sem2First = Subject(id = 21L, name = "Redes", code = "RED", color = 1, isActive = true, semester = 2)
-        val sem2Second = Subject(id = 22L, name = "Compiladores", code = "CMP", color = 2, isActive = false, semester = 2)
-        fakeDao = FakeScheduleDao(
-            initialSubjects = listOf(
-                SubjectWithSlots(sem2First, emptyList()),
-                SubjectWithSlots(sem2Second, emptyList())
+        val sem2Second =
+            Subject(id = 22L, name = "Compiladores", code = "CMP", color = 2, isActive = false, semester = 2)
+        fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(sem2First, emptyList()),
+                        SubjectWithSlots(sem2Second, emptyList()),
+                    )
             )
-        )
 
         val viewModel = createViewModel()
         testDispatcher.scheduler.advanceUntilIdle()

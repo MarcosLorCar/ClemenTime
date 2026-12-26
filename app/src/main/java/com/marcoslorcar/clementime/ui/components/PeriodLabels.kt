@@ -10,43 +10,49 @@ import com.marcoslorcar.clementime.data.PeriodType
 fun periodLabel(
     semester: Int,
     type: PeriodType,
-    compact: Boolean = false
+    compact: Boolean = false,
 ): String {
     return when (type) {
-        PeriodType.ANNUAL -> stringResource(
-            if (compact) R.string.period_annual_compact else R.string.period_annual_label
-        )
-        PeriodType.SEMESTERS -> when (semester) {
-            1 -> stringResource(if (compact) R.string.period_semester_compact_1 else R.string.semester_1_label)
-            2 -> stringResource(if (compact) R.string.period_semester_compact_2 else R.string.semester_2_label)
-            else -> stringResource(
+        PeriodType.ANNUAL ->
+            stringResource(if (compact) R.string.period_annual_compact else R.string.period_annual_label)
+        PeriodType.SEMESTERS ->
+            when (semester) {
+                1 -> stringResource(if (compact) R.string.period_semester_compact_1 else R.string.semester_1_label)
+                2 -> stringResource(if (compact) R.string.period_semester_compact_2 else R.string.semester_2_label)
+                else ->
+                    stringResource(
+                        if (compact) R.string.period_custom_compact else R.string.period_custom_label,
+                        semester,
+                    )
+            }
+        PeriodType.TRIMESTERS ->
+            when (semester) {
+                1 -> stringResource(if (compact) R.string.period_trimester_compact_1 else R.string.period_trimester_1)
+                2 -> stringResource(if (compact) R.string.period_trimester_compact_2 else R.string.period_trimester_2)
+                3 -> stringResource(if (compact) R.string.period_trimester_compact_3 else R.string.period_trimester_3)
+                else ->
+                    stringResource(
+                        if (compact) R.string.period_custom_compact else R.string.period_custom_label,
+                        semester,
+                    )
+            }
+        PeriodType.QUARTERS ->
+            when (semester) {
+                1 -> stringResource(if (compact) R.string.period_quarter_compact_1 else R.string.period_quarter_1)
+                2 -> stringResource(if (compact) R.string.period_quarter_compact_2 else R.string.period_quarter_2)
+                3 -> stringResource(if (compact) R.string.period_quarter_compact_3 else R.string.period_quarter_3)
+                4 -> stringResource(if (compact) R.string.period_quarter_compact_4 else R.string.period_quarter_4)
+                else ->
+                    stringResource(
+                        if (compact) R.string.period_custom_compact else R.string.period_custom_label,
+                        semester,
+                    )
+            }
+        PeriodType.CUSTOM ->
+            stringResource(
                 if (compact) R.string.period_custom_compact else R.string.period_custom_label,
-                semester
+                semester,
             )
-        }
-        PeriodType.TRIMESTERS -> when (semester) {
-            1 -> stringResource(if (compact) R.string.period_trimester_compact_1 else R.string.period_trimester_1)
-            2 -> stringResource(if (compact) R.string.period_trimester_compact_2 else R.string.period_trimester_2)
-            3 -> stringResource(if (compact) R.string.period_trimester_compact_3 else R.string.period_trimester_3)
-            else -> stringResource(
-                if (compact) R.string.period_custom_compact else R.string.period_custom_label,
-                semester
-            )
-        }
-        PeriodType.QUARTERS -> when (semester) {
-            1 -> stringResource(if (compact) R.string.period_quarter_compact_1 else R.string.period_quarter_1)
-            2 -> stringResource(if (compact) R.string.period_quarter_compact_2 else R.string.period_quarter_2)
-            3 -> stringResource(if (compact) R.string.period_quarter_compact_3 else R.string.period_quarter_3)
-            4 -> stringResource(if (compact) R.string.period_quarter_compact_4 else R.string.period_quarter_4)
-            else -> stringResource(
-                if (compact) R.string.period_custom_compact else R.string.period_custom_label,
-                semester
-            )
-        }
-        PeriodType.CUSTOM -> stringResource(
-            if (compact) R.string.period_custom_compact else R.string.period_custom_label,
-            semester
-        )
     }
 }
 

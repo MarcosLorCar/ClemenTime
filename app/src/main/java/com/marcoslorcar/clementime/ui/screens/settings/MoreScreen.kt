@@ -37,14 +37,14 @@ fun MoreScreen(
     onShowWhatsNew: () -> Unit,
     onNavigateToImport: () -> Unit,
     showDiffOnLaunch: Boolean = false,
-    viewModel: MoreViewModel = hiltViewModel(
-        checkNotNull(
-            LocalViewModelStoreOwner.current
-        ) {
-            "No ViewModelStoreOwner was provided via LocalViewModelStoreOwner"
-        }, null
-    ),
-    onMenuClick: (() -> Unit)? = null
+    viewModel: MoreViewModel =
+        hiltViewModel(
+            checkNotNull(LocalViewModelStoreOwner.current) {
+                "No ViewModelStoreOwner was provided via LocalViewModelStoreOwner"
+            },
+            null,
+        ),
+    onMenuClick: (() -> Unit)? = null,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -70,47 +70,48 @@ fun MoreScreen(
                 }
             },
             onIgnore = { viewModel.ignorePendingSlotDiffs() },
-            onDismissRequest = { viewModel.dismissDiffBottomSheet() }
+            onDismissRequest = { viewModel.dismissDiffBottomSheet() },
         )
     }
 
     MoreContent(
         uiState = uiState,
-        actions = MoreActions(
-            onThemeChanged = viewModel::setThemeMode,
-            onLanguageChanged = viewModel::setAppLanguage,
-            onToggleScrollableTabs = viewModel::setScrollableTabs,
-            onToggleShowNowLine = viewModel::setShowNowLine,
-            onNowLineStyleChanged = viewModel::setNowLineStyle,
-            onToggleHighContrast = viewModel::setHighContrast,
-            onThemeSelected = viewModel::setSelectedTheme,
-            onDayStartTimeChanged = viewModel::setDayStartTime,
-            onDayEndTimeChanged = viewModel::setDayEndTime,
-            onGithubRepoUrlChanged = viewModel::setGithubRepoBaseUrl,
-            onToggleOnboardingTooltips = viewModel::setOnboardingTooltipsEnabled,
-            onExportData = viewModel::exportData,
-            onPeriodConfigChanged = viewModel::setPeriodConfig,
-            onExportIcsBoundaries = viewModel::exportFullYearToIcs,
-            onSyncModeChanged = viewModel::setSyncMode,
-            onCheckUpdatesNow = {
-                viewModel.checkScheduleUpdatesNow(
-                    onNoUpdatesFound = {
-                        Toast.makeText(context, noUpdatesMsg, Toast.LENGTH_SHORT).show()
-                    },
-                    onNoFacultyLinked = {
-                        Toast.makeText(context, noFacultyMsg, Toast.LENGTH_SHORT).show()
-                    }
-                )
-            },
-            onDebugShowFcmStatus = viewModel::debugShowFcmStatus,
-            onDebugResetHashes = viewModel::debugResetScheduleHashes,
-            onDebugSimulateDiff = viewModel::debugSimulateScheduleDiff,
-            onDebugResetOnboarding = viewModel::debugResetOnboardingAndTooltips,
-            onShowWhatsNew = onShowWhatsNew,
-            onDebugSimulateUpdate = viewModel::debugSimulateUpdate,
-            onImportClick = onNavigateToImport
-        ),
-        onMenuClick = onMenuClick
+        actions =
+            MoreActions(
+                onThemeChanged = viewModel::setThemeMode,
+                onLanguageChanged = viewModel::setAppLanguage,
+                onToggleScrollableTabs = viewModel::setScrollableTabs,
+                onToggleShowNowLine = viewModel::setShowNowLine,
+                onNowLineStyleChanged = viewModel::setNowLineStyle,
+                onToggleHighContrast = viewModel::setHighContrast,
+                onThemeSelected = viewModel::setSelectedTheme,
+                onDayStartTimeChanged = viewModel::setDayStartTime,
+                onDayEndTimeChanged = viewModel::setDayEndTime,
+                onGithubRepoUrlChanged = viewModel::setGithubRepoBaseUrl,
+                onToggleOnboardingTooltips = viewModel::setOnboardingTooltipsEnabled,
+                onExportData = viewModel::exportData,
+                onPeriodConfigChanged = viewModel::setPeriodConfig,
+                onExportIcsBoundaries = viewModel::exportFullYearToIcs,
+                onSyncModeChanged = viewModel::setSyncMode,
+                onCheckUpdatesNow = {
+                    viewModel.checkScheduleUpdatesNow(
+                        onNoUpdatesFound = {
+                            Toast.makeText(context, noUpdatesMsg, Toast.LENGTH_SHORT).show()
+                        },
+                        onNoFacultyLinked = {
+                            Toast.makeText(context, noFacultyMsg, Toast.LENGTH_SHORT).show()
+                        },
+                    )
+                },
+                onDebugShowFcmStatus = viewModel::debugShowFcmStatus,
+                onDebugResetHashes = viewModel::debugResetScheduleHashes,
+                onDebugSimulateDiff = viewModel::debugSimulateScheduleDiff,
+                onDebugResetOnboarding = viewModel::debugResetOnboardingAndTooltips,
+                onShowWhatsNew = onShowWhatsNew,
+                onDebugSimulateUpdate = viewModel::debugSimulateUpdate,
+                onImportClick = onNavigateToImport,
+            ),
+        onMenuClick = onMenuClick,
     )
 }
 
@@ -137,30 +138,27 @@ internal data class MoreActions(
     val onDebugResetOnboarding: () -> Unit,
     val onShowWhatsNew: () -> Unit,
     val onDebugSimulateUpdate: (() -> Unit) -> Unit,
-    val onImportClick: () -> Unit
+    val onImportClick: () -> Unit,
 )
 
 @Composable
 internal fun MoreContent(
     uiState: MoreUiState,
     actions: MoreActions,
-    onMenuClick: (() -> Unit)? = null
+    onMenuClick: (() -> Unit)? = null,
 ) {
     Scaffold(
         topBar = {
             ClemenTimeTopBar(
                 title = stringResource(id = R.string.more_screen_title),
-                onMenuClick = onMenuClick
+                onMenuClick = onMenuClick,
             )
         }
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier =
+                Modifier.fillMaxSize().padding(innerPadding).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             MoreFeaturedSection(actions.onImportClick)
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -193,31 +191,32 @@ fun MoreScreenPreview() {
     ClemenTimeTheme {
         MoreContent(
             uiState = MoreUiState(),
-            actions = MoreActions(
-                onThemeChanged = {},
-                onLanguageChanged = {},
-                onToggleScrollableTabs = {},
-                onToggleShowNowLine = {},
-                onNowLineStyleChanged = {},
-                onToggleHighContrast = {},
-                onThemeSelected = {},
-                onDayStartTimeChanged = {},
-                onDayEndTimeChanged = {},
-                onGithubRepoUrlChanged = {},
-                onToggleOnboardingTooltips = {},
-                onExportData = { _, _, _ -> },
-                onPeriodConfigChanged = {},
-                onExportIcsBoundaries = { _, _, _, _ -> },
-                onSyncModeChanged = {},
-                onCheckUpdatesNow = {},
-                onDebugShowFcmStatus = {},
-                onDebugResetHashes = {},
-                onDebugSimulateDiff = {},
-                onDebugResetOnboarding = {},
-                onShowWhatsNew = {},
-                onDebugSimulateUpdate = {},
-                onImportClick = {}
-            )
+            actions =
+                MoreActions(
+                    onThemeChanged = {},
+                    onLanguageChanged = {},
+                    onToggleScrollableTabs = {},
+                    onToggleShowNowLine = {},
+                    onNowLineStyleChanged = {},
+                    onToggleHighContrast = {},
+                    onThemeSelected = {},
+                    onDayStartTimeChanged = {},
+                    onDayEndTimeChanged = {},
+                    onGithubRepoUrlChanged = {},
+                    onToggleOnboardingTooltips = {},
+                    onExportData = { _, _, _ -> },
+                    onPeriodConfigChanged = {},
+                    onExportIcsBoundaries = { _, _, _, _ -> },
+                    onSyncModeChanged = {},
+                    onCheckUpdatesNow = {},
+                    onDebugShowFcmStatus = {},
+                    onDebugResetHashes = {},
+                    onDebugSimulateDiff = {},
+                    onDebugResetOnboarding = {},
+                    onShowWhatsNew = {},
+                    onDebugSimulateUpdate = {},
+                    onImportClick = {},
+                ),
         )
     }
 }

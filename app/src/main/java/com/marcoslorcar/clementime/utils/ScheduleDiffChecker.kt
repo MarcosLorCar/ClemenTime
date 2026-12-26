@@ -15,7 +15,11 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 import java.util.Locale
 
-enum class DiffType { MODIFIED, ADDED, REMOVED }
+enum class DiffType {
+    MODIFIED,
+    ADDED,
+    REMOVED,
+}
 
 data class DiffSlotSnapshot(
     val dayOfWeek: DayOfWeek,
@@ -24,7 +28,7 @@ data class DiffSlotSnapshot(
     val entryType: EntryType = EntryType.THEORY,
     val classroom: String? = null,
     val professor: String? = null,
-    val labGroupName: String? = null
+    val labGroupName: String? = null,
 )
 
 data class SlotDiff(
@@ -35,12 +39,12 @@ data class SlotDiff(
     val oldSlot: DiffSlotSnapshot? = null,
     val newSlot: DiffSlotSnapshot? = null,
     val subjectColor: Int? = null,
-    val isSubjectMissingUpstream: Boolean = false
+    val isSubjectMissingUpstream: Boolean = false,
 )
 
 data class RemoteScheduleEvaluation(
     val diffs: List<SlotDiff>,
-    val currentSubjectHashes: Map<String, String>
+    val currentSubjectHashes: Map<String, String>,
 )
 
 object ScheduleDiffChecker {
@@ -49,7 +53,7 @@ object ScheduleDiffChecker {
 
     private class IndexedRemoteSlot(
         val originalIndex: Int,
-        val slot: JsonFlatSlot
+        val slot: JsonFlatSlot,
     ) {
         private var cachedNormalizedGroup: String? = null
 
@@ -59,16 +63,17 @@ object ScheduleDiffChecker {
 
     private class RemoteSlotIndex(
         val byCode: Map<String, List<IndexedRemoteSlot>>,
-        val byAsignatura: Map<String, List<IndexedRemoteSlot>>
+        val byAsignatura: Map<String, List<IndexedRemoteSlot>>,
     ) {
         fun candidatesFor(codeNorm: String, nameNorm: String): List<IndexedRemoteSlot> {
             val codeMatches = if (codeNorm.isNotBlank()) byCode[codeNorm] else null
             val asignaturaByCodeMatches = if (codeNorm.isNotBlank()) byAsignatura[codeNorm] else null
-            val asignaturaByNameMatches = if (nameNorm.isNotBlank() && nameNorm != codeNorm) {
-                byAsignatura[nameNorm]
-            } else {
-                null
-            }
+            val asignaturaByNameMatches =
+                if (nameNorm.isNotBlank() && nameNorm != codeNorm) {
+                    byAsignatura[nameNorm]
+                } else {
+                    null
+                }
 
             val nonEmptyCount =
                 (if (codeMatches != null) 1 else 0) +
@@ -79,9 +84,8 @@ object ScheduleDiffChecker {
                 return codeMatches ?: asignaturaByCodeMatches ?: asignaturaByNameMatches.orEmpty()
             }
 
-            val totalSize = (codeMatches?.size ?: 0) +
-                (asignaturaByCodeMatches?.size ?: 0) +
-                (asignaturaByNameMatches?.size ?: 0)
+            val totalSize =
+                (codeMatches?.size ?: 0) + (asignaturaByCodeMatches?.size ?: 0) + (asignaturaByNameMatches?.size ?: 0)
             val seenIndices = HashSet<Int>(totalSize)
             val merged = ArrayList<IndexedRemoteSlot>(totalSize)
 
@@ -109,7 +113,7 @@ object ScheduleDiffChecker {
         val classroom: String,
         val professor: String,
         val isLab: Boolean,
-        val labGroupName: String
+        val labGroupName: String,
     )
 
     fun subjectKey(subjectCode: String, subjectName: String, courseGroup: String?): String {
@@ -121,7 +125,7 @@ object ScheduleDiffChecker {
     fun computeRemoteSubjectHashes(
         existingSubjects: List<SubjectWithSlots>,
         remoteSlots: List<JsonFlatSlot>,
-        currentSemester: Int
+        currentSemester: Int,
     ): Map<String, String> {
         val remoteIndex = buildRemoteSlotIndex(remoteSlots, currentSemester)
         val activeSubjects = existingSubjects.filter { it.subject.isActive }
@@ -140,19 +144,21 @@ object ScheduleDiffChecker {
         existingSubjects: List<SubjectWithSlots>,
         remoteSlots: List<JsonFlatSlot>,
         currentSemester: Int,
-        previousRemoteSubjectHashes: Map<String, String> = emptyMap()
-    ): List<SlotDiff> = evaluateRemoteSchedule(
-        existingSubjects = existingSubjects,
-        remoteSlots = remoteSlots,
-        currentSemester = currentSemester,
-        previousRemoteSubjectHashes = previousRemoteSubjectHashes
-    ).diffs
+        previousRemoteSubjectHashes: Map<String, String> = emptyMap(),
+    ): List<SlotDiff> =
+        evaluateRemoteSchedule(
+                existingSubjects = existingSubjects,
+                remoteSlots = remoteSlots,
+                currentSemester = currentSemester,
+                previousRemoteSubjectHashes = previousRemoteSubjectHashes,
+            )
+            .diffs
 
     fun evaluateRemoteSchedule(
         existingSubjects: List<SubjectWithSlots>,
         remoteSlots: List<JsonFlatSlot>,
         currentSemester: Int,
-        previousRemoteSubjectHashes: Map<String, String> = emptyMap()
+        previousRemoteSubjectHashes: Map<String, String> = emptyMap(),
     ): RemoteScheduleEvaluation {
         val remoteIndex = buildRemoteSlotIndex(remoteSlots, currentSemester)
         val activeSubjects = existingSubjects.filter { it.subject.isActive }
@@ -179,14 +185,14 @@ object ScheduleDiffChecker {
                     subject = subject,
                     key = key,
                     existingSlots = existingSlots,
-                    parsedRemoteSlots = parsedRemoteSlots
+                    parsedRemoteSlots = parsedRemoteSlots,
                 )
             )
         }
 
         return RemoteScheduleEvaluation(
             diffs = diffs,
-            currentSubjectHashes = currentRemoteHashes
+            currentSubjectHashes = currentRemoteHashes,
         )
     }
 
@@ -194,7 +200,7 @@ object ScheduleDiffChecker {
         subject: Subject,
         key: String,
         existingSlots: List<ClassSlot>,
-        parsedRemoteSlots: List<ParsedRemoteSlot>
+        parsedRemoteSlots: List<ParsedRemoteSlot>,
     ): List<SlotDiff> {
         val diffs = mutableListOf<SlotDiff>()
         val isSubjectMissingUpstream = parsedRemoteSlots.isEmpty() && existingSlots.isNotEmpty()
@@ -233,7 +239,7 @@ object ScheduleDiffChecker {
                         subjectKey = key,
                         oldSlot = local.toDiffSnapshot(),
                         newSlot = remoteMatch.toDiffSnapshot(),
-                        subjectColor = subject.color
+                        subjectColor = subject.color,
                     )
                 )
             }
@@ -252,7 +258,7 @@ object ScheduleDiffChecker {
                     oldSlot = local.toDiffSnapshot(),
                     newSlot = null,
                     subjectColor = subject.color,
-                    isSubjectMissingUpstream = isSubjectMissingUpstream
+                    isSubjectMissingUpstream = isSubjectMissingUpstream,
                 )
             )
         }
@@ -269,7 +275,7 @@ object ScheduleDiffChecker {
                     subjectKey = key,
                     oldSlot = null,
                     newSlot = remote.toDiffSnapshot(),
-                    subjectColor = subject.color
+                    subjectColor = subject.color,
                 )
             )
         }
@@ -288,7 +294,7 @@ object ScheduleDiffChecker {
     private fun findModifiedMatchIndex(
         local: ClassSlot,
         parsedRemoteSlots: List<ParsedRemoteSlot>,
-        remoteMatched: BooleanArray
+        remoteMatched: BooleanArray,
     ): Int {
         val localIsLab = local.entryType == EntryType.LAB
         var sameTimeMatch = -1
@@ -307,29 +313,31 @@ object ScheduleDiffChecker {
         return if (sameTimeMatch >= 0) sameTimeMatch else firstFallback
     }
 
-    private fun ClassSlot.toDiffSnapshot(): DiffSlotSnapshot = DiffSlotSnapshot(
-        dayOfWeek = dayOfWeek,
-        startTime = startTime,
-        endTime = endTime,
-        entryType = entryType,
-        classroom = classroom?.trim()?.ifEmpty { null },
-        professor = professor?.trim()?.ifEmpty { null },
-        labGroupName = labGroupName?.trim()?.ifEmpty { null }
-    )
+    private fun ClassSlot.toDiffSnapshot(): DiffSlotSnapshot =
+        DiffSlotSnapshot(
+            dayOfWeek = dayOfWeek,
+            startTime = startTime,
+            endTime = endTime,
+            entryType = entryType,
+            classroom = classroom?.trim()?.ifEmpty { null },
+            professor = professor?.trim()?.ifEmpty { null },
+            labGroupName = labGroupName?.trim()?.ifEmpty { null },
+        )
 
-    private fun ParsedRemoteSlot.toDiffSnapshot(): DiffSlotSnapshot = DiffSlotSnapshot(
-        dayOfWeek = dayOfWeek,
-        startTime = startTime,
-        endTime = endTime,
-        entryType = if (isLab) EntryType.LAB else EntryType.THEORY,
-        classroom = classroom.ifBlank { null },
-        professor = professor.ifBlank { null },
-        labGroupName = labGroupName.ifBlank { null }
-    )
+    private fun ParsedRemoteSlot.toDiffSnapshot(): DiffSlotSnapshot =
+        DiffSlotSnapshot(
+            dayOfWeek = dayOfWeek,
+            startTime = startTime,
+            endTime = endTime,
+            entryType = if (isLab) EntryType.LAB else EntryType.THEORY,
+            classroom = classroom.ifBlank { null },
+            professor = professor.ifBlank { null },
+            labGroupName = labGroupName.ifBlank { null },
+        )
 
     private fun buildRemoteSlotIndex(
         remoteSlots: List<JsonFlatSlot>,
-        currentSemester: Int
+        currentSemester: Int,
     ): RemoteSlotIndex {
         val byCode = HashMap<String, MutableList<IndexedRemoteSlot>>()
         val byAsignatura = HashMap<String, MutableList<IndexedRemoteSlot>>()
@@ -353,7 +361,7 @@ object ScheduleDiffChecker {
 
     private fun matchAndParseRemoteSlots(
         subject: Subject,
-        remoteIndex: RemoteSlotIndex
+        remoteIndex: RemoteSlotIndex,
     ): List<ParsedRemoteSlot> {
         val codeNorm = normalizeText(subject.code)
         val nameNorm = normalizeText(subject.name)
@@ -367,20 +375,22 @@ object ScheduleDiffChecker {
 
         for (entry in candidates) {
             val rSlot = entry.slot
-            val groupMatch = subjectCourseGroupBlank ||
-                rSlot.grupo.isBlank() ||
-                matchesNormalizedGroup(subjectGroupNorm, entry.normalizedGroup())
+            val groupMatch =
+                subjectCourseGroupBlank ||
+                    rSlot.grupo.isBlank() ||
+                    matchesNormalizedGroup(subjectGroupNorm, entry.normalizedGroup())
             if (!groupMatch) continue
 
-            val parsedSlot = ParsedRemoteSlot(
-                dayOfWeek = parseDayOfWeek(rSlot.dia),
-                startTime = parseRemoteTime(rSlot.horaInicio),
-                endTime = parseRemoteTime(rSlot.horaFin),
-                classroom = rSlot.aula.trim(),
-                professor = rSlot.profesor.trim(),
-                isLab = rSlot.isLab(),
-                labGroupName = rSlot.grupoPracticas.trim()
-            )
+            val parsedSlot =
+                ParsedRemoteSlot(
+                    dayOfWeek = parseDayOfWeek(rSlot.dia),
+                    startTime = parseRemoteTime(rSlot.horaInicio),
+                    endTime = parseRemoteTime(rSlot.horaFin),
+                    classroom = rSlot.aula.trim(),
+                    professor = rSlot.profesor.trim(),
+                    isLab = rSlot.isLab(),
+                    labGroupName = rSlot.grupoPracticas.trim(),
+                )
             if (parsedSlot.matchesLabGroup(selectedLabGroup)) {
                 parsed.add(parsedSlot)
             }
@@ -400,23 +410,23 @@ object ScheduleDiffChecker {
             (remoteGroupNorm.isNotBlank() && subjectGroupNorm.contains(remoteGroupNorm))
 
     private fun hashParsedSlots(slots: List<ParsedRemoteSlot>): String {
-        val canonical = slots
-            .sortedWith(
-                compareBy(
-                    ParsedRemoteSlot::dayOfWeek,
-                    ParsedRemoteSlot::startTime,
-                    ParsedRemoteSlot::endTime,
-                    ParsedRemoteSlot::isLab,
-                    ParsedRemoteSlot::labGroupName,
-                    ParsedRemoteSlot::classroom,
-                    ParsedRemoteSlot::professor
+        val canonical =
+            slots
+                .sortedWith(
+                    compareBy(
+                        ParsedRemoteSlot::dayOfWeek,
+                        ParsedRemoteSlot::startTime,
+                        ParsedRemoteSlot::endTime,
+                        ParsedRemoteSlot::isLab,
+                        ParsedRemoteSlot::labGroupName,
+                        ParsedRemoteSlot::classroom,
+                        ParsedRemoteSlot::professor,
+                    )
                 )
-            )
-            .joinToString("\n") { slot ->
-                "${slot.dayOfWeek.value}|${slot.startTime}|${slot.endTime}|${slot.classroom}|${slot.professor}|${slot.isLab}|${slot.labGroupName}"
-            }
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(canonical.toByteArray(Charsets.UTF_8))
+                .joinToString("\n") { slot ->
+                    "${slot.dayOfWeek.value}|${slot.startTime}|${slot.endTime}|${slot.classroom}|${slot.professor}|${slot.isLab}|${slot.labGroupName}"
+                }
+        val digest = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 

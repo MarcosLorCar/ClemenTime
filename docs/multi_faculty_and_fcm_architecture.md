@@ -215,7 +215,7 @@ sequenceDiagram
 
     Note over Student: Imports UCLM -> ESI schedule (Online Mode)
     Student->>FCM: subscribeToTopic("sched_uclm_esi")
-    
+
     Note over CI: CI detects update in ESI schedules
     CI->>Cat: Push updated JSON & schedules_catalog.json
     CI->>FCM: Dispatch data push to "sched_uclm_esi" (hash_1C, hash_2C)
@@ -235,7 +235,7 @@ To ensure zero friction and preserve background schedule checks for existing use
 - `LEGACY_FALLBACK_UNIVERSITY_ID` = `"uclm"`
 - `LEGACY_FALLBACK_FACULTY_ID` = `"esi"`
 
-These constants are **gated strictly behind the presence of pre-v1.5 schedule hashes** (`lastKnownScheduleHash_1` or `lastKnownScheduleHash_2`). 
+These constants are **gated strictly behind the presence of pre-v1.5 schedule hashes** (`lastKnownScheduleHash_1` or `lastKnownScheduleHash_2`).
 
 > [!IMPORTANT]
 > Fresh installs receive an empty string `""` (unlinked state) and do NOT default to UCLM/ESI.

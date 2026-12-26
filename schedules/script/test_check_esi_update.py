@@ -123,14 +123,16 @@ class TestEsiAcquisition(unittest.TestCase):
         self.assert_cached(self.body, self.initial_meta)
 
     def test_failed_head_does_not_prevent_forced_get(self):
-        self.urlopen.side_effect = [urllib.error.URLError("Connection timed out")] * 3 + self.responses({}, self.body)[1:]
+        self.urlopen.side_effect = [urllib.error.URLError("Connection timed out")] * 3 + self.responses({}, self.body)[
+            1:
+        ]
         self.assertEqual(self.acquire(force=True), Candidate(self.body))
         self.assert_methods("HEAD", "HEAD", "HEAD", "GET")
 
     def test_download_failure_preserves_cache(self):
-        self.urlopen.side_effect = self.responses({"ETag": '"new"'}) + [
-            urllib.error.HTTPError(URL, 503, "Service Unavailable", {}, None)
-        ] * 3
+        self.urlopen.side_effect = (
+            self.responses({"ETag": '"new"'}) + [urllib.error.HTTPError(URL, 503, "Service Unavailable", {}, None)] * 3
+        )
         self.assertIsInstance(self.acquire(), SourceFailure)
         self.assert_methods("HEAD", "GET", "GET", "GET")
         self.assert_cached(self.body, self.initial_meta)
@@ -150,9 +152,14 @@ class TestEsiAcquisition(unittest.TestCase):
         self.assertIsInstance(result, Candidate)
         self.assertIsNotNone(result.commit_cache)
         result.commit_cache()
-        self.assert_cached(body, {
-            **self.initial_meta, "etag": '"new"', "sha256": hashlib.sha256(body).hexdigest(),
-        })
+        self.assert_cached(
+            body,
+            {
+                **self.initial_meta,
+                "etag": '"new"',
+                "sha256": hashlib.sha256(body).hexdigest(),
+            },
+        )
 
     def test_unchanged_remote_headers_reprocess_cached_input_after_mapping_edit(self):
         self.cache.write_bytes((FIXTURE / "source.json").read_bytes())

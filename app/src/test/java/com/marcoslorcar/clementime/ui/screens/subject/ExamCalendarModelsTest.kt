@@ -2,15 +2,15 @@ package com.marcoslorcar.clementime.ui.screens.subject
 
 import com.marcoslorcar.clementime.data.Exam
 import com.marcoslorcar.clementime.data.ExamWithSubject
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.LocalTime
-import java.time.YearMonth
 
 class ExamCalendarModelsTest {
 
@@ -19,19 +19,21 @@ class ExamCalendarModelsTest {
         date: LocalDate,
         time: LocalTime = LocalTime.of(9, 0),
         convocatoria: String = "Ordinaria",
-        subjectId: Long = 1L
-    ) = ExamWithSubject(
-        exam = Exam(
-            id = id,
-            subjectId = subjectId,
-            convocatoria = convocatoria,
-            date = date,
-            startTime = time,
-            rooms = "Room A"
-        ),
-        subjectName = "Subject $subjectId",
-        subjectColor = 0xFF2196F3.toInt()
-    )
+        subjectId: Long = 1L,
+    ) =
+        ExamWithSubject(
+            exam =
+                Exam(
+                    id = id,
+                    subjectId = subjectId,
+                    convocatoria = convocatoria,
+                    date = date,
+                    startTime = time,
+                    rooms = "Room A",
+                ),
+            subjectName = "Subject $subjectId",
+            subjectColor = 0xFF2196F3.toInt(),
+        )
 
     @Test
     fun buildCalendarMonthWeeks_buildsFourFiveAndSixMondayFirstRows() {
@@ -72,15 +74,15 @@ class ExamCalendarModelsTest {
     @Test
     fun buildCalendarMonthWeeks_setsTodayPastAndSortsDayExams() {
         val today = LocalDate.of(2026, 12, 15)
-        val exams = listOf(
-            examItem(3L, LocalDate.of(2026, 12, 17), LocalTime.of(16, 0)),
-            examItem(2L, LocalDate.of(2026, 12, 17), LocalTime.of(9, 0)),
-            examItem(1L, LocalDate.of(2026, 12, 17), LocalTime.of(9, 0)),
-            examItem(4L, LocalDate.of(2026, 11, 30), LocalTime.of(10, 0))
-        )
+        val exams =
+            listOf(
+                examItem(3L, LocalDate.of(2026, 12, 17), LocalTime.of(16, 0)),
+                examItem(2L, LocalDate.of(2026, 12, 17), LocalTime.of(9, 0)),
+                examItem(1L, LocalDate.of(2026, 12, 17), LocalTime.of(9, 0)),
+                examItem(4L, LocalDate.of(2026, 11, 30), LocalTime.of(10, 0)),
+            )
 
-        val days = buildCalendarMonthWeeks(YearMonth.of(2026, 12), exams, today).flatten()
-            .associateBy { it.date }
+        val days = buildCalendarMonthWeeks(YearMonth.of(2026, 12), exams, today).flatten().associateBy { it.date }
 
         val todayCell = days.getValue(today)
         assertTrue(todayCell.isToday)
@@ -113,40 +115,51 @@ class ExamCalendarModelsTest {
         val crossConvSameDay = LocalDate.of(2026, 12, 21)
         val hiddenOnlyConflictDay = LocalDate.of(2026, 12, 22)
 
-        val allExams = listOf(
-            // Past same-time -> NONE
-            examItem(1L, pastDay, LocalTime.of(9, 0), "Ordinaria"),
-            examItem(2L, pastDay, LocalTime.of(9, 0), "Ordinaria"),
-            // Single exam today -> NONE
-            examItem(3L, singleDay, LocalTime.of(10, 0), "Ordinaria"),
-            // Same day, different times -> SAME_DAY
-            examItem(4L, sameDayDifferentTime, LocalTime.of(9, 0), "Ordinaria"),
-            examItem(5L, sameDayDifferentTime, LocalTime.of(16, 0), "Ordinaria"),
-            // Same day, two at same time + one at another time -> SAME_TIME
-            examItem(6L, sameTimeDay, LocalTime.of(9, 0), "Ordinaria"),
-            examItem(7L, sameTimeDay, LocalTime.of(9, 0), "Ordinaria"),
-            examItem(8L, sameTimeDay, LocalTime.of(16, 0), "Ordinaria"),
-            // Filtered Ordinaria overlaps with hidden Parcial at same time -> SAME_TIME with visible id
-            examItem(9L, crossConvSameTimeDay, LocalTime.of(9, 0), "Ordinaria"),
-            examItem(10L, crossConvSameTimeDay, LocalTime.of(9, 0), "Parcial"),
-            // Filtered Ordinaria shares day with hidden Parcial at another time -> SAME_DAY
-            examItem(11L, crossConvSameDay, LocalTime.of(9, 0), "Ordinaria"),
-            examItem(12L, crossConvSameDay, LocalTime.of(16, 0), "Parcial"),
-            // Two hidden Parcial exams at same time on a day with no Ordinaria exams -> NONE
-            examItem(13L, hiddenOnlyConflictDay, LocalTime.of(9, 0), "Parcial"),
-            examItem(14L, hiddenOnlyConflictDay, LocalTime.of(9, 0), "Parcial")
-        )
+        val allExams =
+            listOf(
+                // Past same-time -> NONE
+                examItem(1L, pastDay, LocalTime.of(9, 0), "Ordinaria"),
+                examItem(2L, pastDay, LocalTime.of(9, 0), "Ordinaria"),
+                // Single exam today -> NONE
+                examItem(3L, singleDay, LocalTime.of(10, 0), "Ordinaria"),
+                // Same day, different times -> SAME_DAY
+                examItem(4L, sameDayDifferentTime, LocalTime.of(9, 0), "Ordinaria"),
+                examItem(5L, sameDayDifferentTime, LocalTime.of(16, 0), "Ordinaria"),
+                // Same day, two at same time + one at another time -> SAME_TIME
+                examItem(6L, sameTimeDay, LocalTime.of(9, 0), "Ordinaria"),
+                examItem(7L, sameTimeDay, LocalTime.of(9, 0), "Ordinaria"),
+                examItem(8L, sameTimeDay, LocalTime.of(16, 0), "Ordinaria"),
+                // Filtered Ordinaria overlaps with hidden Parcial at same time -> SAME_TIME with visible id
+                examItem(9L, crossConvSameTimeDay, LocalTime.of(9, 0), "Ordinaria"),
+                examItem(10L, crossConvSameTimeDay, LocalTime.of(9, 0), "Parcial"),
+                // Filtered Ordinaria shares day with hidden Parcial at another time -> SAME_DAY
+                examItem(11L, crossConvSameDay, LocalTime.of(9, 0), "Ordinaria"),
+                examItem(12L, crossConvSameDay, LocalTime.of(16, 0), "Parcial"),
+                // Two hidden Parcial exams at same time on a day with no Ordinaria exams -> NONE
+                examItem(13L, hiddenOnlyConflictDay, LocalTime.of(9, 0), "Parcial"),
+                examItem(14L, hiddenOnlyConflictDay, LocalTime.of(9, 0), "Parcial"),
+            )
         val filtered = filterExamsByConvocatoria(allExams, "Ordinaria")
 
-        val days = buildCalendarMonthWeeks(
-            month = YearMonth.of(2026, 12),
-            exams = filtered,
-            today = today,
-            conflictScope = allExams
-        ).flatten().associateBy { it.date }
+        val days =
+            buildCalendarMonthWeeks(
+                    month = YearMonth.of(2026, 12),
+                    exams = filtered,
+                    today = today,
+                    conflictScope = allExams,
+                )
+                .flatten()
+                .associateBy { it.date }
 
         assertEquals(3L, days.getValue(singleDay).directExam?.exam?.id)
-        listOf(pastDay, sameDayDifferentTime, sameTimeDay, crossConvSameTimeDay, crossConvSameDay, hiddenOnlyConflictDay)
+        listOf(
+                pastDay,
+                sameDayDifferentTime,
+                sameTimeDay,
+                crossConvSameTimeDay,
+                crossConvSameDay,
+                hiddenOnlyConflictDay,
+            )
             .forEach { assertEquals(null, days.getValue(it).directExam) }
 
         assertEquals(ExamConflict.NONE, days.getValue(pastDay).conflict)
@@ -182,47 +195,50 @@ class ExamCalendarModelsTest {
         assertEquals(YearMonth.of(2026, 12), emptyTimeline[0].month)
 
         // Single month (e.g. 2C Extraordinaria in June) -> 1 active month
-        val singleMonth = buildExamCalendarTimeline(
-            listOf(
-                examItem(1L, LocalDate.of(2027, 6, 14)),
-                examItem(2L, LocalDate.of(2027, 6, 25))
-            ),
-            today
-        )
+        val singleMonth =
+            buildExamCalendarTimeline(
+                listOf(
+                    examItem(1L, LocalDate.of(2027, 6, 14)),
+                    examItem(2L, LocalDate.of(2027, 6, 25)),
+                ),
+                today,
+            )
         assertEquals(listOf(YearMonth.of(2027, 6)), singleMonth.map { it.month })
         assertTrue(singleMonth.all { it is ExamCalendarMonthItem.ActiveMonth })
 
         // Cross-year consecutive months (Dec 2026 -> Jan 2027) -> 2 active months
-        val twoMonths = buildExamCalendarTimeline(
-            listOf(
-                examItem(1L, LocalDate.of(2026, 12, 17)),
-                examItem(2L, LocalDate.of(2027, 1, 13))
-            ),
-            today
-        )
+        val twoMonths =
+            buildExamCalendarTimeline(
+                listOf(
+                    examItem(1L, LocalDate.of(2026, 12, 17)),
+                    examItem(2L, LocalDate.of(2027, 1, 13)),
+                ),
+                today,
+            )
         assertEquals(
             listOf(YearMonth.of(2026, 12), YearMonth.of(2027, 1)),
-            twoMonths.map { it.month }
+            twoMonths.map { it.month },
         )
         assertTrue(twoMonths.all { it is ExamCalendarMonthItem.ActiveMonth })
 
         // Intermediate empty month (Oct Parcial + Dec/Jan Ordinaria) -> collapsed EmptyGapMonth for Nov
-        val withGap = buildExamCalendarTimeline(
-            listOf(
-                examItem(1L, LocalDate.of(2026, 10, 28), convocatoria = "Parcial"),
-                examItem(2L, LocalDate.of(2026, 12, 17)),
-                examItem(3L, LocalDate.of(2027, 1, 13))
-            ),
-            today
-        )
+        val withGap =
+            buildExamCalendarTimeline(
+                listOf(
+                    examItem(1L, LocalDate.of(2026, 10, 28), convocatoria = "Parcial"),
+                    examItem(2L, LocalDate.of(2026, 12, 17)),
+                    examItem(3L, LocalDate.of(2027, 1, 13)),
+                ),
+                today,
+            )
         assertEquals(
             listOf(
                 YearMonth.of(2026, 10),
                 YearMonth.of(2026, 11),
                 YearMonth.of(2026, 12),
-                YearMonth.of(2027, 1)
+                YearMonth.of(2027, 1),
             ),
-            withGap.map { it.month }
+            withGap.map { it.month },
         )
         assertTrue(withGap[0] is ExamCalendarMonthItem.ActiveMonth)
         assertTrue(withGap[1] is ExamCalendarMonthItem.EmptyGapMonth)
@@ -237,22 +253,24 @@ class ExamCalendarModelsTest {
         assertNull(initialSelectedExamDate(emptyList(), today))
 
         // Mix of past and upcoming (unsorted): earliest upcoming wins
-        val mixed = listOf(
-            examItem(1L, LocalDate.of(2027, 1, 13)),
-            examItem(2L, LocalDate.of(2026, 11, 5)),
-            examItem(3L, LocalDate.of(2026, 12, 18))
-        )
+        val mixed =
+            listOf(
+                examItem(1L, LocalDate.of(2027, 1, 13)),
+                examItem(2L, LocalDate.of(2026, 11, 5)),
+                examItem(3L, LocalDate.of(2026, 12, 18)),
+            )
         assertEquals(LocalDate.of(2026, 12, 18), initialSelectedExamDate(mixed, today))
 
         // Exam on today counts as upcoming
         assertEquals(today, initialSelectedExamDate(mixed + examItem(4L, today), today))
 
         // Only past exams: most recent past exam date wins
-        val onlyPast = listOf(
-            examItem(1L, LocalDate.of(2026, 5, 10)),
-            examItem(2L, LocalDate.of(2026, 10, 22)),
-            examItem(3L, LocalDate.of(2026, 6, 15))
-        )
+        val onlyPast =
+            listOf(
+                examItem(1L, LocalDate.of(2026, 5, 10)),
+                examItem(2L, LocalDate.of(2026, 10, 22)),
+                examItem(3L, LocalDate.of(2026, 6, 15)),
+            )
         assertEquals(LocalDate.of(2026, 10, 22), initialSelectedExamDate(onlyPast, today))
     }
 
@@ -260,16 +278,17 @@ class ExamCalendarModelsTest {
     fun examMonthsWithExams_returnsDistinctSortedMonths() {
         assertEquals(emptyList<YearMonth>(), examMonthsWithExams(emptyList()))
 
-        val exams = listOf(
-            examItem(1L, LocalDate.of(2027, 1, 15)),
-            examItem(2L, LocalDate.of(2026, 12, 18)),
-            examItem(3L, LocalDate.of(2026, 12, 22)),
-            examItem(4L, LocalDate.of(2026, 6, 5)),
-            examItem(5L, LocalDate.of(2027, 1, 20))
-        )
+        val exams =
+            listOf(
+                examItem(1L, LocalDate.of(2027, 1, 15)),
+                examItem(2L, LocalDate.of(2026, 12, 18)),
+                examItem(3L, LocalDate.of(2026, 12, 22)),
+                examItem(4L, LocalDate.of(2026, 6, 5)),
+                examItem(5L, LocalDate.of(2027, 1, 20)),
+            )
         assertEquals(
             listOf(YearMonth.of(2026, 6), YearMonth.of(2026, 12), YearMonth.of(2027, 1)),
-            examMonthsWithExams(exams)
+            examMonthsWithExams(exams),
         )
     }
 }

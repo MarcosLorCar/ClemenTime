@@ -1,12 +1,12 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
 import android.content.Context
+import android.net.Uri
+import android.widget.Toast
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
-import android.net.Uri
-import android.widget.Toast
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.EntryType
@@ -30,6 +30,9 @@ import com.marcoslorcar.clementime.utils.getFriendlyFileType
 import com.marcoslorcar.clementime.utils.resolveFileName
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.DayOfWeek
+import java.time.LocalTime
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,19 +42,16 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.DayOfWeek
-import java.time.LocalTime
-import javax.inject.Inject
 
 data class DeleteOriginalPrompt(
     val uri: Uri,
-    val fileName: String
+    val fileName: String,
 )
 
 data class AttachmentMetadata(
     val isAccessible: Boolean = true,
     val isImage: Boolean = false,
-    val resolvedMimeType: String? = null
+    val resolvedMimeType: String? = null,
 )
 
 data class AddEditSubjectUiState(
@@ -67,7 +67,8 @@ data class AddEditSubjectUiState(
     val color: Int = Subject.PRESET_COLORS.first(),
     val courseGroup: String? = null,
     val semester: Int = 1,
-    val periodConfig: com.marcoslorcar.clementime.data.PeriodConfig = com.marcoslorcar.clementime.data.PeriodConfig.DEFAULT,
+    val periodConfig: com.marcoslorcar.clementime.data.PeriodConfig =
+        com.marcoslorcar.clementime.data.PeriodConfig.DEFAULT,
     val isActive: Boolean = true,
     val defaultDurationMinutes: Int = 90,
     val notesText: String = "",
@@ -84,19 +85,21 @@ data class AddEditSubjectUiState(
     val dayStartTime: LocalTime = LocalTime.of(8, 30),
     val dayEndTime: LocalTime = LocalTime.of(21, 30),
     val deleteOriginalPrompt: DeleteOriginalPrompt? = null,
-    val exams: List<Exam> = emptyList()
+    val exams: List<Exam> = emptyList(),
 ) {
     val viewModePersistedSubjectId: Long?
         get() = subjectId?.takeIf { !isEditMode && it > 0L }
 }
 
 @HiltViewModel
-class AddEditSubjectViewModel @Inject constructor(
+class AddEditSubjectViewModel
+@Inject
+constructor(
     savedStateHandle: SavedStateHandle,
     private val scheduleDao: ScheduleDao,
     private val settingsRepository: SettingsRepository,
     @ApplicationContext private val context: Context? = null,
-    private val attachmentInspector: AttachmentInspector = DefaultAttachmentInspector(context)
+    private val attachmentInspector: AttachmentInspector = DefaultAttachmentInspector(context),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AddEditSubjectUiState())
@@ -145,7 +148,7 @@ class AddEditSubjectViewModel @Inject constructor(
                 _uiState.update { state ->
                     state.copy(
                         periodConfig = config,
-                        semester = if (state.isNewSubject) state.semester.coerceIn(1, config.count) else state.semester
+                        semester = if (state.isNewSubject) state.semester.coerceIn(1, config.count) else state.semester,
                     )
                 }
             }
@@ -179,7 +182,7 @@ class AddEditSubjectViewModel @Inject constructor(
                         slots = subjectWithSlots.slots.map { slot -> slot.toUiModel() },
                         selectedLabGroup = subject.selectedLabGroup,
                         canSave = true,
-                        isLoading = false
+                        isLoading = false,
                     )
                 }
                 refreshAttachmentMetadata()
@@ -260,17 +263,16 @@ class AddEditSubjectViewModel @Inject constructor(
 
     fun updateName(name: String) {
         _uiState.update { state ->
-            val newCode = if (!state.isCodeManuallyEdited) {
-                name.split(" ")
-                    .filter { it.length > 2 }
-                    .joinToString("") { it.take(3).uppercase() }
-            } else {
-                state.code
-            }
+            val newCode =
+                if (!state.isCodeManuallyEdited) {
+                    name.split(" ").filter { it.length > 2 }.joinToString("") { it.take(3).uppercase() }
+                } else {
+                    state.code
+                }
             state.copy(
                 name = name,
                 code = newCode,
-                canSave = name.isNotBlank()
+                canSave = name.isNotBlank(),
             )
         }
     }
@@ -307,25 +309,27 @@ class AddEditSubjectViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             val originalName = resolveFileName(ctx, sourceUri)
             val copyResult = copyUriToInternalAttachments(ctx, sourceUri, originalName)
-            val fileItem = if (copyResult != null) {
-                val (file, sizeBytes) = copyResult
-                val friendlyType = getFriendlyFileType(originalName, ctx.contentResolver.getType(sourceUri).orEmpty())
-                AttachedFileItem(
-                    name = originalName.trim(),
-                    fileType = friendlyType,
-                    uriString = file.absolutePath,
-                    fileSizeBytes = sizeBytes
-                )
-            } else {
-                val mimeType = ctx.contentResolver.getType(sourceUri) ?: "File"
-                val friendlyType = getFriendlyFileType(originalName, mimeType)
-                AttachedFileItem(
-                    name = originalName.trim(),
-                    fileType = friendlyType,
-                    uriString = sourceUri.toString(),
-                    fileSizeBytes = null
-                )
-            }
+            val fileItem =
+                if (copyResult != null) {
+                    val (file, sizeBytes) = copyResult
+                    val friendlyType =
+                        getFriendlyFileType(originalName, ctx.contentResolver.getType(sourceUri).orEmpty())
+                    AttachedFileItem(
+                        name = originalName.trim(),
+                        fileType = friendlyType,
+                        uriString = file.absolutePath,
+                        fileSizeBytes = sizeBytes,
+                    )
+                } else {
+                    val mimeType = ctx.contentResolver.getType(sourceUri) ?: "File"
+                    val friendlyType = getFriendlyFileType(originalName, mimeType)
+                    AttachedFileItem(
+                        name = originalName.trim(),
+                        fileType = friendlyType,
+                        uriString = sourceUri.toString(),
+                        fileSizeBytes = null,
+                    )
+                }
 
             val metadata = attachmentInspector.inspect(fileItem)
 
@@ -334,11 +338,12 @@ class AddEditSubjectViewModel @Inject constructor(
                     it.copy(
                         attachedFiles = it.attachedFiles + fileItem,
                         attachmentMetadata = it.attachmentMetadata + (fileItem.id to metadata),
-                        deleteOriginalPrompt = if (copyResult != null) {
-                            DeleteOriginalPrompt(sourceUri, originalName)
-                        } else {
-                            null
-                        }
+                        deleteOriginalPrompt =
+                            if (copyResult != null) {
+                                DeleteOriginalPrompt(sourceUri, originalName)
+                            } else {
+                                null
+                            },
                     )
                 }
                 _uiState.value.viewModePersistedSubjectId?.let { subjectId ->
@@ -359,11 +364,12 @@ class AddEditSubjectViewModel @Inject constructor(
             viewModelScope.launch(Dispatchers.IO) {
                 val deleted = deleteOriginalDocument(ctx, prompt.uri)
                 withContext(Dispatchers.Main) {
-                    val msgRes = if (deleted) {
-                        R.string.original_file_deleted_message
-                    } else {
-                        R.string.original_file_delete_failed_message
-                    }
+                    val msgRes =
+                        if (deleted) {
+                            R.string.original_file_deleted_message
+                        } else {
+                            R.string.original_file_delete_failed_message
+                        }
                     Toast.makeText(ctx, ctx.getString(msgRes), Toast.LENGTH_SHORT).show()
                 }
             }
@@ -376,12 +382,13 @@ class AddEditSubjectViewModel @Inject constructor(
 
     fun addAttachedFile(name: String, fileType: String, uriString: String, fileSizeBytes: Long? = null) {
         if (name.isNotBlank()) {
-            val fileItem = AttachedFileItem(
-                name = name.trim(),
-                fileType = fileType,
-                uriString = uriString,
-                fileSizeBytes = fileSizeBytes
-            )
+            val fileItem =
+                AttachedFileItem(
+                    name = name.trim(),
+                    fileType = fileType,
+                    uriString = uriString,
+                    fileSizeBytes = fileSizeBytes,
+                )
             _uiState.update { it.copy(attachedFiles = it.attachedFiles + fileItem) }
             viewModelScope.launch {
                 val metadata = attachmentInspector.inspect(fileItem)
@@ -410,8 +417,8 @@ class AddEditSubjectViewModel @Inject constructor(
             val resolved = attachmentInspector.inspectAll(files)
             _uiState.update { state ->
                 val validIds = state.attachedFiles.map { it.id }.toSet()
-                val merged = state.attachmentMetadata.filterKeys { it in validIds } +
-                    resolved.filterKeys { it in validIds }
+                val merged =
+                    state.attachmentMetadata.filterKeys { it in validIds } + resolved.filterKeys { it in validIds }
                 state.copy(attachmentMetadata = merged)
             }
         }
@@ -428,7 +435,7 @@ class AddEditSubjectViewModel @Inject constructor(
         _uiState.update { state ->
             state.copy(
                 attachedFiles = state.attachedFiles.filter { it.id != id },
-                attachmentMetadata = state.attachmentMetadata - id
+                attachmentMetadata = state.attachmentMetadata - id,
             )
         }
         _uiState.value.viewModePersistedSubjectId?.let { subjectId ->
@@ -444,9 +451,10 @@ class AddEditSubjectViewModel @Inject constructor(
         if (trimmedName.isBlank()) return
         _uiState.update { state ->
             state.copy(
-                attachedFiles = state.attachedFiles.map {
-                    if (it.id == id) it.copy(name = trimmedName) else it
-                }
+                attachedFiles =
+                    state.attachedFiles.map {
+                        if (it.id == id) it.copy(name = trimmedName) else it
+                    }
             )
         }
         _uiState.value.viewModePersistedSubjectId?.let { subjectId ->
@@ -470,17 +478,18 @@ class AddEditSubjectViewModel @Inject constructor(
     fun addSlot() {
         val lastSlot = _uiState.value.slots.lastOrNull()
 
-        val newSlot = ClassSlotUiModel(
-            id = 0L,
-            subjectId = _uiState.value.subjectId ?: 0L,
-            dayOfWeek = lastSlot?.dayOfWeek ?: DayOfWeek.MONDAY,
-            startTime = null,
-            endTime = null,
-            classroom = lastSlot?.classroom,
-            labGroupName = lastSlot?.labGroupName,
-            entryType = lastSlot?.entryType ?: EntryType.THEORY,
-            professor = lastSlot?.professor
-        )
+        val newSlot =
+            ClassSlotUiModel(
+                id = 0L,
+                subjectId = _uiState.value.subjectId ?: 0L,
+                dayOfWeek = lastSlot?.dayOfWeek ?: DayOfWeek.MONDAY,
+                startTime = null,
+                endTime = null,
+                classroom = lastSlot?.classroom,
+                labGroupName = lastSlot?.labGroupName,
+                entryType = lastSlot?.entryType ?: EntryType.THEORY,
+                professor = lastSlot?.professor,
+            )
 
         _uiState.update { it.copy(slots = it.slots + newSlot) }
     }
@@ -525,19 +534,20 @@ class AddEditSubjectViewModel @Inject constructor(
         if (state.code.isBlank() || state.name.isBlank()) return
 
         viewModelScope.launch {
-            val subjectToSave = Subject(
-                id = state.subjectId ?: 0L,
-                code = state.code.trim(),
-                name = state.name.trim(),
-                color = state.color,
-                courseGroup = state.courseGroup,
-                isActive = state.isActive,
-                defaultDurationMinutes = state.defaultDurationMinutes,
-                notes = state.notesText,
-                attachedFiles = state.attachedFiles,
-                selectedLabGroup = state.selectedLabGroup,
-                semester = state.semester
-            )
+            val subjectToSave =
+                Subject(
+                    id = state.subjectId ?: 0L,
+                    code = state.code.trim(),
+                    name = state.name.trim(),
+                    color = state.color,
+                    courseGroup = state.courseGroup,
+                    isActive = state.isActive,
+                    defaultDurationMinutes = state.defaultDurationMinutes,
+                    notes = state.notesText,
+                    attachedFiles = state.attachedFiles,
+                    selectedLabGroup = state.selectedLabGroup,
+                    semester = state.semester,
+                )
 
             val validEntities = state.slots.mapNotNull { it.toEntity(subjectToSave.id) }
 

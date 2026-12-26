@@ -18,7 +18,7 @@ class ExampleInstrumentedTest {
         // Context of the app under test.
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
         assertEquals(BuildConfig.APPLICATION_ID, appContext.packageName)
-        
+
         val mainActivityClass = MainActivity::class.java
         assertEquals("MainActivity", mainActivityClass.simpleName)
     }

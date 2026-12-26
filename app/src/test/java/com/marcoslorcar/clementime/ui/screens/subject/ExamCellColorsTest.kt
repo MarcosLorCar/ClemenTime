@@ -20,7 +20,10 @@ class ExamCellColorsTest {
         for (scheme in themes) {
             for ((subject, text) in listOf(Color.Yellow to Color.Black, Color.Blue to Color.White)) {
                 val cell = examCellColors(subject, null, isPast = false, highContrast = true, colors = scheme)
-                assertEquals(subject.copy(alpha = SUBJECT_HIGH_CONTRAST_ALPHA).compositeOver(scheme.surfaceContainerLow), cell.first)
+                assertEquals(
+                    subject.copy(alpha = SUBJECT_HIGH_CONTRAST_ALPHA).compositeOver(scheme.surfaceContainerLow),
+                    cell.first,
+                )
                 assertEquals(text, cell.content)
                 assertNull(cell.second)
             }

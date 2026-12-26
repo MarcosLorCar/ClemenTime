@@ -100,14 +100,15 @@ class ExamImportTest {
         assertTrue(settings.examsImportNeedsSyncFlow.first())
 
         api.body = api.file
-        val workResult = ScheduleUpdateWorker.runBackgroundSync(
-            context = null,
-            settingsRepository = settings,
-            importRepository = repository,
-            apiService = api,
-            onExamChanges = { error("Initial insertion should be silent") },
-            onTimetableChanges = { error("Expected an exam-only update") }
-        )
+        val workResult =
+            ScheduleUpdateWorker.runBackgroundSync(
+                context = null,
+                settingsRepository = settings,
+                importRepository = repository,
+                apiService = api,
+                onExamChanges = { error("Initial insertion should be silent") },
+                onTimetableChanges = { error("Expected an exam-only update") },
+            )
 
         assertEquals(ListenableWorker.Result.success(), workResult)
         assertEquals(false, settings.examsImportNeedsSyncFlow.first())
@@ -145,16 +146,17 @@ class ExamImportTest {
     private fun remoteSelection(): SelectedSubject {
         val subject = JsonSubject("CS101-ALT", "Programming", semester = 1)
         val group = JsonGroup("A", listOf(subject))
-        val schema = ScheduleJsonSchema(years = listOf(JsonYear("First year", groups = listOf(group))))
-            .withRemoteFaculty(
-                ImportFile(
-                    id = "university_faculty_1C",
-                    title = "Semester one",
-                    sourceType = ImportSourceType.REMOTE,
-                    universityId = "university",
-                    facultyId = "faculty"
+        val schema =
+            ScheduleJsonSchema(years = listOf(JsonYear("First year", groups = listOf(group))))
+                .withRemoteFaculty(
+                    ImportFile(
+                        id = "university_faculty_1C",
+                        title = "Semester one",
+                        sourceType = ImportSourceType.REMOTE,
+                        universityId = "university",
+                        facultyId = "faculty",
+                    )
                 )
-            )
         return SelectedSubject(schema.years.single().groups.single().subjects.single(), "First year A")
     }
 }

@@ -27,13 +27,6 @@ import com.marcoslorcar.clementime.data.importing.parser.parseRemoteTime
 import com.marcoslorcar.clementime.ui.model.fitScheduleHoursToBounds
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import com.marcoslorcar.clementime.utils.SlotDiff
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
@@ -41,15 +34,27 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 
-class ImportRepository internal constructor(
+class ImportRepository
+internal constructor(
     private val dao: ScheduleDao,
     private val parser: JsonScheduleParser = JsonScheduleParser(),
     apiService: GitHubScheduleApiService? = null,
-    json: Json = Json { ignoreUnknownKeys = true; coerceInputValues = true; encodeDefaults = true },
+    json: Json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+        encodeDefaults = true
+    },
     private val settingsRepository: SettingsRepository? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     @Inject
     constructor(
@@ -57,7 +62,7 @@ class ImportRepository internal constructor(
         parser: JsonScheduleParser,
         apiService: GitHubScheduleApiService?,
         json: Json,
-        settingsRepository: SettingsRepository?
+        settingsRepository: SettingsRepository?,
     ) : this(
         dao = dao,
         parser = parser,
@@ -65,7 +70,7 @@ class ImportRepository internal constructor(
         json = json,
         settingsRepository = settingsRepository,
         ioDispatcher = Dispatchers.IO,
-        defaultDispatcher = Dispatchers.Default
+        defaultDispatcher = Dispatchers.Default,
     )
 
     private val remoteCache = RemoteScheduleCache(json, ioDispatcher)
@@ -76,62 +81,67 @@ class ImportRepository internal constructor(
             parser.parseJson(jsonContent)
         }
 
-    suspend fun listAvailableImportFiles(context: Context): List<ImportFile> = withContext(ioDispatcher) {
-        val list = mutableListOf<ImportFile>()
+    suspend fun listAvailableImportFiles(context: Context): List<ImportFile> =
+        withContext(ioDispatcher) {
+            val list = mutableListOf<ImportFile>()
 
-        // Check local imports directory
-        val dir = File(context.filesDir, "imports")
-        if (dir.exists()) {
-            dir.listFiles { _, name -> name.endsWith(".json") }?.forEach { file ->
-                try {
-                    val jsonString = file.readText()
-                    val schema = parser.parseJson(jsonString).getOrNull()
-                    val title = schema?.title ?: file.name
-                    list.add(ImportFile(id = file.name, title = title, fileUri = file.absolutePath))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Skip invalid files
-                }
+            // Check local imports directory
+            val dir = File(context.filesDir, "imports")
+            if (dir.exists()) {
+                dir.listFiles { _, name -> name.endsWith(".json") }
+                    ?.forEach { file ->
+                        try {
+                            val jsonString = file.readText()
+                            val schema = parser.parseJson(jsonString).getOrNull()
+                            val title = schema?.title ?: file.name
+                            list.add(ImportFile(id = file.name, title = title, fileUri = file.absolutePath))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Skip invalid files
+                        }
+                    }
+            }
+
+            list
+        }
+
+    suspend fun saveJsonFile(context: Context, uri: Uri): Result<ImportFile> =
+        withContext(ioDispatcher) {
+            try {
+                val jsonString =
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        stream.bufferedReader().readText()
+                    } ?: throw IOException("Could not open file stream")
+
+                val schema = parser.parseJson(jsonString).getOrThrow()
+                val title = schema.title ?: "Custom Import"
+                val fileHash = jsonString.sha256()
+
+                val filename = "import_$fileHash.json"
+                val dir = File(context.filesDir, "imports")
+                if (!dir.exists()) dir.mkdirs()
+
+                val destFile = File(dir, filename)
+                destFile.writeText(jsonString)
+
+                Result.success(ImportFile(id = filename, title = title, fileUri = destFile.absolutePath))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
             }
         }
 
-        list
-    }
-
-    suspend fun saveJsonFile(context: Context, uri: Uri): Result<ImportFile> = withContext(ioDispatcher) {
-        try {
-            val jsonString = context.contentResolver.openInputStream(uri)?.use { stream ->
-                stream.bufferedReader().readText()
-            } ?: throw IOException("Could not open file stream")
-
-            val schema = parser.parseJson(jsonString).getOrThrow()
-            val title = schema.title ?: "Custom Import"
-            val fileHash = jsonString.sha256()
-
-            val filename = "import_$fileHash.json"
-            val dir = File(context.filesDir, "imports")
-            if (!dir.exists()) dir.mkdirs()
-
-            val destFile = File(dir, filename)
-            destFile.writeText(jsonString)
-
-            Result.success(ImportFile(id = filename, title = title, fileUri = destFile.absolutePath))
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
+    suspend fun deleteCustomImportFile(context: Context, filename: String): Boolean =
+        withContext(ioDispatcher) {
+            val file = File(File(context.filesDir, "imports"), filename)
+            if (file.exists() && !filename.contains("/") && !filename.contains("..")) {
+                file.delete()
+            } else {
+                false
+            }
         }
-    }
-
-    suspend fun deleteCustomImportFile(context: Context, filename: String): Boolean = withContext(ioDispatcher) {
-        val file = File(File(context.filesDir, "imports"), filename)
-        if (file.exists() && !filename.contains("/") && !filename.contains("..")) {
-            file.delete()
-        } else {
-            false
-        }
-    }
 
     suspend fun importSubjects(selectedSubjects: List<SelectedSubject>) {
         importTimetableSubjects(selectedSubjects)
@@ -143,40 +153,46 @@ class ImportRepository internal constructor(
         val settings = settingsRepository ?: return
         val previousFaculty = settings.getLinkedExamFaculty()
         val previousHash = settings.getLastKnownExamsHash()
-        val fetched = fetchFacultySchedules(
-            rawBaseUrl = settings.githubRepoBaseUrlFlow.first(),
-            facultyId = faculty.facultyId,
-            universityId = faculty.universityId
-        ).getOrNull()
-        val entry = when {
-            fetched == null || fetched.isLegacyFallback -> null
-            fetched.exams == null -> return
-            else -> fetched.exams
-        }
-        val exams = if (fetched != null && entry != null) {
-            remoteFetcher.downloadExamsVerified(fetched.baseUrl, entry).getOrNull()
-        } else {
-            null
-        }
+        val fetched =
+            fetchFacultySchedules(
+                    rawBaseUrl = settings.githubRepoBaseUrlFlow.first(),
+                    facultyId = faculty.facultyId,
+                    universityId = faculty.universityId,
+                )
+                .getOrNull()
+        val entry =
+            when {
+                fetched == null || fetched.isLegacyFallback -> null
+                fetched.exams == null -> return
+                else -> fetched.exams
+            }
+        val exams =
+            if (fetched != null && entry != null) {
+                remoteFetcher.downloadExamsVerified(fetched.baseUrl, entry).getOrNull()
+            } else {
+                null
+            }
         settings.examSyncMutex.withLock {
             val currentFaculty = settings.getLinkedExamFaculty()
-            if (!previousFaculty.matches(currentFaculty) ||
-                (faculty.matches(currentFaculty) && previousHash != settings.getLastKnownExamsHash())
+            if (
+                !previousFaculty.matches(currentFaculty) ||
+                    (faculty.matches(currentFaculty) && previousHash != settings.getLastKnownExamsHash())
             ) {
                 return@withLock
             }
-            val importedHash = try {
-                // Reconcile all stored subjects before advancing the faculty-wide hash.
-                if (entry != null && exams != null) {
-                    dao.reconcileRemoteExams(exams, LocalDate.now())
-                    entry.hash
-                } else {
+            val importedHash =
+                try {
+                    // Reconcile all stored subjects before advancing the faculty-wide hash.
+                    if (entry != null && exams != null) {
+                        dao.reconcileRemoteExams(exams, LocalDate.now())
+                        entry.hash
+                    } else {
+                        null
+                    }
+                } catch (_: DateTimeParseException) {
+                    // An invalid exam date or time rolls back only the exam transaction.
                     null
                 }
-            } catch (_: DateTimeParseException) {
-                // An invalid exam date or time rolls back only the exam transaction.
-                null
-            }
             settings.recordExamImport(faculty, importedHash)
         }
     }
@@ -188,26 +204,29 @@ class ImportRepository internal constructor(
         entry: ExamsCatalogEntry,
         previousHash: String,
         apiServiceOverride: GitHubScheduleApiService?,
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(),
     ): Result<List<String>> {
         if (previousHash.equals(entry.hash, ignoreCase = true) && !settings.examsImportNeedsSyncFlow.first()) {
             return Result.success(emptyList())
         }
-        val exams = remoteFetcher.downloadExamsVerified(baseUrl, entry, apiServiceOverride).getOrElse {
-            return Result.failure(it)
-        }
+        val exams =
+            remoteFetcher.downloadExamsVerified(baseUrl, entry, apiServiceOverride).getOrElse {
+                return Result.failure(it)
+            }
         return settings.examSyncMutex.withLock {
-            if (!settings.getLinkedExamFaculty().matches(faculty) ||
-                settings.getLastKnownExamsHash() != previousHash ||
-                settings.hasPendingExamImportForAnotherFaculty(faculty)
+            if (
+                !settings.getLinkedExamFaculty().matches(faculty) ||
+                    settings.getLastKnownExamsHash() != previousHash ||
+                    settings.hasPendingExamImportForAnotherFaculty(faculty)
             ) {
                 return@withLock Result.success(emptyList())
             }
-            val changes = try {
-                dao.reconcileRemoteExams(exams, today)
-            } catch (e: DateTimeParseException) {
-                return@withLock Result.failure(e)
-            }
+            val changes =
+                try {
+                    dao.reconcileRemoteExams(exams, today)
+                } catch (e: DateTimeParseException) {
+                    return@withLock Result.failure(e)
+                }
             settings.setLastKnownExamsHash(entry.hash)
             Result.success(if (previousHash.isBlank()) emptyList() else changes)
         }
@@ -216,31 +235,37 @@ class ImportRepository internal constructor(
     private suspend fun importTimetableSubjects(selectedSubjects: List<SelectedSubject>) {
         val existingSubjects = dao.getAllSubjectsWithSlots().first()
         val usedColors = existingSubjects.map { it.subject.color }.toMutableSet()
-        
+
         val availableColors = Subject.PRESET_COLORS.filter { it !in usedColors }.toMutableList()
         availableColors.shuffle()
 
         val pendingUpserts = selectedSubjects.map { selected ->
             val jsonSubject = selected.subject
-            
+
             // Find existing subject with same code (or name) AND semester to replace it
             val targetSemester = jsonSubject.semester ?: 1
-            val existing = existingSubjects.find { 
-                it.subject.semester == targetSemester && (
-                    (it.subject.code.isNotBlank() && it.subject.code.equals(jsonSubject.code, ignoreCase = true)) ||
-                    (it.subject.code.isBlank() && it.subject.name.equals(jsonSubject.name, ignoreCase = true))
-                )
-            }?.subject
+            val existing =
+                existingSubjects
+                    .find {
+                        it.subject.semester == targetSemester &&
+                            ((it.subject.code.isNotBlank() &&
+                                it.subject.code.equals(jsonSubject.code, ignoreCase = true)) ||
+                                (it.subject.code.isBlank() &&
+                                    it.subject.name.equals(jsonSubject.name, ignoreCase = true)))
+                    }
+                    ?.subject
 
             // Auto-select lab group if only one variant exists
             val labGroups = jsonSubject.labVariants.keys
             val autoSelectedLabGroup = if (labGroups.size == 1) labGroups.first() else existing?.selectedLabGroup
 
-            val chosenColor = existing?.color ?: when {
-                jsonSubject.color != null -> jsonSubject.color
-                availableColors.isNotEmpty() -> availableColors.removeAt(0)
-                else -> Subject.PRESET_COLORS.random()
-            }
+            val chosenColor =
+                existing?.color
+                    ?: when {
+                        jsonSubject.color != null -> jsonSubject.color
+                        availableColors.isNotEmpty() -> availableColors.removeAt(0)
+                        else -> Subject.PRESET_COLORS.random()
+                    }
             if (existing == null) {
                 usedColors.add(chosenColor)
             }
@@ -248,20 +273,21 @@ class ImportRepository internal constructor(
             // upsertSubjectWithSlots runs an @Update over every column, so any field left at
             // its default here silently overwrites what the user had. Carry the
             // user-authored ones across; only schedule data comes from the import.
-            val subject = Subject(
-                id = existing?.id ?: 0L,
-                code = jsonSubject.code,
-                name = jsonSubject.name,
-                color = chosenColor,
-                courseGroup = selected.courseGroup,
-                isActive = true,
-                defaultDurationMinutes = existing?.defaultDurationMinutes ?: 90,
-                notes = existing?.notes.orEmpty(),
-                attachedFiles = existing?.attachedFiles.orEmpty(),
-                selectedLabGroup = autoSelectedLabGroup,
-                semester = jsonSubject.semester ?: 1,
-                isDummy = jsonSubject.isDummy
-            )
+            val subject =
+                Subject(
+                    id = existing?.id ?: 0L,
+                    code = jsonSubject.code,
+                    name = jsonSubject.name,
+                    color = chosenColor,
+                    courseGroup = selected.courseGroup,
+                    isActive = true,
+                    defaultDurationMinutes = existing?.defaultDurationMinutes ?: 90,
+                    notes = existing?.notes.orEmpty(),
+                    attachedFiles = existing?.attachedFiles.orEmpty(),
+                    selectedLabGroup = autoSelectedLabGroup,
+                    semester = jsonSubject.semester ?: 1,
+                    isDummy = jsonSubject.isDummy,
+                )
 
             val slots = with(parser) { jsonSubject.toClassSlots() }
 
@@ -283,163 +309,173 @@ class ImportRepository internal constructor(
         universityId: String = SettingsRepository.LEGACY_FALLBACK_UNIVERSITY_ID,
         context: Context? = null,
         rawBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
-        periodType: PeriodType = PeriodType.SEMESTERS
-    ): Int = withContext(ioDispatcher) {
-        val diffsToApply = if (selectedSubjectKeys != null) {
-            diffs.filter { diff ->
-                val groupKey = diff.subjectKey.ifBlank { diff.subjectCode.ifBlank { diff.subjectName } }
-                groupKey in selectedSubjectKeys || diff.subjectCode in selectedSubjectKeys
-            }
-        } else {
-            diffs
-        }
-        if (diffsToApply.isEmpty()) return@withContext 0
+        periodType: PeriodType = PeriodType.SEMESTERS,
+    ): Int =
+        withContext(ioDispatcher) {
+            val diffsToApply =
+                if (selectedSubjectKeys != null) {
+                    diffs.filter { diff ->
+                        val groupKey = diff.subjectKey.ifBlank { diff.subjectCode.ifBlank { diff.subjectName } }
+                        groupKey in selectedSubjectKeys || diff.subjectCode in selectedSubjectKeys
+                    }
+                } else {
+                    diffs
+                }
+            if (diffsToApply.isEmpty()) return@withContext 0
 
-        val effectiveFacultyId = facultyId ?: SettingsRepository.LEGACY_FALLBACK_FACULTY_ID
-        var slotsToUse = remoteSlots
-        var downloadedSchedule: RemoteScheduleFetcher.FlatScheduleDownload? = null
+            val effectiveFacultyId = facultyId ?: SettingsRepository.LEGACY_FALLBACK_FACULTY_ID
+            var slotsToUse = remoteSlots
+            var downloadedSchedule: RemoteScheduleFetcher.FlatScheduleDownload? = null
 
-        if (slotsToUse.isEmpty()) {
-            val (effectiveBaseUrl, summaries) = fetchRemoteSchedules(
-                rawBaseUrl = rawBaseUrl,
-                facultyId = effectiveFacultyId,
-                cacheBust = false,
-                universityId = universityId
-            ).getOrNull() ?: Pair(rawBaseUrl, emptyList())
-            val summary = summaries.find { TermCodeParser.matchesSummary(it, semester) }
+            if (slotsToUse.isEmpty()) {
+                val (effectiveBaseUrl, summaries) =
+                    fetchRemoteSchedules(
+                            rawBaseUrl = rawBaseUrl,
+                            facultyId = effectiveFacultyId,
+                            cacheBust = false,
+                            universityId = universityId,
+                        )
+                        .getOrNull() ?: Pair(rawBaseUrl, emptyList())
+                val summary = summaries.find { TermCodeParser.matchesSummary(it, semester) }
 
-            if (summary != null) {
-                val download = remoteFetcher.downloadFlatScheduleVerified(effectiveBaseUrl, summary).getOrNull()
-                if (download != null) {
-                    slotsToUse = download.slots
-                    downloadedSchedule = download
+                if (summary != null) {
+                    val download = remoteFetcher.downloadFlatScheduleVerified(effectiveBaseUrl, summary).getOrNull()
+                    if (download != null) {
+                        slotsToUse = download.slots
+                        downloadedSchedule = download
+                    }
+                }
+
+                if (slotsToUse.isEmpty() && context != null) {
+                    slotsToUse =
+                        getCachedRemoteSlotsForSemester(
+                            context = context,
+                            semester = semester,
+                            universityId = universityId,
+                            facultyId = effectiveFacultyId,
+                            periodType = periodType,
+                        )
                 }
             }
 
-            if (slotsToUse.isEmpty() && context != null) {
-                slotsToUse = getCachedRemoteSlotsForSemester(
-                    context = context,
-                    semester = semester,
-                    universityId = universityId,
-                    facultyId = effectiveFacultyId,
-                    periodType = periodType
-                )
+            if (slotsToUse.isEmpty()) return@withContext 0
+
+            var appliedCount = 0
+            val pendingUpserts = mutableListOf<Pair<Subject, List<ClassSlot>>>()
+            val deactivatedSubjectIds = mutableListOf<Long>()
+            val diffsBySubject = diffsToApply.groupBy { diff ->
+                diff.subjectKey.ifBlank { diff.subjectCode.ifBlank { diff.subjectName }.trim() }
             }
-        }
+            val existingSubjects = dao.getAllSubjectsWithSlotsBySemester(semester).first()
+            val subjectIndex = SubjectLookupIndex.from(existingSubjects)
+            val remoteSlotIndex = RemoteSlotIndex.from(slotsToUse, semester)
 
-        if (slotsToUse.isEmpty()) return@withContext 0
+            for ((_, subjectDiffs) in diffsBySubject) {
+                val representative = subjectDiffs.first()
+                val existingSws =
+                    subjectIndex.findMatch(
+                        subjectKey = representative.subjectKey,
+                        code = representative.subjectCode,
+                        name = representative.subjectName,
+                    ) ?: continue
 
-        var appliedCount = 0
-        val pendingUpserts = mutableListOf<Pair<Subject, List<ClassSlot>>>()
-        val deactivatedSubjectIds = mutableListOf<Long>()
-        val diffsBySubject = diffsToApply.groupBy { diff ->
-            diff.subjectKey.ifBlank { diff.subjectCode.ifBlank { diff.subjectName }.trim() }
-        }
-        val existingSubjects = dao.getAllSubjectsWithSlotsBySemester(semester).first()
-        val subjectIndex = SubjectLookupIndex.from(existingSubjects)
-        val remoteSlotIndex = RemoteSlotIndex.from(slotsToUse, semester)
+                val subject = existingSws.subject
+                val previouslyIgnored = existingSws.slots.filter { it.isIgnored }
+                val subjectCourseGroupBlank = subject.courseGroup.isNullOrBlank()
+                val subjectGroup = if (subjectCourseGroupBlank) "" else normalizeGroup(subject.courseGroup)
 
-        for ((_, subjectDiffs) in diffsBySubject) {
-            val representative = subjectDiffs.first()
-            val existingSws = subjectIndex.findMatch(
-                subjectKey = representative.subjectKey,
-                code = representative.subjectCode,
-                name = representative.subjectName
-            ) ?: continue
+                val matchedJsonSlots =
+                    remoteSlotIndex
+                        .candidatesFor(
+                            codeKey = subject.code.trim().lowercase(Locale.ROOT),
+                            nameKey = subject.name.trim().lowercase(Locale.ROOT),
+                        )
+                        .filter { entry ->
+                            subjectCourseGroupBlank ||
+                                entry.slot.grupo.isBlank() ||
+                                subjectGroup == entry.normalizedGroup()
+                        }
 
-            val subject = existingSws.subject
-            val previouslyIgnored = existingSws.slots.filter { it.isIgnored }
-            val subjectCourseGroupBlank = subject.courseGroup.isNullOrBlank()
-            val subjectGroup = if (subjectCourseGroupBlank) "" else normalizeGroup(subject.courseGroup)
-
-            val matchedJsonSlots = remoteSlotIndex
-                .candidatesFor(
-                    codeKey = subject.code.trim().lowercase(Locale.ROOT),
-                    nameKey = subject.name.trim().lowercase(Locale.ROOT)
-                )
-                .filter { entry ->
-                    subjectCourseGroupBlank ||
-                        entry.slot.grupo.isBlank() ||
-                        subjectGroup == entry.normalizedGroup()
-                }
-
-            val newClassSlots = matchedJsonSlots.map { entry ->
-                val rSlot = entry.slot
-                val entryType = if (rSlot.isLab()) EntryType.LAB else EntryType.THEORY
-                val dayOfWeek = parseDayOfWeek(rSlot.dia)
-                val startTime = parseRemoteTime(rSlot.horaInicio)
-                val endTime = parseRemoteTime(rSlot.horaFin)
-                val wasIgnored = previouslyIgnored.any { old ->
-                    old.dayOfWeek == dayOfWeek &&
+                val newClassSlots = matchedJsonSlots.map { entry ->
+                    val rSlot = entry.slot
+                    val entryType = if (rSlot.isLab()) EntryType.LAB else EntryType.THEORY
+                    val dayOfWeek = parseDayOfWeek(rSlot.dia)
+                    val startTime = parseRemoteTime(rSlot.horaInicio)
+                    val endTime = parseRemoteTime(rSlot.horaFin)
+                    val wasIgnored = previouslyIgnored.any { old ->
+                        old.dayOfWeek == dayOfWeek &&
                             old.startTime == startTime &&
                             old.endTime == endTime &&
                             old.entryType == entryType
+                    }
+
+                    ClassSlot(
+                        subjectId = subject.id,
+                        dayOfWeek = dayOfWeek,
+                        startTime = startTime,
+                        endTime = endTime,
+                        classroom = rSlot.aula.trim().ifEmpty { null },
+                        labGroupName = rSlot.grupoPracticas.trim().ifEmpty { null },
+                        entryType = entryType,
+                        professor = rSlot.profesor.trim().ifEmpty { null },
+                        isIgnored = wasIgnored,
+                    )
                 }
 
-                ClassSlot(
-                    subjectId = subject.id,
-                    dayOfWeek = dayOfWeek,
-                    startTime = startTime,
-                    endTime = endTime,
-                    classroom = rSlot.aula.trim().ifEmpty { null },
-                    labGroupName = rSlot.grupoPracticas.trim().ifEmpty { null },
-                    entryType = entryType,
-                    professor = rSlot.profesor.trim().ifEmpty { null },
-                    isIgnored = wasIgnored
+                // upsertSubjectWithSlots deletes every existing slot before inserting. If matching
+                // produced nothing, never wipe slots. When the diff explicitly flagged the subject as
+                // missing from a non-empty remote semester (e.g., syllabus rollover), archive it by
+                // deactivating so notes and attached files stay intact and sync advances cleanly.
+                if (newClassSlots.isEmpty()) {
+                    val isMarkedMissingUpstream = subjectDiffs.all { it.isSubjectMissingUpstream }
+                    if (isMarkedMissingUpstream && remoteSlotIndex.hasSemesterSlots) {
+                        deactivatedSubjectIds.add(subject.id)
+                        appliedCount++
+                    }
+                    continue
+                }
+
+                pendingUpserts.add(subject to newClassSlots)
+                appliedCount++
+            }
+            if (pendingUpserts.isNotEmpty() || deactivatedSubjectIds.isNotEmpty()) {
+                dao.applySubjectSlotUpdates(
+                    upserts = pendingUpserts,
+                    deactivatedSubjectIds = deactivatedSubjectIds,
+                )
+            }
+            if (appliedCount > 0) {
+                settingsRepository?.fitScheduleHoursToBounds(dao.getActiveVisibleSlotTimeBounds())
+            }
+
+            if (appliedCount > 0 && context != null && downloadedSchedule != null) {
+                cacheDownloadedSchedule(
+                    context = context,
+                    download = downloadedSchedule,
+                    semester = semester,
+                    periodType = periodType,
+                    universityId = universityId,
+                    facultyId = effectiveFacultyId,
                 )
             }
 
-            // upsertSubjectWithSlots deletes every existing slot before inserting. If matching
-            // produced nothing, never wipe slots. When the diff explicitly flagged the subject as
-            // missing from a non-empty remote semester (e.g., syllabus rollover), archive it by
-            // deactivating so notes and attached files stay intact and sync advances cleanly.
-            if (newClassSlots.isEmpty()) {
-                val isMarkedMissingUpstream = subjectDiffs.all { it.isSubjectMissingUpstream }
-                if (isMarkedMissingUpstream && remoteSlotIndex.hasSemesterSlots) {
-                    deactivatedSubjectIds.add(subject.id)
-                    appliedCount++
-                }
-                continue
-            }
-
-            pendingUpserts.add(subject to newClassSlots)
-            appliedCount++
-        }
-        if (pendingUpserts.isNotEmpty() || deactivatedSubjectIds.isNotEmpty()) {
-            dao.applySubjectSlotUpdates(
-                upserts = pendingUpserts,
-                deactivatedSubjectIds = deactivatedSubjectIds
-            )
-        }
-        if (appliedCount > 0) {
-            settingsRepository?.fitScheduleHoursToBounds(dao.getActiveVisibleSlotTimeBounds())
+            appliedCount
         }
 
-        if (appliedCount > 0 && context != null && downloadedSchedule != null) {
-            cacheDownloadedSchedule(
-                context = context,
-                download = downloadedSchedule,
-                semester = semester,
-                periodType = periodType,
-                universityId = universityId,
-                facultyId = effectiveFacultyId
-            )
+    suspend fun getExistingActiveSubjects(semester: Int): List<SubjectWithSlots> =
+        withContext(ioDispatcher) {
+            dao.getActiveSubjectsWithSlotsBySemester(semester).first()
         }
 
-        appliedCount
-    }
+    suspend fun getAllExistingActiveSubjectsBySemester(): Map<Int, List<SubjectWithSlots>> =
+        withContext(ioDispatcher) {
+            dao.getAllActiveSubjectsWithSlots().groupBy { it.subject.semester }
+        }
 
-    suspend fun getExistingActiveSubjects(semester: Int): List<SubjectWithSlots> = withContext(ioDispatcher) {
-        dao.getActiveSubjectsWithSlotsBySemester(semester).first()
-    }
-
-    suspend fun getAllExistingActiveSubjectsBySemester(): Map<Int, List<SubjectWithSlots>> = withContext(ioDispatcher) {
-        dao.getAllActiveSubjectsWithSlots().groupBy { it.subject.semester }
-    }
-
-    suspend fun hasAnyStoredSubjects(): Boolean = withContext(ioDispatcher) {
-        dao.hasAnySubjects()
-    }
+    suspend fun hasAnyStoredSubjects(): Boolean =
+        withContext(ioDispatcher) {
+            dao.hasAnySubjects()
+        }
 
     suspend fun clearAllSubjects() {
         dao.deleteAllSubjects()
@@ -453,7 +489,7 @@ class ImportRepository internal constructor(
     internal suspend fun downloadFlatScheduleVerified(
         baseUrl: String,
         summary: RemoteScheduleSummary,
-        apiServiceOverride: GitHubScheduleApiService? = null
+        apiServiceOverride: GitHubScheduleApiService? = null,
     ): Result<RemoteScheduleFetcher.FlatScheduleDownload> =
         remoteFetcher.downloadFlatScheduleVerified(baseUrl, summary, apiServiceOverride)
 
@@ -461,7 +497,7 @@ class ImportRepository internal constructor(
         rawBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
         facultyId: String? = null,
         cacheBust: Boolean = false,
-        universityId: String? = null
+        universityId: String? = null,
     ): Result<Pair<String, List<RemoteScheduleSummary>>> =
         fetchFacultySchedules(rawBaseUrl, facultyId, cacheBust, universityId).map { it.baseUrl to it.terms }
 
@@ -469,13 +505,13 @@ class ImportRepository internal constructor(
         rawBaseUrl: String,
         facultyId: String?,
         cacheBust: Boolean = false,
-        universityId: String?
+        universityId: String?,
     ): Result<RemoteScheduleFetcher.FacultySchedules> =
         remoteFetcher.fetchFacultySchedules(rawBaseUrl, facultyId, cacheBust, universityId)
 
     suspend fun fetchRemoteCatalog(
         rawBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
-        cacheBust: Boolean = false
+        cacheBust: Boolean = false,
     ): Result<Pair<String, ScheduleCatalog>> = remoteFetcher.fetchRemoteCatalog(rawBaseUrl, cacheBust)
 
     suspend fun fetchRemoteScheduleSchema(context: Context, file: ImportFile): Result<ScheduleJsonSchema> =
@@ -483,18 +519,16 @@ class ImportRepository internal constructor(
 
     internal suspend fun fetchRemoteScheduleSchemaInDir(
         cacheDir: File,
-        file: ImportFile
+        file: ImportFile,
     ): Result<ScheduleJsonSchema> =
         remoteFetcher.fetchRemoteScheduleSchemaInDir(cacheDir, file).map { it.withRemoteFaculty(file) }
 
-    suspend fun getCachedRemoteSchedules(context: Context): List<CacheMetadata> =
-        remoteCache.readCacheMetadata(context)
+    suspend fun getCachedRemoteSchedules(context: Context): List<CacheMetadata> = remoteCache.readCacheMetadata(context)
 
     suspend fun hasCachedRemoteSchedule(context: Context, fileId: String): Boolean =
         remoteCache.hasCachedSchedule(context, fileId)
 
-    suspend fun getCachedRemoteScheduleIds(context: Context): Set<String> =
-        remoteCache.getCachedScheduleIds(context)
+    suspend fun getCachedRemoteScheduleIds(context: Context): Set<String> = remoteCache.getCachedScheduleIds(context)
 
     suspend fun getCachedRemoteSlotsById(context: Context, fileId: String): List<JsonFlatSlot> =
         remoteCache.getCachedRemoteSlotsById(context, fileId)
@@ -504,10 +538,15 @@ class ImportRepository internal constructor(
         semester: Int,
         universityId: String? = null,
         facultyId: String? = null,
-        periodType: PeriodType = PeriodType.SEMESTERS
-    ): List<JsonFlatSlot> = remoteCache.getCachedRemoteSlotsForSemester(
-        context, semester, universityId, facultyId, periodType
-    )
+        periodType: PeriodType = PeriodType.SEMESTERS,
+    ): List<JsonFlatSlot> =
+        remoteCache.getCachedRemoteSlotsForSemester(
+            context,
+            semester,
+            universityId,
+            facultyId,
+            periodType,
+        )
 
     suspend fun clearRemoteCache(context: Context) = remoteCache.clearRemoteCache(context)
 
@@ -517,15 +556,16 @@ class ImportRepository internal constructor(
         semester: Int,
         periodType: PeriodType = PeriodType.SEMESTERS,
         universityId: String? = null,
-        facultyId: String? = null
-    ) = remoteCache.cacheDownloadedSchedule(
-        context = context,
-        download = download,
-        semester = semester,
-        periodType = periodType,
-        universityId = universityId,
-        facultyId = facultyId
-    )
+        facultyId: String? = null,
+    ) =
+        remoteCache.cacheDownloadedSchedule(
+            context = context,
+            download = download,
+            semester = semester,
+            periodType = periodType,
+            universityId = universityId,
+            facultyId = facultyId,
+        )
 
     suspend fun cacheRemoteSlots(
         context: Context,
@@ -540,23 +580,23 @@ class ImportRepository internal constructor(
         facultyId: String? = null,
         facultyName: String? = null,
         fcmTopicPrefix: String? = null,
-        termId: String? = null
-    ) = remoteCache.cacheRemoteSlots(
-        context = context,
-        fileId = fileId,
-        title = title,
-        description = description,
-        remotePath = remotePath,
-        rawJson = rawJson,
-        updatedTime = updatedTime,
-        universityId = universityId,
-        universityName = universityName,
-        facultyId = facultyId,
-        facultyName = facultyName,
-        fcmTopicPrefix = fcmTopicPrefix,
-        termId = termId
-    )
-
+        termId: String? = null,
+    ) =
+        remoteCache.cacheRemoteSlots(
+            context = context,
+            fileId = fileId,
+            title = title,
+            description = description,
+            remotePath = remotePath,
+            rawJson = rawJson,
+            updatedTime = updatedTime,
+            universityId = universityId,
+            universityName = universityName,
+            facultyId = facultyId,
+            facultyName = facultyName,
+            fcmTopicPrefix = fcmTopicPrefix,
+            termId = termId,
+        )
 }
 
 internal fun ByteArray.sha256(): String {
@@ -569,17 +609,19 @@ internal fun String.sha256(): String = this.toByteArray(Charsets.UTF_8).sha256()
 
 private class IndexedSubject(
     val priorityIndex: Int,
-    val subjectWithSlots: SubjectWithSlots
+    val subjectWithSlots: SubjectWithSlots,
 )
 
 private class SubjectLookupIndex(
     private val byKey: Map<String, SubjectWithSlots>,
     private val byCode: Map<String, IndexedSubject>,
-    private val byName: Map<String, IndexedSubject>
+    private val byName: Map<String, IndexedSubject>,
 ) {
     fun findMatch(subjectKey: String, code: String, name: String): SubjectWithSlots? {
         if (subjectKey.isNotBlank()) {
-            byKey[subjectKey]?.let { return it }
+            byKey[subjectKey]?.let {
+                return it
+            }
         }
         val codeMatch = code.trim().takeIf { it.isNotEmpty() }?.let { byCode[it.lowercase(Locale.ROOT)] }
         val nameMatch = name.trim().takeIf { it.isNotEmpty() }?.let { byName[it.lowercase(Locale.ROOT)] }
@@ -621,7 +663,7 @@ private class SubjectLookupIndex(
 
 private class IndexedRemoteSlot(
     val originalIndex: Int,
-    val slot: JsonFlatSlot
+    val slot: JsonFlatSlot,
 ) {
     private var cachedNormalizedGroup: String? = null
 
@@ -632,16 +674,17 @@ private class IndexedRemoteSlot(
 private class RemoteSlotIndex(
     private val byCode: Map<String, List<IndexedRemoteSlot>>,
     private val byAsignatura: Map<String, List<IndexedRemoteSlot>>,
-    val hasSemesterSlots: Boolean
+    val hasSemesterSlots: Boolean,
 ) {
     fun candidatesFor(codeKey: String, nameKey: String): List<IndexedRemoteSlot> {
         val codeMatches = if (codeKey.isNotEmpty()) byCode[codeKey] else null
         val asignaturaByCodeMatches = if (codeKey.isNotEmpty()) byAsignatura[codeKey] else null
-        val asignaturaByNameMatches = if (nameKey.isNotEmpty() && nameKey != codeKey) {
-            byAsignatura[nameKey]
-        } else {
-            null
-        }
+        val asignaturaByNameMatches =
+            if (nameKey.isNotEmpty() && nameKey != codeKey) {
+                byAsignatura[nameKey]
+            } else {
+                null
+            }
 
         val nonEmptyCount =
             (if (codeMatches != null) 1 else 0) +
@@ -652,9 +695,8 @@ private class RemoteSlotIndex(
             return codeMatches ?: asignaturaByCodeMatches ?: asignaturaByNameMatches.orEmpty()
         }
 
-        val totalSize = (codeMatches?.size ?: 0) +
-            (asignaturaByCodeMatches?.size ?: 0) +
-            (asignaturaByNameMatches?.size ?: 0)
+        val totalSize =
+            (codeMatches?.size ?: 0) + (asignaturaByCodeMatches?.size ?: 0) + (asignaturaByNameMatches?.size ?: 0)
         val seenIndices = HashSet<Int>(totalSize)
         val merged = ArrayList<IndexedRemoteSlot>(totalSize)
 
@@ -696,7 +738,7 @@ private class RemoteSlotIndex(
             return RemoteSlotIndex(
                 byCode = byCode,
                 byAsignatura = byAsignatura,
-                hasSemesterSlots = semesterIndex > 0
+                hasSemesterSlots = semesterIndex > 0,
             )
         }
     }

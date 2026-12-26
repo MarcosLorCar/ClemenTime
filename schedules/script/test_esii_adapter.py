@@ -199,7 +199,10 @@ class EsiiScheduleNormalizationTest(unittest.TestCase):
         self.assertNotIsInstance(non_strict, ParseFailure)
         self.assertEqual(non_strict.sessions_by_period["1C"][0].subject_code, "AN")
 
-        for broken in (b"<html><body>Empty</body></html>", b"<table class='tableHorario'><tr><td></td><td>Lunes</td></tr></table>"):
+        for broken in (
+            b"<html><body>Empty</body></html>",
+            b"<table class='tableHorario'><tr><td></td><td>Lunes</td></tr></table>",
+        ):
             self.assertIsInstance(self.adapter.normalize(broken, strict=True), ParseFailure)
 
 
@@ -250,7 +253,7 @@ class EsiiExamsNormalizationTest(unittest.TestCase):
         schedule = EsiiAdapter(Path("unused")).normalize((ESII_FIXTURES / "horarios.html").read_bytes(), strict=True)
         with_schedule = normalize_exams(html_doc, SPEC, REAL_MAPPINGS, schedule=schedule)
         self.assertNotIsInstance(with_schedule, ParseFailure)
-        exam, = json.loads(with_schedule.content)
+        (exam,) = json.loads(with_schedule.content)
         self.assertEqual(exam["id"], "extra-2c:RA")
         self.assertEqual(exam["periodo"], "2C")
 
@@ -263,7 +266,7 @@ class EsiiSourceAcquisitionTest(unittest.TestCase):
         ):
             raw = (ESII_FIXTURES / f"{page}.html").read_bytes()
             last = raw.rindex(marker)
-            for partial in (raw[:last], raw[:raw.index(b">", last) + 1] + b"</body></html>"):
+            for partial in (raw[:last], raw[: raw.index(b">", last) + 1] + b"</body></html>"):
                 with self.subTest(page=page, size=len(partial)), self.assertRaises(ValueError):
                     canonical(partial)
 
@@ -324,9 +327,10 @@ class EsiiSourceAcquisitionTest(unittest.TestCase):
             mock_sleep.assert_not_called()
 
         ok_resp = MagicMock()
-        with patch("urllib.request.urlopen", side_effect=[OSError("timeout"), ok_resp]) as mock_open, patch(
-            "time.sleep"
-        ) as mock_sleep:
+        with (
+            patch("urllib.request.urlopen", side_effect=[OSError("timeout"), ok_resp]) as mock_open,
+            patch("time.sleep") as mock_sleep,
+        ):
             result = source.fetch("https://esiiab.uclm.es/horarios/", retries=3)
             self.assertIs(result, ok_resp)
             self.assertEqual(mock_open.call_count, 2)
@@ -343,8 +347,10 @@ class EsiiBatchPublicationAndIsolationTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             adapter = _StubEsiiAdapter(
-                input_dir=root, exams_url="https://example.invalid/exams",
-                schedule_outcome=Candidate(timetable), exam_outcome=Candidate(exams),
+                input_dir=root,
+                exams_url="https://example.invalid/exams",
+                schedule_outcome=Candidate(timetable),
+                exam_outcome=Candidate(exams),
             )
             for stale in (False, True):
                 if stale:
@@ -352,7 +358,9 @@ class EsiiBatchPublicationAndIsolationTest(unittest.TestCase):
                     adapter.cached_input.write_bytes(old.replace(b"Primer Cuatrimestre", b"Segundo Cuatrimestre"))
                 dist = root / str(stale)
                 with self.subTest(stale=stale), redirect_stdout(io.StringIO()):
-                    result = run_batch_pipeline(entries=((SPEC, adapter),), dist=dist, today=TODAY, remote=True, strict=True)
+                    result = run_batch_pipeline(
+                        entries=((SPEC, adapter),), dist=dist, today=TODAY, remote=True, strict=True
+                    )
                     self.assertIn(SPEC.exams_path, result.written_files, result.outcomes)
                     published = json.loads((dist / SPEC.exams_path).read_bytes())
                     self.assertEqual({e["id"] for e in published}, {"extra-1c:FP1", "extra-2c:API"})
@@ -409,7 +417,7 @@ class EsiiBatchPublicationAndIsolationTest(unittest.TestCase):
 
             # Catalog v2 contains both UCLM faculties cleanly with ESII exams block.
             catalog = json.loads((dist / CATALOG).read_text(encoding="utf-8"))
-            uni, = catalog["universities"]
+            (uni,) = catalog["universities"]
             facs = {f["id"]: f for f in uni["faculties"]}
             self.assertEqual(set(facs), {"esi", "esii"})
             self.assertEqual(facs["esii"]["exams"]["path"], "uclm/esii/exams.json")

@@ -15,21 +15,22 @@ data class ClassSlotUiModel(
     val labGroupName: String? = null,
     val entryType: EntryType = EntryType.THEORY,
     val professor: String? = null,
-    val isIgnored: Boolean = false
+    val isIgnored: Boolean = false,
 )
 
-fun ClassSlot.toUiModel(): ClassSlotUiModel = ClassSlotUiModel(
-    id = id,
-    subjectId = subjectId,
-    dayOfWeek = dayOfWeek,
-    startTime = startTime,
-    endTime = endTime,
-    classroom = classroom,
-    labGroupName = labGroupName,
-    entryType = entryType,
-    professor = professor,
-    isIgnored = isIgnored
-)
+fun ClassSlot.toUiModel(): ClassSlotUiModel =
+    ClassSlotUiModel(
+        id = id,
+        subjectId = subjectId,
+        dayOfWeek = dayOfWeek,
+        startTime = startTime,
+        endTime = endTime,
+        classroom = classroom,
+        labGroupName = labGroupName,
+        entryType = entryType,
+        professor = professor,
+        isIgnored = isIgnored,
+    )
 
 fun ClassSlotUiModel.toEntity(subjectId: Long): ClassSlot? {
     val start = startTime ?: return null
@@ -44,6 +45,6 @@ fun ClassSlotUiModel.toEntity(subjectId: Long): ClassSlot? {
         labGroupName = labGroupName,
         entryType = entryType,
         professor = professor,
-        isIgnored = isIgnored
+        isIgnored = isIgnored,
     )
 }
