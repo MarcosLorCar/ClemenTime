@@ -9,15 +9,16 @@ import java.time.LocalTime
 
 @Entity(
     tableName = "class_slots",
-    foreignKeys = [
-        ForeignKey(
-            entity = Subject::class,
-            parentColumns = ["id"],
-            childColumns = ["subjectId"],
-            onDelete = ForeignKey.CASCADE
-        )
-    ],
-    indices = [Index("subjectId")]
+    foreignKeys =
+        [
+            ForeignKey(
+                entity = Subject::class,
+                parentColumns = ["id"],
+                childColumns = ["subjectId"],
+                onDelete = ForeignKey.CASCADE,
+            )
+        ],
+    indices = [Index("subjectId")],
 )
 data class ClassSlot(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -32,9 +33,9 @@ data class ClassSlot(
     val isIgnored: Boolean = false,
 ) {
     /**
-     * Whether this slot represents an elective subgroup variant (e.g. lab, seminar, practice group).
-     * Conceptually generalizes [EntryType.LAB].
+     * Whether this slot represents an elective subgroup variant (e.g. lab, seminar, practice group). Conceptually
+     * generalizes [EntryType.LAB].
      */
-    val isSubgroup: Boolean get() = entryType == EntryType.LAB
+    val isSubgroup: Boolean
+        get() = entryType == EntryType.LAB
 }
-

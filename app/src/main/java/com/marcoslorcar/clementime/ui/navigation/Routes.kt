@@ -9,31 +9,19 @@ import kotlinx.serialization.Serializable
 // launchSingleTop reuses this entry and route arguments went stale between navigations.
 object ScheduleListRoute
 
-@Keep
-@Serializable
-data class MoreRoute(
-    val showDiff: Boolean = false
-)
+@Keep @Serializable data class MoreRoute(val showDiff: Boolean = false)
 
-@Keep
-@Serializable
-object ImportRoute
+@Keep @Serializable object ImportRoute
 
-@Keep
-@Serializable
-object SubjectsRoute
+@Keep @Serializable object SubjectsRoute
 
-@Keep
-@Serializable
-object ConflictResolverRoute
+@Keep @Serializable object ConflictResolverRoute
 
-@Keep
-@Serializable
-object OnboardingRoute
+@Keep @Serializable object OnboardingRoute
 
 @Keep
 @Serializable
 data class AddEditSubjectRoute(
     val subjectId: Long? = null,
-    val highlightSlotId: Long? = null
+    val highlightSlotId: Long? = null,
 )

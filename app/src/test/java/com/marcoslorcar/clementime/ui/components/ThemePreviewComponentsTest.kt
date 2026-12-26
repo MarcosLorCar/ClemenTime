@@ -32,14 +32,14 @@ class ThemePreviewComponentsTest {
             shouldUseDynamicThemePreview(
                 themeId = "clementine",
                 isInspectionMode = false,
-                sdkInt = Build.VERSION_CODES.S
+                sdkInt = Build.VERSION_CODES.S,
             )
         )
         assertTrue(
             shouldUseDynamicThemePreview(
                 themeId = "clementine",
                 isInspectionMode = false,
-                sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE
+                sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
             )
         )
     }
@@ -50,14 +50,14 @@ class ThemePreviewComponentsTest {
             shouldUseDynamicThemePreview(
                 themeId = "clementine",
                 isInspectionMode = true,
-                sdkInt = Build.VERSION_CODES.S
+                sdkInt = Build.VERSION_CODES.S,
             )
         )
         assertFalse(
             shouldUseDynamicThemePreview(
                 themeId = "clementine",
                 isInspectionMode = false,
-                sdkInt = Build.VERSION_CODES.R
+                sdkInt = Build.VERSION_CODES.R,
             )
         )
     }
@@ -69,7 +69,7 @@ class ThemePreviewComponentsTest {
                 shouldUseDynamicThemePreview(
                     themeId = themeId,
                     isInspectionMode = false,
-                    sdkInt = Build.VERSION_CODES.S
+                    sdkInt = Build.VERSION_CODES.S,
                 )
             )
         }

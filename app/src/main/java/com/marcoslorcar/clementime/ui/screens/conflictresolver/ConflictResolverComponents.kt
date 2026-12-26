@@ -75,12 +75,12 @@ fun UnifiedWorkspace(
     onShowLabHelp: () -> Unit,
     onboardingTooltipsEnabled: Boolean = true,
     hasSeenPrioritiesTooltip: Boolean = false,
-    onMarkPrioritiesTooltipSeen: () -> Unit = {}
+    onMarkPrioritiesTooltipSeen: () -> Unit = {},
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         // 1. Optimization Priorities Button Group (Overlaps are ALWAYS #1)
         item {
@@ -88,19 +88,19 @@ fun UnifiedWorkspace(
                 Text(
                     text = stringResource(R.string.conflict_resolver_filter_header),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
                 )
                 OnboardingTooltip(
                     text = stringResource(R.string.tooltip_resolver_priorities_desc),
                     title = stringResource(R.string.tooltip_resolver_priorities_title),
                     show = onboardingTooltipsEnabled && !hasSeenPrioritiesTooltip,
-                    onDismiss = onMarkPrioritiesTooltipSeen
+                    onDismiss = onMarkPrioritiesTooltipSeen,
                 ) {
                     val freeDaysLabel = stringResource(R.string.conflict_resolver_pref_free_days)
                     val compactLabel = stringResource(R.string.conflict_resolver_pref_compact)
                     ButtonGroup(
                         overflowIndicator = {},
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         toggleableItem(
                             checked = preferenceMode == PreferenceMode.FREE_DAYS,
@@ -110,10 +110,10 @@ fun UnifiedWorkspace(
                                 Icon(
                                     Icons.Default.DateRange,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(18.dp),
                                 )
                             },
-                            weight = 1f
+                            weight = 1f,
                         )
                         toggleableItem(
                             checked = preferenceMode == PreferenceMode.COMPACTNESS,
@@ -123,10 +123,10 @@ fun UnifiedWorkspace(
                                 Icon(
                                     Icons.Default.Compress,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(18.dp),
                                 )
                             },
-                            weight = 1f
+                            weight = 1f,
                         )
                     }
                 }
@@ -139,7 +139,7 @@ fun UnifiedWorkspace(
                 text = stringResource(R.string.conflict_resolver_subjects_header),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 8.dp)
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
 
@@ -149,7 +149,7 @@ fun UnifiedWorkspace(
                 onToggleIgnored = onToggleIgnored,
                 onSelectLabGroup = onSelectLabGroup,
                 onShowIgnoreHelp = onShowIgnoreHelp,
-                onShowLabHelp = onShowLabHelp
+                onShowLabHelp = onShowLabHelp,
             )
         }
 
@@ -165,34 +165,28 @@ fun SubjectConfigCard(
     onToggleIgnored: (Long, Boolean) -> Unit,
     onSelectLabGroup: (Long, String?) -> Unit,
     onShowIgnoreHelp: () -> Unit,
-    onShowLabHelp: () -> Unit
+    onShowLabHelp: () -> Unit,
 ) {
     val subject = subjectWithSlots.subject
     val slots = subjectWithSlots.slots
-    val labGroups = remember(slots) {
-        slots.filter { it.entryType == EntryType.LAB }
-            .mapNotNull { it.labGroupName }
-            .distinct()
-    }
+    val labGroups =
+        remember(slots) {
+            slots.filter { it.entryType == EntryType.LAB }.mapNotNull { it.labGroupName }.distinct()
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             // Subject Title Header with Color Badge
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(subject.uiColor)
-                )
+                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(subject.uiColor))
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "${subject.name} (${subject.code})",
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
                 )
             }
 
@@ -203,17 +197,17 @@ fun SubjectConfigCard(
                     Text(
                         text = stringResource(R.string.lab_group_label),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     IconButton(
                         onClick = onShowLabHelp,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(24.dp),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.HelpOutline,
                             contentDescription = stringResource(R.string.content_description_help),
                             modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
@@ -221,10 +215,8 @@ fun SubjectConfigCard(
                 val labRowState = rememberLazyListState()
                 LazyRow(
                     state = labRowState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fadingEdges(labRowState, horizontal = true),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth().fadingEdges(labRowState, horizontal = true),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(labGroups, key = { it }) { groupName ->
                         val isPinned = subject.selectedLabGroup == groupName
@@ -242,16 +234,18 @@ fun SubjectConfigCard(
                             enabled = !isOnlyOption,
                             leadingIcon = {
                                 Icon(
-                                    imageVector = if (isPinned || isOnlyOption) Icons.Default.Lock else Icons.Default.LockOpen,
+                                    imageVector =
+                                        if (isPinned || isOnlyOption) Icons.Default.Lock else Icons.Default.LockOpen,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(16.dp),
                                 )
                             },
                             modifier = Modifier.alpha(if (isOnlyOption) 0.6f else 1f),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
+                            colors =
+                                FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                ),
                         )
                     }
                 }
@@ -265,35 +259,35 @@ fun SubjectConfigCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.class_slots_header, slots.size),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.EventBusy,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(14.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         text = stringResource(R.string.conflict_resolver_ignore_section_label),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     IconButton(
                         onClick = onShowIgnoreHelp,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(24.dp),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.HelpOutline,
                             contentDescription = stringResource(R.string.content_description_help),
                             modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                     }
                 }
@@ -302,45 +296,46 @@ fun SubjectConfigCard(
 
             slots.forEach { slot ->
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .alpha(if (slot.isIgnored) 0.5f else 1f),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).alpha(if (slot.isIgnored) 0.5f else 1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Row(
                         modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (slot.isIgnored) {
                             Icon(
                                 imageVector = Icons.Default.EventBusy,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(16.dp),
                             )
                             Spacer(Modifier.width(8.dp))
                         }
-                        val typeLabel = if (slot.entryType == EntryType.LAB) {
-                            slot.labGroupName ?: stringResource(R.string.lab_label)
-                        } else {
-                            stringResource(R.string.theory_label)
-                        }
-                        val dayName = when (slot.dayOfWeek) {
-                            java.time.DayOfWeek.MONDAY -> stringResource(R.string.mon_label)
-                            java.time.DayOfWeek.TUESDAY -> stringResource(R.string.tue_label)
-                            java.time.DayOfWeek.WEDNESDAY -> stringResource(R.string.wed_label)
-                            java.time.DayOfWeek.THURSDAY -> stringResource(R.string.thu_label)
-                            java.time.DayOfWeek.FRIDAY -> stringResource(R.string.fri_label)
-                            else -> slot.dayOfWeek.name
-                        }
+                        val typeLabel =
+                            if (slot.entryType == EntryType.LAB) {
+                                slot.labGroupName ?: stringResource(R.string.lab_label)
+                            } else {
+                                stringResource(R.string.theory_label)
+                            }
+                        val dayName =
+                            when (slot.dayOfWeek) {
+                                java.time.DayOfWeek.MONDAY -> stringResource(R.string.mon_label)
+                                java.time.DayOfWeek.TUESDAY -> stringResource(R.string.tue_label)
+                                java.time.DayOfWeek.WEDNESDAY -> stringResource(R.string.wed_label)
+                                java.time.DayOfWeek.THURSDAY -> stringResource(R.string.thu_label)
+                                java.time.DayOfWeek.FRIDAY -> stringResource(R.string.fri_label)
+                                else -> slot.dayOfWeek.name
+                            }
 
                         Text(
                             text = "$typeLabel • $dayName (${slot.startTime} - ${slot.endTime})",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = if (slot.isIgnored) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                            color =
+                                if (slot.isIgnored) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurface,
                         )
                     }
 
@@ -348,7 +343,7 @@ fun SubjectConfigCard(
                         checked = slot.isIgnored,
                         onCheckedChange = { isChecked ->
                             onToggleIgnored(slot.id, isChecked)
-                        }
+                        },
                     )
                 }
             }
@@ -364,14 +359,12 @@ fun SolutionsSheetContent(
     ambiguousSubjectIds: Set<Long> = emptySet(),
     onboardingTooltipsEnabled: Boolean = true,
     hasSeenApplyTooltip: Boolean = false,
-    onMarkApplyTooltipSeen: () -> Unit = {}
+    onMarkApplyTooltipSeen: () -> Unit = {},
 ) {
     if (solutions.isEmpty()) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(32.dp),
-            contentAlignment = Alignment.Center
+            modifier = Modifier.fillMaxWidth().padding(32.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Text(stringResource(R.string.conflict_resolver_no_variants))
         }
@@ -381,13 +374,13 @@ fun SolutionsSheetContent(
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
             Text(
                 text = stringResource(R.string.conflict_resolver_solutions_tab),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
         }
 
@@ -395,12 +388,13 @@ fun SolutionsSheetContent(
             items = solutions,
             key = { solution ->
                 "solution_${solution.labSelections.entries.sortedBy { it.key }.joinToString { "${it.key}:${it.value.joinToString(",")}" }}_${solution.totalSlots.size}"
-            }
+            },
         ) { solution ->
             // Show tooltip only for the first non-current solution
-            val isFirstNonCurrent = remember(solutions, solution) {
-                solutions.firstOrNull { !it.isCurrent } == solution
-            }
+            val isFirstNonCurrent =
+                remember(solutions, solution) {
+                    solutions.firstOrNull { !it.isCurrent } == solution
+                }
 
             SolutionCard(
                 solution = solution,
@@ -408,7 +402,7 @@ fun SolutionsSheetContent(
                 ambiguousSubjectIds = ambiguousSubjectIds,
                 onApply = { onSelectSolution(solution) },
                 showOnboardingTooltip = isFirstNonCurrent && onboardingTooltipsEnabled && !hasSeenApplyTooltip,
-                onMarkApplyTooltipSeen = onMarkApplyTooltipSeen
+                onMarkApplyTooltipSeen = onMarkApplyTooltipSeen,
             )
         }
     }
@@ -421,81 +415,87 @@ fun SolutionCard(
     ambiguousSubjectIds: Set<Long> = emptySet(),
     onApply: () -> Unit,
     showOnboardingTooltip: Boolean = false,
-    onMarkApplyTooltipSeen: () -> Unit = {}
+    onMarkApplyTooltipSeen: () -> Unit = {},
 ) {
     val isCurrent = solution.isCurrent
     val conflictingClassesCount = solution.overlappingSlotIds.size
     val hasOverlaps = conflictingClassesCount > 0
 
     // Solution Badge Determination
-    val primaryBadgeText = when {
-        isCurrent -> stringResource(R.string.conflict_resolver_current_badge)
-        hasOverlaps -> stringResource(R.string.conflict_resolver_badge_conflict)
-        solution.freeDaysCount >= 2 -> stringResource(R.string.conflict_resolver_badge_free_days)
-        solution.compactnessScore >= 85.0 -> stringResource(R.string.conflict_resolver_badge_compact)
-        else -> stringResource(R.string.conflict_resolver_badge_zero_overlaps)
-    }
+    val primaryBadgeText =
+        when {
+            isCurrent -> stringResource(R.string.conflict_resolver_current_badge)
+            hasOverlaps -> stringResource(R.string.conflict_resolver_badge_conflict)
+            solution.freeDaysCount >= 2 -> stringResource(R.string.conflict_resolver_badge_free_days)
+            solution.compactnessScore >= 85.0 -> stringResource(R.string.conflict_resolver_badge_compact)
+            else -> stringResource(R.string.conflict_resolver_badge_zero_overlaps)
+        }
 
-    val badgeContainerColor = when {
-        isCurrent -> MaterialTheme.colorScheme.primaryContainer
-        hasOverlaps -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.secondaryContainer
-    }
+    val badgeContainerColor =
+        when {
+            isCurrent -> MaterialTheme.colorScheme.primaryContainer
+            hasOverlaps -> MaterialTheme.colorScheme.errorContainer
+            else -> MaterialTheme.colorScheme.secondaryContainer
+        }
 
-    val badgeContentColor = when {
-        isCurrent -> MaterialTheme.colorScheme.onPrimaryContainer
-        hasOverlaps -> MaterialTheme.colorScheme.onErrorContainer
-        else -> MaterialTheme.colorScheme.onSecondaryContainer
-    }
+    val badgeContentColor =
+        when {
+            isCurrent -> MaterialTheme.colorScheme.onPrimaryContainer
+            hasOverlaps -> MaterialTheme.colorScheme.onErrorContainer
+            else -> MaterialTheme.colorScheme.onSecondaryContainer
+        }
 
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (hasOverlaps) 0.7f else 1.0f),
+        modifier = Modifier.fillMaxWidth().alpha(if (hasOverlaps) 0.7f else 1.0f),
         elevation = CardDefaults.cardElevation(defaultElevation = if (hasOverlaps) 0.dp else 2.dp),
-        border = when {
-            isCurrent -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-            hasOverlaps -> BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
-            else -> null
-        }
+        border =
+            when {
+                isCurrent -> BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                hasOverlaps -> BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+                else -> null
+            },
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
                     Surface(
                         color = badgeContainerColor,
                         shape = RoundedCornerShape(4.dp),
-                        modifier = Modifier.padding(bottom = 6.dp)
+                        modifier = Modifier.padding(bottom = 6.dp),
                     ) {
                         Text(
                             text = primaryBadgeText,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             color = badgeContentColor,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
                     }
 
-                    val overlapsText = pluralStringResource(
-                        R.plurals.conflict_resolver_overlaps,
-                        conflictingClassesCount,
-                        conflictingClassesCount
-                    )
-                    val freeDaysText = pluralStringResource(
-                        R.plurals.conflict_resolver_free_days,
-                        solution.freeDaysCount,
-                        solution.freeDaysCount
-                    )
+                    val overlapsText =
+                        pluralStringResource(
+                            R.plurals.conflict_resolver_overlaps,
+                            conflictingClassesCount,
+                            conflictingClassesCount,
+                        )
+                    val freeDaysText =
+                        pluralStringResource(
+                            R.plurals.conflict_resolver_free_days,
+                            solution.freeDaysCount,
+                            solution.freeDaysCount,
+                        )
                     val subtitle = "$overlapsText • $freeDaysText"
 
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (hasOverlaps) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                        color =
+                            if (hasOverlaps) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
@@ -503,24 +503,25 @@ fun SolutionCard(
                     text = stringResource(R.string.tooltip_resolver_apply_desc),
                     title = stringResource(R.string.tooltip_resolver_apply_title),
                     show = showOnboardingTooltip,
-                    onDismiss = onMarkApplyTooltipSeen
+                    onDismiss = onMarkApplyTooltipSeen,
                 ) {
                     Button(
                         onClick = onApply,
-                        enabled = !isCurrent
+                        enabled = !isCurrent,
                     ) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(16.dp),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (isCurrent) {
-                                stringResource(R.string.conflict_resolver_applied)
-                            } else {
-                                stringResource(R.string.conflict_resolver_apply)
-                            }
+                            text =
+                                if (isCurrent) {
+                                    stringResource(R.string.conflict_resolver_applied)
+                                } else {
+                                    stringResource(R.string.conflict_resolver_apply)
+                                }
                         )
                     }
                 }
@@ -528,9 +529,10 @@ fun SolutionCard(
 
             // One line per lab choice, only for subjects where a real choice existed
             // (unpinned, and offering more than one distinct lab schedule).
-            val filteredSelections = remember(solution.labSelections, ambiguousSubjectIds) {
-                solution.labSelections.filterKeys { it in ambiguousSubjectIds }
-            }
+            val filteredSelections =
+                remember(solution.labSelections, ambiguousSubjectIds) {
+                    solution.labSelections.filterKeys { it in ambiguousSubjectIds }
+                }
 
             if (filteredSelections.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
@@ -538,12 +540,12 @@ fun SolutionCard(
                     text = stringResource(R.string.conflict_resolver_choices_header),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     filteredSelections.forEach { (subjectId, labGroupNames) ->
                         val subject = allSubjects.find { it.subject.id == subjectId }?.subject
@@ -554,12 +556,12 @@ fun SolutionCard(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             color = subjectColor.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(6.dp)
+                            shape = RoundedCornerShape(6.dp),
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
                                     text = subject?.name ?: codeStr,
@@ -568,13 +570,13 @@ fun SolutionCard(
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = true)
+                                    modifier = Modifier.weight(1f, fill = true),
                                 )
                                 Text(
                                     text = groupText,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
@@ -585,11 +587,9 @@ fun SolutionCard(
             Spacer(modifier = Modifier.height(12.dp))
 
             ScheduleMiniPreview(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp),
+                modifier = Modifier.fillMaxWidth().height(180.dp),
                 slots = solution.totalSlots,
-                overlappingSlotIds = solution.overlappingSlotIds
+                overlappingSlotIds = solution.overlappingSlotIds,
             )
         }
     }
@@ -600,34 +600,35 @@ fun ConfirmationSheetContent(
     solution: ScheduleSolution,
     subjects: List<SubjectWithSlots>,
     onConfirm: () -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
 ) {
-    val summaryList = solution.labSelections.map { (subjectId, groups) ->
-        val sub = subjects.find { it.subject.id == subjectId }?.subject
-        "• ${sub?.name ?: "Subject"} (${sub?.code}): ${groups.joinToString("/")}"
-    }.joinToString("\n")
+    val summaryList =
+        solution.labSelections
+            .map { (subjectId, groups) ->
+                val sub = subjects.find { it.subject.id == subjectId }?.subject
+                "• ${sub?.name ?: "Subject"} (${sub?.code}): ${groups.joinToString("/")}"
+            }
+            .joinToString("\n")
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        modifier = Modifier.fillMaxWidth().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(
             text = stringResource(R.string.conflict_resolver_confirm_title),
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
         )
 
         Text(
             text = stringResource(R.string.conflict_resolver_confirm_message, summaryList),
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
         )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             OutlinedButton(onClick = onCancel) {
                 Text(stringResource(R.string.cancel))

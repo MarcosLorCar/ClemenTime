@@ -20,12 +20,18 @@ def parse_time(value: str, *, is_end_time: bool = False) -> time:
 def parse_day(value: str) -> int:
     key = remove_accents(value.strip()).lower()
     days = {
-        "lunes": 1, "monday": 1,
-        "martes": 2, "tuesday": 2,
-        "miercoles": 3, "wednesday": 3,
-        "jueves": 4, "thursday": 4,
-        "viernes": 5, "friday": 5,
-        "sabado": 6, "domingo": 7,
+        "lunes": 1,
+        "monday": 1,
+        "martes": 2,
+        "tuesday": 2,
+        "miercoles": 3,
+        "wednesday": 3,
+        "jueves": 4,
+        "thursday": 4,
+        "viernes": 5,
+        "friday": 5,
+        "sabado": 6,
+        "domingo": 7,
     }
     if key not in days:
         raise ValueError(f"Unknown ESI day: {value!r}")
@@ -94,11 +100,34 @@ def sanitize_professor(prof_raw: str) -> str:
     p = prof_raw.strip()
     p_lower = p.lower()
     room_or_event_keywords = [
-        "pruebas", "conferencias", "univmayores", "grado",
-        "turing", "babbage", "hedy", "lamarr", "boole", "neumann",
-        "knuth", "dijkstra", "ritchie", "hopper", "lovelace", "aula",
-        "charles", "esi", "minsky", "jobs", "berners", "lee", "cirac",
-        "carmack", "gates", "ruiz", "shannon", "vonn",
+        "pruebas",
+        "conferencias",
+        "univmayores",
+        "grado",
+        "turing",
+        "babbage",
+        "hedy",
+        "lamarr",
+        "boole",
+        "neumann",
+        "knuth",
+        "dijkstra",
+        "ritchie",
+        "hopper",
+        "lovelace",
+        "aula",
+        "charles",
+        "esi",
+        "minsky",
+        "jobs",
+        "berners",
+        "lee",
+        "cirac",
+        "carmack",
+        "gates",
+        "ruiz",
+        "shannon",
+        "vonn",
     ]
     if any(kw in p_lower for kw in room_or_event_keywords):
         return ""
@@ -130,7 +159,9 @@ def normalize(payload: bytes, key: FacultyKey, mappings_path: Path, *, strict: b
     return FacultySchedule(key, {period: tuple(slots) for period, slots in sessions.items()})
 
 
-def normalize_entries(raw_entries: list[dict], resolver: MappingResolver, *, interactive: bool) -> dict[str, list[Session]]:
+def normalize_entries(
+    raw_entries: list[dict], resolver: MappingResolver, *, interactive: bool
+) -> dict[str, list[Session]]:
     sessions: dict[str, list[Session]] = {}
     seen_keys = set()
 
@@ -218,8 +249,19 @@ def normalize_entries(raw_entries: list[dict], resolver: MappingResolver, *, int
         if slot_key not in seen_keys:
             seen_keys.add(slot_key)
             sessions.setdefault(sem_key, []).append(
-                Session(canonical_code, asig_norm, group, day, start_time, end_time,
-                        slot_type, classroom, prof, is_lab, grupo_prac)
+                Session(
+                    canonical_code,
+                    asig_norm,
+                    group,
+                    day,
+                    start_time,
+                    end_time,
+                    slot_type,
+                    classroom,
+                    prof,
+                    is_lab,
+                    grupo_prac,
+                )
             )
 
     return sessions

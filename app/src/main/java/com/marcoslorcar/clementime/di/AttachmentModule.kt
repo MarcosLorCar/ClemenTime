@@ -16,7 +16,6 @@ object AttachmentModule {
 
     @Provides
     @Singleton
-    fun provideAttachmentInspector(
-        @ApplicationContext context: Context
-    ): AttachmentInspector = DefaultAttachmentInspector(context = context)
+    fun provideAttachmentInspector(@ApplicationContext context: Context): AttachmentInspector =
+        DefaultAttachmentInspector(context = context)
 }

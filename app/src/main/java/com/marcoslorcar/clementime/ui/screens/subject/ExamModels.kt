@@ -11,14 +11,13 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /**
- * Pure (Android-free) presentation helpers shared by the Exams list, the exam sheets and the
- * per-subject Exams section. Keep UI-only concerns (strings, formatting) out of this file so it
- * stays a plain JVM unit-test target.
+ * Pure (Android-free) presentation helpers shared by the Exams list, the exam sheets and the per-subject Exams section.
+ * Keep UI-only concerns (strings, formatting) out of this file so it stays a plain JVM unit-test target.
  */
 
 /**
- * Quick-pick convocatoria labels for manual exams. They intentionally equal the labels published
- * by the faculty feed, so manual and synced exams of the same call share one filter chip.
+ * Quick-pick convocatoria labels for manual exams. They intentionally equal the labels published by the faculty feed,
+ * so manual and synced exams of the same call share one filter chip.
  */
 val EXAM_CONVOCATORIA_PRESETS = listOf("Parcial", "Ordinaria", "Extraordinaria")
 
@@ -34,8 +33,8 @@ private const val DEFAULT_ROOM_PREVIEW_COUNT = 2
 data class ExamSubjectOption(val id: Long, val name: String, val color: Int)
 
 /**
- * Splits a stored rooms value into clean room names. Synced exams are newline-joined, manual ones
- * may be comma- or newline-separated; this is the single parser for both.
+ * Splits a stored rooms value into clean room names. Synced exams are newline-joined, manual ones may be comma- or
+ * newline-separated; this is the single parser for both.
  */
 fun parseExamRooms(rooms: String): List<String> =
     rooms.split('\n', '\r', ',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -53,8 +52,9 @@ fun examConvocatorias(exams: List<ExamWithSubject>): List<String> =
     exams.map { it.exam.convocatoria.trim() }.filter { it.isNotEmpty() }.distinct()
 
 /** Returns the default convocatoria ("Ordinaria" / "Ordinary") when present, otherwise `null` (All). */
-fun defaultExamConvocatoria(available: List<String>): String? =
-    available.firstOrNull { it.trim().lowercase(Locale.ROOT) in DEFAULT_CONVOCATORIA_CANDIDATES }
+fun defaultExamConvocatoria(available: List<String>): String? = available.firstOrNull {
+    it.trim().lowercase(Locale.ROOT) in DEFAULT_CONVOCATORIA_CANDIDATES
+}
 
 /**
  * Resolves the active convocatoria filter against [available] labels.
@@ -62,19 +62,24 @@ fun defaultExamConvocatoria(available: List<String>): String? =
  * - `saved == ""` ([EXAM_CONVOCATORIA_ALL]): user explicitly picked All (`null`).
  * - Otherwise: keeps [saved] if still offered, falling back to [defaultExamConvocatoria].
  */
-fun resolveConvocatoriaFilter(saved: String?, available: List<String>): String? = when {
-    saved == null -> defaultExamConvocatoria(available)
-    saved == EXAM_CONVOCATORIA_ALL -> null
-    saved in available -> saved
-    else -> defaultExamConvocatoria(available)
-}
+fun resolveConvocatoriaFilter(saved: String?, available: List<String>): String? =
+    when {
+        saved == null -> defaultExamConvocatoria(available)
+        saved == EXAM_CONVOCATORIA_ALL -> null
+        saved in available -> saved
+        else -> defaultExamConvocatoria(available)
+    }
 
 fun filterExamsByConvocatoria(exams: List<ExamWithSubject>, convocatoria: String?): List<ExamWithSubject> =
     if (convocatoria == null) exams else exams.filter { it.exam.convocatoria.trim() == convocatoria }
 
 fun examDayOffset(date: LocalDate, today: LocalDate): Long = ChronoUnit.DAYS.between(today, date)
 
-enum class ExamConflict { NONE, SAME_DAY, SAME_TIME }
+enum class ExamConflict {
+    NONE,
+    SAME_DAY,
+    SAME_TIME,
+}
 
 data class ExamDateGroup(
     val date: LocalDate,
@@ -83,24 +88,26 @@ data class ExamDateGroup(
     /** Exams sharing their exact start time with another exam on the same day. */
     val sameTimeExamIds: Set<Long>,
     /** Total exams on this date across the conflict scope (may exceed [exams].size when filtered). */
-    val conflictCount: Int = exams.size
+    val conflictCount: Int = exams.size,
 )
 
 data class ExamSections(val upcoming: List<ExamDateGroup>, val past: List<ExamDateGroup>) {
-    val pastCount: Int get() = past.sumOf { it.exams.size }
-    val isEmpty: Boolean get() = upcoming.isEmpty() && past.isEmpty()
+    val pastCount: Int
+        get() = past.sumOf { it.exams.size }
+
+    val isEmpty: Boolean
+        get() = upcoming.isEmpty() && past.isEmpty()
 }
 
 /**
- * Groups [exams] by date. Upcoming (today or later) groups are chronological and carry conflict
- * information computed against [conflictScope] (typically all visible exams in the semester so
- * convocatoria filtering never hides a real overlap); past groups are listed most recent first
- * and never flag conflicts.
+ * Groups [exams] by date. Upcoming (today or later) groups are chronological and carry conflict information computed
+ * against [conflictScope] (typically all visible exams in the semester so convocatoria filtering never hides a real
+ * overlap); past groups are listed most recent first and never flag conflicts.
  */
 fun buildExamSections(
     exams: List<ExamWithSubject>,
     today: LocalDate,
-    conflictScope: List<ExamWithSubject> = exams
+    conflictScope: List<ExamWithSubject> = exams,
 ): ExamSections {
     val byDate = exams.groupBy { it.exam.date }
     val scopeByDate = conflictScope.groupBy { it.exam.date }
@@ -108,9 +115,10 @@ fun buildExamSections(
     val upcoming = upcomingDates.map { date ->
         examDateGroup(date, byDate.getValue(date), scopeByDate[date].orEmpty(), detectConflicts = true)
     }
-    val past = pastDates.asReversed().map { date ->
-        examDateGroup(date, byDate.getValue(date), scopeByDate[date].orEmpty(), detectConflicts = false)
-    }
+    val past =
+        pastDates.asReversed().map { date ->
+            examDateGroup(date, byDate.getValue(date), scopeByDate[date].orEmpty(), detectConflicts = false)
+        }
     return ExamSections(upcoming, past)
 }
 
@@ -118,26 +126,29 @@ internal fun examDateGroup(
     date: LocalDate,
     dayExams: List<ExamWithSubject>,
     scopeDayExams: List<ExamWithSubject>,
-    detectConflicts: Boolean
+    detectConflicts: Boolean,
 ): ExamDateGroup {
     val sorted = dayExams.sortedWith(compareBy({ it.exam.startTime }, { it.exam.id }))
     val shouldDetectConflicts = detectConflicts && sorted.isNotEmpty()
-    val sameTimeIds = if (shouldDetectConflicts) {
-        val visibleIds = sorted.mapTo(mutableSetOf()) { it.exam.id }
-        scopeDayExams.groupBy { it.exam.startTime }
-            .values
-            .filter { it.size > 1 }
-            .flatten()
-            .map { it.exam.id }
-            .filterTo(mutableSetOf()) { it in visibleIds }
-    } else {
-        emptySet()
-    }
-    val conflict = when {
-        sameTimeIds.isNotEmpty() -> ExamConflict.SAME_TIME
-        shouldDetectConflicts && scopeDayExams.size > 1 -> ExamConflict.SAME_DAY
-        else -> ExamConflict.NONE
-    }
+    val sameTimeIds =
+        if (shouldDetectConflicts) {
+            val visibleIds = sorted.mapTo(mutableSetOf()) { it.exam.id }
+            scopeDayExams
+                .groupBy { it.exam.startTime }
+                .values
+                .filter { it.size > 1 }
+                .flatten()
+                .map { it.exam.id }
+                .filterTo(mutableSetOf()) { it in visibleIds }
+        } else {
+            emptySet()
+        }
+    val conflict =
+        when {
+            sameTimeIds.isNotEmpty() -> ExamConflict.SAME_TIME
+            shouldDetectConflicts && scopeDayExams.size > 1 -> ExamConflict.SAME_DAY
+            else -> ExamConflict.NONE
+        }
     return ExamDateGroup(date, sorted, conflict, sameTimeIds, conflictCount = scopeDayExams.size)
 }
 
@@ -149,9 +160,10 @@ data class ExamDraft(
     val date: LocalDate? = null,
     val startTime: LocalTime = LocalTime.of(DEFAULT_EXAM_HOUR, 0),
     val rooms: String = "",
-    val notes: String = ""
+    val notes: String = "",
 ) {
-    val isValid: Boolean get() = subjectId != null && convocatoria.isNotBlank() && date != null
+    val isValid: Boolean
+        get() = subjectId != null && convocatoria.isNotBlank() && date != null
 
     fun toExam(): Exam? {
         val subject = subjectId ?: return null
@@ -165,20 +177,21 @@ data class ExamDraft(
             startTime = startTime,
             rooms = parseExamRooms(rooms).joinToString("\n"),
             notes = notes.trim(),
-            isFromRemote = false
+            isFromRemote = false,
         )
     }
 }
 
-fun Exam.toDraft(): ExamDraft = ExamDraft(
-    examId = id,
-    subjectId = subjectId,
-    convocatoria = convocatoria,
-    date = date,
-    startTime = startTime,
-    rooms = parseExamRooms(rooms).joinToString(", "),
-    notes = notes
-)
+fun Exam.toDraft(): ExamDraft =
+    ExamDraft(
+        examId = id,
+        subjectId = subjectId,
+        convocatoria = convocatoria,
+        date = date,
+        startTime = startTime,
+        rooms = parseExamRooms(rooms).joinToString(", "),
+        notes = notes,
+    )
 
 /** Inserts or updates a manual exam. Returns false when the draft is incomplete. */
 suspend fun ExamDao.saveManualExam(draft: ExamDraft): Boolean {

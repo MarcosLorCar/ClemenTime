@@ -15,9 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Coordinates school-scoped FCM topic subscriptions and non-GMS / failure WorkManager fallback.
- */
+/** Coordinates school-scoped FCM topic subscriptions and non-GMS / failure WorkManager fallback. */
 object FcmTopicManager {
 
     private const val TAG = "FcmTopicManager"
@@ -27,20 +25,21 @@ object FcmTopicManager {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
-     * Builds the canonical FCM topic name matching `schedules/script/notify_fcm.py`.
-     * Returns `null` if neither a valid custom prefix nor a non-blank `(universityId, facultyId)` pair is provided.
+     * Builds the canonical FCM topic name matching `schedules/script/notify_fcm.py`. Returns `null` if neither a valid
+     * custom prefix nor a non-blank `(universityId, facultyId)` pair is provided.
      */
     fun topicFor(
         universityId: String,
         facultyId: String,
-        fcmTopicPrefix: String? = null
+        fcmTopicPrefix: String? = null,
     ): String? {
-        val customPrefix = fcmTopicPrefix
-            ?.trim()
-            ?.lowercase()
-            ?.removePrefix("sched_")
-            ?.replace(INVALID_TOPIC_CHAR_REGEX, "_")
-            ?.takeIf { it.isNotBlank() }
+        val customPrefix =
+            fcmTopicPrefix
+                ?.trim()
+                ?.lowercase()
+                ?.removePrefix("sched_")
+                ?.replace(INVALID_TOPIC_CHAR_REGEX, "_")
+                ?.takeIf { it.isNotBlank() }
         if (customPrefix != null) {
             return "sched_$customPrefix"
         }
@@ -54,14 +53,15 @@ object FcmTopicManager {
 
     fun isGooglePlayServicesAvailable(context: Context): Boolean {
         return runCatching {
-            GoogleApiAvailabilityLight.getInstance()
-                .isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
-        }.getOrDefault(false)
+                GoogleApiAvailabilityLight.getInstance().isGooglePlayServicesAvailable(context) ==
+                    ConnectionResult.SUCCESS
+            }
+            .getOrDefault(false)
     }
 
     suspend fun syncRegistration(
         context: Context,
-        settingsRepository: SettingsRepository
+        settingsRepository: SettingsRepository,
     ) {
         val appContext = context.applicationContext ?: context
         syncRegistrationInternal(
@@ -74,7 +74,8 @@ object FcmTopicManager {
                 FirebaseMessaging.getInstance().isAutoInitEnabled = enabled
             },
             onSubscribe = { topic, onSuccess, onFailure ->
-                FirebaseMessaging.getInstance().subscribeToTopic(topic)
+                FirebaseMessaging.getInstance()
+                    .subscribeToTopic(topic)
                     .addOnSuccessListener { onSuccess() }
                     .addOnFailureListener { error -> onFailure(error) }
                     .addOnCanceledListener { onFailure(null) }
@@ -85,7 +86,7 @@ object FcmTopicManager {
             onCancelPeriodicFallback = {
                 ScheduleUpdateWorker.cancelPeriodicWork(appContext)
             },
-            callbackScope = scope
+            callbackScope = scope,
         )
         if (shouldEnqueueExamBackfill(settingsRepository)) {
             ScheduleUpdateWorker.enqueueOneTimeWork(appContext)
@@ -107,77 +108,81 @@ object FcmTopicManager {
         onEnsurePeriodicFallback: () -> Unit,
         onCancelPeriodicFallback: () -> Unit,
         callbackScope: CoroutineScope = scope,
-        onLogWarning: (String, Throwable?) -> Unit = { msg, err -> Log.w(TAG, msg, err) }
-    ) = withContext(Dispatchers.IO) {
-        val syncMode = settingsRepository.syncModeFlow.first()
-        val universityId = settingsRepository.selectedUniversityIdFlow.first()
-        val facultyId = settingsRepository.selectedFacultyIdFlow.first()
-        val fcmTopicPrefix = settingsRepository.selectedFcmTopicPrefixFlow.first()
-        val previousTopic = settingsRepository.subscribedFcmTopicFlow.first()
-        val targetTopic = topicFor(universityId, facultyId, fcmTopicPrefix)
+        onLogWarning: (String, Throwable?) -> Unit = { msg, err -> Log.w(TAG, msg, err) },
+    ) =
+        withContext(Dispatchers.IO) {
+            val syncMode = settingsRepository.syncModeFlow.first()
+            val universityId = settingsRepository.selectedUniversityIdFlow.first()
+            val facultyId = settingsRepository.selectedFacultyIdFlow.first()
+            val fcmTopicPrefix = settingsRepository.selectedFcmTopicPrefixFlow.first()
+            val previousTopic = settingsRepository.subscribedFcmTopicFlow.first()
+            val targetTopic = topicFor(universityId, facultyId, fcmTopicPrefix)
 
-        if (syncMode == SyncMode.OFFLINE || facultyId.isBlank() || targetTopic == null) {
-            if (isGmsAvailable()) {
-                try {
-                    if (!previousTopic.isNullOrBlank()) {
-                        onUnsubscribe(previousTopic)
-                    }
-                    if (syncMode == SyncMode.OFFLINE) {
-                        onSetAutoInitEnabled(false)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    onLogWarning("Failed to update FCM registration in offline/unlinked state", e)
-                }
-            }
-            if (!previousTopic.isNullOrBlank()) {
-                settingsRepository.setSubscribedFcmTopic("")
-            }
-            onCancelPeriodicFallback()
-            return@withContext
-        }
-
-        // Online mode: prefer FCM topic push when GMS is available; fall back to periodic
-        // WorkManager on de-Googled devices without Google Play Services or when subscription fails.
-        if (!isGmsAvailable()) {
-            onEnsurePeriodicFallback()
-            return@withContext
-        }
-
-        try {
-            onSetAutoInitEnabled(true)
-
-            if (!previousTopic.isNullOrBlank() && previousTopic != targetTopic) {
-                onUnsubscribe(previousTopic)
-            }
-
-            onSubscribe(
-                targetTopic,
-                {
-                    onCancelPeriodicFallback()
-                    callbackScope.launch {
-                        try {
-                            settingsRepository.setSubscribedFcmTopic(targetTopic)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            onLogWarning("Failed to persist subscribed FCM topic", e)
+            if (syncMode == SyncMode.OFFLINE || facultyId.isBlank() || targetTopic == null) {
+                if (isGmsAvailable()) {
+                    try {
+                        if (!previousTopic.isNullOrBlank()) {
+                            onUnsubscribe(previousTopic)
                         }
+                        if (syncMode == SyncMode.OFFLINE) {
+                            onSetAutoInitEnabled(false)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        onLogWarning("Failed to update FCM registration in offline/unlinked state", e)
                     }
-                },
-                { error ->
-                    if (error != null) {
-                        onLogWarning("FCM topic subscription failed for $targetTopic; enabling periodic fallback", error)
-                    }
-                    onEnsurePeriodicFallback()
                 }
-            )
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            onLogWarning("FCM registration threw synchronously; enabling periodic fallback", e)
-            onEnsurePeriodicFallback()
+                if (!previousTopic.isNullOrBlank()) {
+                    settingsRepository.setSubscribedFcmTopic("")
+                }
+                onCancelPeriodicFallback()
+                return@withContext
+            }
+
+            // Online mode: prefer FCM topic push when GMS is available; fall back to periodic
+            // WorkManager on de-Googled devices without Google Play Services or when subscription fails.
+            if (!isGmsAvailable()) {
+                onEnsurePeriodicFallback()
+                return@withContext
+            }
+
+            try {
+                onSetAutoInitEnabled(true)
+
+                if (!previousTopic.isNullOrBlank() && previousTopic != targetTopic) {
+                    onUnsubscribe(previousTopic)
+                }
+
+                onSubscribe(
+                    targetTopic,
+                    {
+                        onCancelPeriodicFallback()
+                        callbackScope.launch {
+                            try {
+                                settingsRepository.setSubscribedFcmTopic(targetTopic)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                onLogWarning("Failed to persist subscribed FCM topic", e)
+                            }
+                        }
+                    },
+                    { error ->
+                        if (error != null) {
+                            onLogWarning(
+                                "FCM topic subscription failed for $targetTopic; enabling periodic fallback",
+                                error,
+                            )
+                        }
+                        onEnsurePeriodicFallback()
+                    },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onLogWarning("FCM registration threw synchronously; enabling periodic fallback", e)
+                onEnsurePeriodicFallback()
+            }
         }
-    }
 }

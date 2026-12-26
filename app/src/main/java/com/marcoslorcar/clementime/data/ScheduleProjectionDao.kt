@@ -2,8 +2,8 @@ package com.marcoslorcar.clementime.data
 
 import androidx.room.Dao
 import androidx.room.Query
-import kotlinx.coroutines.flow.Flow
 import java.time.LocalTime
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ScheduleProjectionDao {
@@ -11,11 +11,9 @@ interface ScheduleProjectionDao {
     @Query("SELECT semester, COUNT(*) AS count FROM subjects GROUP BY semester")
     fun observeSubjectCountsBySemester(): Flow<List<SemesterSubjectCount>>
 
-    @Query("SELECT DISTINCT semester FROM subjects WHERE isActive = 1")
-    suspend fun getActiveSemesters(): List<Int>
+    @Query("SELECT DISTINCT semester FROM subjects WHERE isActive = 1") suspend fun getActiveSemesters(): List<Int>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM subjects)")
-    suspend fun hasAnySubjects(): Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM subjects)") suspend fun hasAnySubjects(): Boolean
 
     @Query(
         """
@@ -35,10 +33,10 @@ interface ScheduleProjectionDao {
 
 data class SemesterSubjectCount(
     val semester: Int,
-    val count: Int
+    val count: Int,
 )
 
 data class ActiveSlotTimeBounds(
     val earliestStart: LocalTime?,
-    val latestEnd: LocalTime?
+    val latestEnd: LocalTime?,
 )

@@ -2,6 +2,7 @@ package com.marcoslorcar.clementime.utils
 
 import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.Converters
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Runnable
@@ -14,7 +15,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.coroutines.CoroutineContext
 
 class FileUtilsTest {
 
@@ -71,13 +71,14 @@ class FileUtilsTest {
         assertNull(deserialized[0].fileSizeBytes)
 
         // New item with fileSizeBytes
-        val newItem = AttachedFileItem(
-            id = "test-2",
-            name = "copied.pdf",
-            fileType = "PDF",
-            uriString = "/data/user/0/com.marcoslorcar.clementime/files/attachments/copied.pdf",
-            fileSizeBytes = 2048L
-        )
+        val newItem =
+            AttachedFileItem(
+                id = "test-2",
+                name = "copied.pdf",
+                fileType = "PDF",
+                uriString = "/data/user/0/com.marcoslorcar.clementime/files/attachments/copied.pdf",
+                fileSizeBytes = 2048L,
+            )
         val json = converters.fromAttachedFiles(listOf(newItem))
         val reDeserialized = converters.toAttachedFiles(json)
 
@@ -94,19 +95,20 @@ class FileUtilsTest {
         val mainDispatcher = StandardTestDispatcher(testScheduler)
         val events = mutableListOf<String>()
 
-        val job = launch(mainDispatcher) {
-            openFileWithSteps(
-                ioDispatcher = ioDispatcher,
-                mainDispatcher = mainDispatcher,
-                prepare = {
-                    events.add("prepare")
-                    "ready-intent"
-                },
-                launch = { prepared ->
-                    events.add("launch:$prepared")
-                }
-            )
-        }
+        val job =
+            launch(mainDispatcher) {
+                openFileWithSteps(
+                    ioDispatcher = ioDispatcher,
+                    mainDispatcher = mainDispatcher,
+                    prepare = {
+                        events.add("prepare")
+                        "ready-intent"
+                    },
+                    launch = { prepared ->
+                        events.add("launch:$prepared")
+                    },
+                )
+            }
 
         // Advancing only Main must NOT run preparation (catches synchronous main-thread regressions).
         testScheduler.advanceUntilIdle()
@@ -170,14 +172,15 @@ class FileUtilsTest {
     @Test
     fun inspectAttachment_returnsEarlyWhenInaccessibleWithoutResolvingMime() {
         var mimeLookupCalled = false
-        val metadata = inspectAttachment(
-            uriString = "content://revoked.provider/image.png",
-            isAccessibleCheck = { false },
-            resolveMimeType = {
-                mimeLookupCalled = true
-                throw SecurityException("Permission revoked")
-            }
-        )
+        val metadata =
+            inspectAttachment(
+                uriString = "content://revoked.provider/image.png",
+                isAccessibleCheck = { false },
+                resolveMimeType = {
+                    mimeLookupCalled = true
+                    throw SecurityException("Permission revoked")
+                },
+            )
 
         assertFalse(mimeLookupCalled)
         assertFalse(metadata.isAccessible)
@@ -187,11 +190,12 @@ class FileUtilsTest {
 
     @Test
     fun inspectAttachment_catchesMimeResolutionSecurityExceptionAndDerivesImageFromExtension() {
-        val metadata = inspectAttachment(
-            uriString = "content://provider/photo.png",
-            isAccessibleCheck = { true },
-            resolveMimeType = { throw SecurityException("Provider error") }
-        )
+        val metadata =
+            inspectAttachment(
+                uriString = "content://provider/photo.png",
+                isAccessibleCheck = { true },
+                resolveMimeType = { throw SecurityException("Provider error") },
+            )
 
         assertTrue(metadata.isAccessible)
         assertTrue(metadata.isImage)
@@ -201,14 +205,15 @@ class FileUtilsTest {
     @Test
     fun inspectAttachment_derivesIsImageFromSingleMimeResolution() {
         var mimeLookupCount = 0
-        val metadata = inspectAttachment(
-            uriString = "content://media/external/images/42",
-            isAccessibleCheck = { true },
-            resolveMimeType = {
-                mimeLookupCount += 1
-                "image/webp"
-            }
-        )
+        val metadata =
+            inspectAttachment(
+                uriString = "content://media/external/images/42",
+                isAccessibleCheck = { true },
+                resolveMimeType = {
+                    mimeLookupCount += 1
+                    "image/webp"
+                },
+            )
 
         assertEquals(1, mimeLookupCount)
         assertTrue(metadata.isAccessible)

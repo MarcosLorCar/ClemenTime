@@ -113,12 +113,14 @@ def get_git_commits(from_tag: str | None, to_ref: str) -> list[dict[str, str]]:
             continue
         parts = entry.split("\x1f")
         if len(parts) >= 3:
-            commits.append({
-                "hash": parts[0].strip(),
-                "subject": parts[1].strip(),
-                "author": parts[2].strip(),
-                "body": parts[3].strip() if len(parts) > 3 else "",
-            })
+            commits.append(
+                {
+                    "hash": parts[0].strip(),
+                    "subject": parts[1].strip(),
+                    "author": parts[2].strip(),
+                    "body": parts[3].strip() if len(parts) > 3 else "",
+                }
+            )
     return commits
 
 
@@ -365,7 +367,7 @@ def synthesize_changelog(
     prompt = f"""
 You are the release manager and technical copywriter for ClemenTime, an offline-first Android timetable and schedule app for university students (supporting UCLM / ESI and a multi-faculty schedule catalog).
 
-Here is the git commit history between {from_tag or 'initial'} and {to_ref}:
+Here is the git commit history between {from_tag or "initial"} and {to_ref}:
 {commit_summary}
 
 Task:
@@ -423,7 +425,10 @@ Respond ONLY with a valid JSON object matching this schema:
                 res["google_play_en"] = enforce_char_limit(res["google_play_en"])
                 return res
 
-    print("Warning: Gemini synthesis failed or rate limited across all keys/models. Falling back to rule-based notes.", file=sys.stderr)
+    print(
+        "Warning: Gemini synthesis failed or rate limited across all keys/models. Falling back to rule-based notes.",
+        file=sys.stderr,
+    )
     res = generate_fallback_notes(commits, tag_label)
     res["github_markdown"] = append_compare_link(res["github_markdown"], from_tag, to_ref)
     return res

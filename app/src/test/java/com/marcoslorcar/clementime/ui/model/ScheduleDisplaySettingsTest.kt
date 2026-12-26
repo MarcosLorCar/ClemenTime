@@ -11,33 +11,34 @@ import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
+import java.time.DayOfWeek
+import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
-import java.time.DayOfWeek
-import java.time.LocalTime
 
 class ScheduleDisplaySettingsTest {
 
     @Test
     fun localTimeIsoSerialization_preservesChronologicalOrderUnderLexicographicalMinMax() {
         val converters = Converters()
-        val chronologicalTimes = listOf(
-            LocalTime.of(0, 0),
-            LocalTime.of(0, 5),
-            LocalTime.of(7, 5),
-            LocalTime.of(8, 15),
-            LocalTime.of(8, 15, 30),
-            LocalTime.of(8, 30),
-            LocalTime.of(9, 45),
-            LocalTime.of(10, 0),
-            LocalTime.of(12, 30),
-            LocalTime.of(19, 5),
-            LocalTime.of(21, 30),
-            LocalTime.of(23, 59)
-        )
+        val chronologicalTimes =
+            listOf(
+                LocalTime.of(0, 0),
+                LocalTime.of(0, 5),
+                LocalTime.of(7, 5),
+                LocalTime.of(8, 15),
+                LocalTime.of(8, 15, 30),
+                LocalTime.of(8, 30),
+                LocalTime.of(9, 45),
+                LocalTime.of(10, 0),
+                LocalTime.of(12, 30),
+                LocalTime.of(19, 5),
+                LocalTime.of(21, 30),
+                LocalTime.of(23, 59),
+            )
 
         val serialized = chronologicalTimes.map { requireNotNull(converters.fromLocalTime(it)) }
         assertEquals(serialized.sorted(), serialized)
@@ -80,102 +81,106 @@ class ScheduleDisplaySettingsTest {
 
     @Test
     fun activeVisibleSlotTimeBounds_filtersByActiveStatusTheoryAndSelectedLabGroup() = runTest {
-        val pinnedSubject = Subject(
-            id = 1L,
-            code = "SO",
-            name = "Operating Systems",
-            color = 0,
-            isActive = true,
-            selectedLabGroup = "Lab-A"
-        )
-        val unpinnedSubject = Subject(
-            id = 2L,
-            code = "BD",
-            name = "Databases",
-            color = 1,
-            isActive = true,
-            selectedLabGroup = null
-        )
-        val inactiveSubject = Subject(
-            id = 3L,
-            code = "OLD",
-            name = "Archived",
-            color = 2,
-            isActive = false,
-            selectedLabGroup = null
-        )
-        val dao = FakeScheduleDao(
-            listOf(
-                SubjectWithSlots(
-                    pinnedSubject,
-                    listOf(
-                        ClassSlot(
-                            id = 1L,
-                            subjectId = 1L,
-                            dayOfWeek = DayOfWeek.MONDAY,
-                            startTime = LocalTime.of(9, 0),
-                            endTime = LocalTime.of(10, 30),
-                            entryType = EntryType.THEORY,
-                            labGroupName = "Other"
+        val pinnedSubject =
+            Subject(
+                id = 1L,
+                code = "SO",
+                name = "Operating Systems",
+                color = 0,
+                isActive = true,
+                selectedLabGroup = "Lab-A",
+            )
+        val unpinnedSubject =
+            Subject(
+                id = 2L,
+                code = "BD",
+                name = "Databases",
+                color = 1,
+                isActive = true,
+                selectedLabGroup = null,
+            )
+        val inactiveSubject =
+            Subject(
+                id = 3L,
+                code = "OLD",
+                name = "Archived",
+                color = 2,
+                isActive = false,
+                selectedLabGroup = null,
+            )
+        val dao =
+            FakeScheduleDao(
+                listOf(
+                    SubjectWithSlots(
+                        pinnedSubject,
+                        listOf(
+                            ClassSlot(
+                                id = 1L,
+                                subjectId = 1L,
+                                dayOfWeek = DayOfWeek.MONDAY,
+                                startTime = LocalTime.of(9, 0),
+                                endTime = LocalTime.of(10, 30),
+                                entryType = EntryType.THEORY,
+                                labGroupName = "Other",
+                            ),
+                            ClassSlot(
+                                id = 2L,
+                                subjectId = 1L,
+                                dayOfWeek = DayOfWeek.TUESDAY,
+                                startTime = LocalTime.of(8, 30),
+                                endTime = LocalTime.of(10, 0),
+                                entryType = EntryType.LAB,
+                                labGroupName = "Lab-A",
+                            ),
+                            ClassSlot(
+                                id = 3L,
+                                subjectId = 1L,
+                                dayOfWeek = DayOfWeek.WEDNESDAY,
+                                startTime = LocalTime.of(7, 0),
+                                endTime = LocalTime.of(22, 30),
+                                entryType = EntryType.LAB,
+                                labGroupName = "Lab-B",
+                            ),
+                            ClassSlot(
+                                id = 4L,
+                                subjectId = 1L,
+                                dayOfWeek = DayOfWeek.THURSDAY,
+                                startTime = LocalTime.of(6, 30),
+                                endTime = LocalTime.of(23, 0),
+                                entryType = EntryType.LAB,
+                                labGroupName = null,
+                            ),
                         ),
-                        ClassSlot(
-                            id = 2L,
-                            subjectId = 1L,
-                            dayOfWeek = DayOfWeek.TUESDAY,
-                            startTime = LocalTime.of(8, 30),
-                            endTime = LocalTime.of(10, 0),
-                            entryType = EntryType.LAB,
-                            labGroupName = "Lab-A"
+                    ),
+                    SubjectWithSlots(
+                        unpinnedSubject,
+                        listOf(
+                            ClassSlot(
+                                id = 5L,
+                                subjectId = 2L,
+                                dayOfWeek = DayOfWeek.FRIDAY,
+                                startTime = LocalTime.of(18, 0),
+                                endTime = LocalTime.of(20, 15),
+                                entryType = EntryType.LAB,
+                                labGroupName = "Lab-Z",
+                            )
                         ),
-                        ClassSlot(
-                            id = 3L,
-                            subjectId = 1L,
-                            dayOfWeek = DayOfWeek.WEDNESDAY,
-                            startTime = LocalTime.of(7, 0),
-                            endTime = LocalTime.of(22, 30),
-                            entryType = EntryType.LAB,
-                            labGroupName = "Lab-B"
+                    ),
+                    SubjectWithSlots(
+                        inactiveSubject,
+                        listOf(
+                            ClassSlot(
+                                id = 6L,
+                                subjectId = 3L,
+                                dayOfWeek = DayOfWeek.MONDAY,
+                                startTime = LocalTime.of(6, 0),
+                                endTime = LocalTime.of(23, 30),
+                                entryType = EntryType.THEORY,
+                            )
                         ),
-                        ClassSlot(
-                            id = 4L,
-                            subjectId = 1L,
-                            dayOfWeek = DayOfWeek.THURSDAY,
-                            startTime = LocalTime.of(6, 30),
-                            endTime = LocalTime.of(23, 0),
-                            entryType = EntryType.LAB,
-                            labGroupName = null
-                        )
-                    )
-                ),
-                SubjectWithSlots(
-                    unpinnedSubject,
-                    listOf(
-                        ClassSlot(
-                            id = 5L,
-                            subjectId = 2L,
-                            dayOfWeek = DayOfWeek.FRIDAY,
-                            startTime = LocalTime.of(18, 0),
-                            endTime = LocalTime.of(20, 15),
-                            entryType = EntryType.LAB,
-                            labGroupName = "Lab-Z"
-                        )
-                    )
-                ),
-                SubjectWithSlots(
-                    inactiveSubject,
-                    listOf(
-                        ClassSlot(
-                            id = 6L,
-                            subjectId = 3L,
-                            dayOfWeek = DayOfWeek.MONDAY,
-                            startTime = LocalTime.of(6, 0),
-                            endTime = LocalTime.of(23, 30),
-                            entryType = EntryType.THEORY
-                        )
-                    )
+                    ),
                 )
             )
-        )
 
         val bounds = dao.getActiveVisibleSlotTimeBounds()
         assertEquals(LocalTime.of(8, 30), bounds?.earliestStart)
@@ -199,20 +204,20 @@ private suspend fun countingSettings(
     startHour: Int,
     startMinute: Int,
     endHour: Int,
-    endMinute: Int
+    endMinute: Int,
 ): Pair<SettingsRepository, CountingPreferences> {
     val store = CountingPreferences()
-    val settings = SettingsRepository(store).apply {
-        setDayStartTime(startHour, startMinute)
-        setDayEndTime(endHour, endMinute)
-    }
+    val settings =
+        SettingsRepository(store).apply {
+            setDayStartTime(startHour, startMinute)
+            setDayEndTime(endHour, endMinute)
+        }
     store.writeCalls = 0
     return settings to store
 }
 
-private class CountingPreferences(
-    private val delegate: InMemoryPreferences = InMemoryPreferences()
-) : DataStore<Preferences> by delegate {
+private class CountingPreferences(private val delegate: InMemoryPreferences = InMemoryPreferences()) :
+    DataStore<Preferences> by delegate {
     var writeCalls = 0
 
     override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {

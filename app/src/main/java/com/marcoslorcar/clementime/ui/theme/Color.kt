@@ -94,8 +94,8 @@ private const val BT601_BLUE_WEIGHT = 0.114
 private const val CONTRAST_LUMINANCE_THRESHOLD = 0.5
 
 /**
- * Returns [Color.Black] or [Color.White] for foreground text over this color
- * using BT.601 perceived luminance (ignoring alpha).
+ * Returns [Color.Black] or [Color.White] for foreground text over this color using BT.601 perceived luminance (ignoring
+ * alpha).
  */
 fun Color.contrastingTextColor(): Color {
     val luminance = BT601_RED_WEIGHT * red + BT601_GREEN_WEIGHT * green + BT601_BLUE_WEIGHT * blue

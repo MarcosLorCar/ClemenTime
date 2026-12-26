@@ -14,5 +14,5 @@ data class RemoteExamItem(
     val asignatura: String,
     val fecha: String,
     val hora: String,
-    val aulas: List<String>
+    val aulas: List<String>,
 )

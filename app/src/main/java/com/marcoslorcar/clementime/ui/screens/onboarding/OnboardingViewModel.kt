@@ -5,50 +5,49 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.marcoslorcar.clementime.data.SettingsRepository
+import com.marcoslorcar.clementime.data.SyncMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.util.Locale
+import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.util.Locale
-import javax.inject.Inject
-
-import com.marcoslorcar.clementime.data.SyncMode
 
 data class OnboardingUiState(
     val themeMode: String = "system",
     val selectedTheme: String = "clementine",
     val appLanguage: String = "en",
-    val syncMode: SyncMode? = null
+    val syncMode: SyncMode? = null,
 )
 
 @HiltViewModel
-class OnboardingViewModel @Inject constructor(
-    private val settingsRepository: SettingsRepository
-) : ViewModel() {
+class OnboardingViewModel @Inject constructor(private val settingsRepository: SettingsRepository) : ViewModel() {
 
     private val _appLanguage = MutableStateFlow(getCurrentLanguage())
     private val _selectedSyncMode = MutableStateFlow<SyncMode?>(null)
 
-    val uiState: StateFlow<OnboardingUiState> = combine(
-        settingsRepository.themeFlow,
-        settingsRepository.selectedThemeFlow,
-        _selectedSyncMode,
-        _appLanguage
-    ) { theme: String, selectedTheme: String, mode: SyncMode?, lang: String ->
-        OnboardingUiState(
-            themeMode = theme,
-            selectedTheme = selectedTheme,
-            appLanguage = lang,
-            syncMode = mode
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = OnboardingUiState(appLanguage = getCurrentLanguage())
-    )
+    val uiState: StateFlow<OnboardingUiState> =
+        combine(
+                settingsRepository.themeFlow,
+                settingsRepository.selectedThemeFlow,
+                _selectedSyncMode,
+                _appLanguage,
+            ) { theme: String, selectedTheme: String, mode: SyncMode?, lang: String ->
+                OnboardingUiState(
+                    themeMode = theme,
+                    selectedTheme = selectedTheme,
+                    appLanguage = lang,
+                    syncMode = mode,
+                )
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = OnboardingUiState(appLanguage = getCurrentLanguage()),
+            )
 
     private fun getCurrentLanguage(): String {
         val locales = AppCompatDelegate.getApplicationLocales()

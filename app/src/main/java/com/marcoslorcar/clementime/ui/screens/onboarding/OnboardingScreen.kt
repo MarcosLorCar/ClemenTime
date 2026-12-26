@@ -1,6 +1,7 @@
 package com.marcoslorcar.clementime.ui.screens.onboarding
 
 import android.os.Build
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,9 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Brush
@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun OnboardingScreen(
     onFinish: () -> Unit,
-    viewModel: OnboardingViewModel = hiltViewModel()
+    viewModel: OnboardingViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val pagerState = rememberPagerState(pageCount = { 5 })
@@ -71,32 +71,31 @@ fun OnboardingScreen(
     val context = LocalContext.current
 
     Scaffold { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-        ) {
+        Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.weight(1f),
-                userScrollEnabled = false
+                userScrollEnabled = false,
             ) { page ->
                 when (page) {
                     0 -> WelcomePage()
-                    1 -> LanguagePage(
-                        selectedLanguage = uiState.appLanguage,
-                        onLanguageSelected = viewModel::setAppLanguage
-                    )
-                    2 -> ThemePage(
-                        themeMode = uiState.themeMode,
-                        selectedTheme = uiState.selectedTheme,
-                        onThemeModeSelected = viewModel::setThemeMode,
-                        onColorThemeSelected = viewModel::setSelectedTheme
-                    )
-                    3 -> SyncModePage(
-                        selectedMode = uiState.syncMode,
-                        onModeSelected = { mode -> viewModel.setSyncMode(mode, context) }
-                    )
+                    1 ->
+                        LanguagePage(
+                            selectedLanguage = uiState.appLanguage,
+                            onLanguageSelected = viewModel::setAppLanguage,
+                        )
+                    2 ->
+                        ThemePage(
+                            themeMode = uiState.themeMode,
+                            selectedTheme = uiState.selectedTheme,
+                            onThemeModeSelected = viewModel::setThemeMode,
+                            onColorThemeSelected = viewModel::setSelectedTheme,
+                        )
+                    3 ->
+                        SyncModePage(
+                            selectedMode = uiState.syncMode,
+                            onModeSelected = { mode -> viewModel.setSyncMode(mode, context) },
+                        )
                     4 -> ReadyPage()
                 }
             }
@@ -127,7 +126,7 @@ fun OnboardingScreen(
                         viewModel.completeOnboarding()
                         onFinish()
                     }
-                }
+                },
             )
         }
     }
@@ -138,7 +137,7 @@ fun WelcomePage() {
     OnboardingPageContent(
         icon = Icons.Default.Lightbulb,
         title = stringResource(R.string.onboarding_welcome_title),
-        description = stringResource(R.string.onboarding_welcome_desc)
+        description = stringResource(R.string.onboarding_welcome_desc),
     )
 }
 
@@ -146,51 +145,50 @@ fun WelcomePage() {
 @Composable
 fun LanguagePage(
     selectedLanguage: String,
-    onLanguageSelected: (String) -> Unit
+    onLanguageSelected: (String) -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = Icons.Default.Translate,
             contentDescription = null,
             modifier = Modifier.size(80.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = MaterialTheme.colorScheme.primary,
         )
         Spacer(modifier = Modifier.height(24.dp))
         Text(
             text = stringResource(R.string.onboarding_language_title),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = stringResource(R.string.onboarding_language_desc),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(32.dp))
 
-        val languages = listOf(
-            "en" to stringResource(R.string.lang_en),
-            "es" to stringResource(R.string.lang_es)
-        )
+        val languages =
+            listOf(
+                "en" to stringResource(R.string.lang_en),
+                "es" to stringResource(R.string.lang_es),
+            )
         ButtonGroup(
             overflowIndicator = {},
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             languages.forEach { (code, label) ->
                 toggleableItem(
                     checked = selectedLanguage == code,
                     label = label,
                     onCheckedChange = { if (it) onLanguageSelected(code) },
-                    weight = 1f
+                    weight = 1f,
                 )
             }
         }
@@ -203,59 +201,57 @@ fun ThemePage(
     themeMode: String,
     selectedTheme: String,
     onThemeModeSelected: (String) -> Unit,
-    onColorThemeSelected: (String) -> Unit
+    onColorThemeSelected: (String) -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = Modifier.fillMaxSize().padding(24.dp).verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(modifier = Modifier.height(32.dp))
         Icon(
             imageVector = Icons.Default.Brush,
             contentDescription = null,
             modifier = Modifier.size(80.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = MaterialTheme.colorScheme.primary,
         )
         Spacer(modifier = Modifier.height(24.dp))
         Text(
             text = stringResource(R.string.onboarding_theme_title),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = stringResource(R.string.onboarding_theme_desc),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(32.dp))
 
         Text(
             text = stringResource(R.string.theme_setting_title),
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(8.dp))
-        val modes = listOf(
-            "system" to stringResource(R.string.theme_system),
-            "light" to stringResource(R.string.theme_light),
-            "dark" to stringResource(R.string.theme_dark)
-        )
+        val modes =
+            listOf(
+                "system" to stringResource(R.string.theme_system),
+                "light" to stringResource(R.string.theme_light),
+                "dark" to stringResource(R.string.theme_dark),
+            )
         ButtonGroup(
             overflowIndicator = {},
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         ) {
             modes.forEach { (id, label) ->
                 toggleableItem(
                     checked = themeMode == id,
                     label = label,
                     onCheckedChange = { if (it) onThemeModeSelected(id) },
-                    weight = 1f
+                    weight = 1f,
                 )
             }
         }
@@ -264,14 +260,14 @@ fun ThemePage(
         Text(
             text = stringResource(R.string.theme_preview_title),
             style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
         Spacer(modifier = Modifier.height(12.dp))
 
         ThemePickerCarousel(
             themeMode = themeMode,
             selectedTheme = selectedTheme,
-            onThemeSelected = onColorThemeSelected
+            onThemeSelected = onColorThemeSelected,
         )
     }
 }
@@ -281,14 +277,14 @@ fun ReadyPage() {
     OnboardingPageContent(
         icon = Icons.Default.CheckCircle,
         title = stringResource(R.string.onboarding_ready_title),
-        description = stringResource(R.string.onboarding_ready_desc)
+        description = stringResource(R.string.onboarding_ready_desc),
     )
 }
 
 @Composable
 fun SyncModePage(
     selectedMode: com.marcoslorcar.clementime.data.SyncMode?,
-    onModeSelected: (com.marcoslorcar.clementime.data.SyncMode) -> Unit
+    onModeSelected: (com.marcoslorcar.clementime.data.SyncMode) -> Unit,
 ) {
     val context = LocalContext.current
     var isPermissionGranted by remember {
@@ -296,37 +292,36 @@ fun SyncModePage(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 androidx.core.content.ContextCompat.checkSelfPermission(
                     context,
-                    android.Manifest.permission.POST_NOTIFICATIONS
+                    android.Manifest.permission.POST_NOTIFICATIONS,
                 ) == android.content.pm.PackageManager.PERMISSION_GRANTED
             } else true
         )
     }
 
-    val permissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        isPermissionGranted = granted
-    }
+    val permissionLauncher =
+        androidx.activity.compose.rememberLauncherForActivityResult(
+            contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            isPermissionGranted = granted
+        }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = Icons.Default.Sync,
             contentDescription = null,
             modifier = Modifier.size(64.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = MaterialTheme.colorScheme.primary,
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = stringResource(R.string.sync_mode_title),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -341,29 +336,32 @@ fun SyncModePage(
                 }
             },
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = if (isOnlineSelected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                }
-            ),
-            border = if (isOnlineSelected) {
-                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-            } else null,
-            modifier = Modifier.fillMaxWidth()
+            colors =
+                CardDefaults.cardColors(
+                    containerColor =
+                        if (isOnlineSelected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                        }
+                ),
+            border =
+                if (isOnlineSelected) {
+                    BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                } else null,
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = Icons.Default.CloudDone,
                     contentDescription = null,
                     modifier = Modifier.size(32.dp),
-                    tint = if (isOnlineSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint =
+                        if (isOnlineSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -371,26 +369,26 @@ fun SyncModePage(
                         Text(
                             text = stringResource(R.string.sync_mode_online_title),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.sync_mode_online_badge),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = stringResource(R.string.sync_mode_online_desc),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 RadioButton(
                     selected = isOnlineSelected,
-                    onClick = null
+                    onClick = null,
                 )
             }
         }
@@ -404,29 +402,32 @@ fun SyncModePage(
                 onModeSelected(com.marcoslorcar.clementime.data.SyncMode.OFFLINE)
             },
             shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = if (isOfflineSelected) {
-                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                }
-            ),
-            border = if (isOfflineSelected) {
-                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-            } else null,
-            modifier = Modifier.fillMaxWidth()
+            colors =
+                CardDefaults.cardColors(
+                    containerColor =
+                        if (isOfflineSelected) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                        }
+                ),
+            border =
+                if (isOfflineSelected) {
+                    BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+                } else null,
+            modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     imageVector = Icons.Default.CloudOff,
                     contentDescription = null,
                     modifier = Modifier.size(32.dp),
-                    tint = if (isOfflineSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint =
+                        if (isOfflineSelected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -434,26 +435,26 @@ fun SyncModePage(
                         Text(
                             text = stringResource(R.string.sync_mode_offline_title),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.sync_mode_offline_badge),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = stringResource(R.string.sync_mode_offline_desc),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 RadioButton(
                     selected = isOfflineSelected,
-                    onClick = null
+                    onClick = null,
                 )
             }
         }
@@ -466,14 +467,15 @@ fun SyncModePage(
                         permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = if (isPermissionGranted) {
-                        stringResource(R.string.onboarding_notifications_permission_granted)
-                    } else {
-                        stringResource(R.string.onboarding_notifications_permission_btn)
-                    }
+                    text =
+                        if (isPermissionGranted) {
+                            stringResource(R.string.onboarding_notifications_permission_granted)
+                        } else {
+                            stringResource(R.string.onboarding_notifications_permission_btn)
+                        }
                 )
             }
         }
@@ -484,27 +486,25 @@ fun SyncModePage(
 fun OnboardingPageContent(
     icon: ImageVector,
     title: String,
-    description: String
+    description: String,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        modifier = Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(100.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = MaterialTheme.colorScheme.primary,
         )
         Spacer(modifier = Modifier.height(32.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(16.dp))
         Text(
@@ -512,7 +512,7 @@ fun OnboardingPageContent(
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            lineHeight = 22.sp
+            lineHeight = 22.sp,
         )
     }
 }
@@ -524,14 +524,12 @@ fun OnboardingNavigation(
     isNextEnabled: Boolean = true,
     onNext: () -> Unit,
     onBack: () -> Unit,
-    onSkip: () -> Unit
+    onSkip: () -> Unit,
 ) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(24.dp),
+        modifier = Modifier.fillMaxWidth().padding(24.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (currentPage > 0) {
             TextButton(onClick = onBack) {
@@ -545,14 +543,10 @@ fun OnboardingNavigation(
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(pageCount) { index ->
-                val color = if (index == currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .padding(1.dp)
-                        .size(6.dp)
-                        .align(Alignment.CenterVertically)
-                ) {
+                val color =
+                    if (index == currentPage) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                Box(modifier = Modifier.size(8.dp).padding(1.dp).size(6.dp).align(Alignment.CenterVertically)) {
                     androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
                         drawCircle(color = color)
                     }
@@ -562,7 +556,9 @@ fun OnboardingNavigation(
 
         Button(onClick = onNext, enabled = isNextEnabled) {
             Text(
-                text = if (currentPage == pageCount - 1) stringResource(R.string.onboarding_finish) else stringResource(R.string.onboarding_next)
+                text =
+                    if (currentPage == pageCount - 1) stringResource(R.string.onboarding_finish)
+                    else stringResource(R.string.onboarding_next)
             )
             if (currentPage < pageCount - 1) {
                 Spacer(modifier = Modifier.width(8.dp))

@@ -6,6 +6,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import java.time.LocalDate
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -14,16 +16,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.ZonedDateTime
 
 object ScheduleWidgetUtils {
     private const val TAG = "ScheduleWidgetUtils"
     const val MIDNIGHT_ALARM_REQUEST_CODE = 1001
 
-    private class WidgetRefreshScope(
-        val dispatcher: CoroutineDispatcher = Dispatchers.IO
-    ) {
+    private class WidgetRefreshScope(val dispatcher: CoroutineDispatcher = Dispatchers.IO) {
         val scope: CoroutineScope = CoroutineScope(SupervisorJob() + dispatcher)
     }
 
@@ -31,19 +29,17 @@ object ScheduleWidgetUtils {
         val performUpdate: suspend () -> Int,
         val scheduleAlarm: () -> Unit,
         val onFailure: (Exception) -> Unit,
-        val requestDate: LocalDate
+        val requestDate: LocalDate,
     )
 
     private val stateLock = Any()
 
-    @Volatile
-    private var refreshScope = WidgetRefreshScope()
+    @Volatile private var refreshScope = WidgetRefreshScope()
 
     internal val ioDispatcher: CoroutineDispatcher
         get() = refreshScope.dispatcher
 
-    @Volatile
-    internal var todayProvider: () -> LocalDate = { LocalDate.now() }
+    @Volatile internal var todayProvider: () -> LocalDate = { LocalDate.now() }
 
     private var isRefreshing = false
     private var hasPendingRefresh = false
@@ -75,7 +71,7 @@ object ScheduleWidgetUtils {
 
     internal suspend fun runSafely(
         onFailure: (Exception) -> Unit = { Log.w(TAG, "Widget update failed", it) },
-        action: suspend () -> Unit
+        action: suspend () -> Unit,
     ) {
         try {
             action()
@@ -91,7 +87,7 @@ object ScheduleWidgetUtils {
         val appContext = context.applicationContext ?: context
         enqueueRefreshInternal(
             performUpdate = { ScheduleWidget().updateAll(appContext) },
-            scheduleAlarm = { scheduleMidnightAlarm(appContext) }
+            scheduleAlarm = { scheduleMidnightAlarm(appContext) },
         )
     }
 
@@ -100,7 +96,7 @@ object ScheduleWidgetUtils {
         val appContext = context.applicationContext ?: context
         enqueueRefreshIfDateChangedInternal(
             performUpdate = { ScheduleWidget().updateAll(appContext) },
-            scheduleAlarm = { scheduleMidnightAlarm(appContext) }
+            scheduleAlarm = { scheduleMidnightAlarm(appContext) },
         )
     }
 
@@ -109,36 +105,38 @@ object ScheduleWidgetUtils {
         enqueueBroadcastRefreshInternal(
             onFinish = { finishPendingResult(pendingResult) },
             performUpdate = { ScheduleWidget().updateAll(appContext) },
-            scheduleAlarm = { scheduleMidnightAlarm(appContext) }
+            scheduleAlarm = { scheduleMidnightAlarm(appContext) },
         )
     }
 
     internal fun enqueueRefreshIfDateChangedInternal(
         onFailure: (Exception) -> Unit = { Log.w(TAG, "Widget update failed", it) },
         performUpdate: suspend () -> Int,
-        scheduleAlarm: () -> Unit
+        scheduleAlarm: () -> Unit,
     ): Boolean {
         val today = todayProvider()
-        val request = RefreshRequest(
-            performUpdate = performUpdate,
-            scheduleAlarm = scheduleAlarm,
-            onFailure = onFailure,
-            requestDate = today
-        )
-        val shouldStart = synchronized(stateLock) {
-            if (lastRefreshedDate == today || (isRefreshing && inFlightDate == today)) {
-                return false
+        val request =
+            RefreshRequest(
+                performUpdate = performUpdate,
+                scheduleAlarm = scheduleAlarm,
+                onFailure = onFailure,
+                requestDate = today,
+            )
+        val shouldStart =
+            synchronized(stateLock) {
+                if (lastRefreshedDate == today || (isRefreshing && inFlightDate == today)) {
+                    return false
+                }
+                if (isRefreshing) {
+                    hasPendingRefresh = true
+                    pendingRequest = request
+                    false
+                } else {
+                    isRefreshing = true
+                    inFlightDate = today
+                    true
+                }
             }
-            if (isRefreshing) {
-                hasPendingRefresh = true
-                pendingRequest = request
-                false
-            } else {
-                isRefreshing = true
-                inFlightDate = today
-                true
-            }
-        }
         if (shouldStart) {
             launchSingleFlightLoop(request)
         }
@@ -148,13 +146,13 @@ object ScheduleWidgetUtils {
     internal fun enqueueRefreshInternal(
         onFailure: (Exception) -> Unit = { Log.w(TAG, "Widget update failed", it) },
         performUpdate: suspend () -> Int,
-        scheduleAlarm: () -> Unit
+        scheduleAlarm: () -> Unit,
     ) {
         enqueueRefreshWithWaiter(
             waiter = null,
             onFailure = onFailure,
             performUpdate = performUpdate,
-            scheduleAlarm = scheduleAlarm
+            scheduleAlarm = scheduleAlarm,
         )
     }
 
@@ -162,14 +160,14 @@ object ScheduleWidgetUtils {
         onFinish: () -> Unit,
         onFailure: (Exception) -> Unit = { Log.w(TAG, "Widget update failed", it) },
         performUpdate: suspend () -> Int,
-        scheduleAlarm: () -> Unit
+        scheduleAlarm: () -> Unit,
     ): Job {
         return refreshScope.scope.launch {
             executeBroadcastRefresh(
                 onFinish = onFinish,
                 onFailure = onFailure,
                 performUpdate = performUpdate,
-                scheduleAlarm = scheduleAlarm
+                scheduleAlarm = scheduleAlarm,
             )
         }
     }
@@ -178,7 +176,7 @@ object ScheduleWidgetUtils {
         onFinish: () -> Unit,
         onFailure: (Exception) -> Unit = { Log.w(TAG, "Widget update failed", it) },
         performUpdate: suspend () -> Int,
-        scheduleAlarm: () -> Unit
+        scheduleAlarm: () -> Unit,
     ) {
         try {
             val waiter = CompletableDeferred<Unit>()
@@ -186,7 +184,7 @@ object ScheduleWidgetUtils {
                 waiter = waiter,
                 onFailure = onFailure,
                 performUpdate = performUpdate,
-                scheduleAlarm = scheduleAlarm
+                scheduleAlarm = scheduleAlarm,
             )
             waiter.await()
         } finally {
@@ -198,31 +196,33 @@ object ScheduleWidgetUtils {
         waiter: CompletableDeferred<Unit>?,
         onFailure: (Exception) -> Unit,
         performUpdate: suspend () -> Int,
-        scheduleAlarm: () -> Unit
+        scheduleAlarm: () -> Unit,
     ) {
-        val request = RefreshRequest(
-            performUpdate = performUpdate,
-            scheduleAlarm = scheduleAlarm,
-            onFailure = onFailure,
-            requestDate = todayProvider()
-        )
-        val shouldStart = synchronized(stateLock) {
-            if (isRefreshing) {
-                hasPendingRefresh = true
-                pendingRequest = request
-                if (waiter != null) {
-                    pendingRunWaiters.add(waiter)
+        val request =
+            RefreshRequest(
+                performUpdate = performUpdate,
+                scheduleAlarm = scheduleAlarm,
+                onFailure = onFailure,
+                requestDate = todayProvider(),
+            )
+        val shouldStart =
+            synchronized(stateLock) {
+                if (isRefreshing) {
+                    hasPendingRefresh = true
+                    pendingRequest = request
+                    if (waiter != null) {
+                        pendingRunWaiters.add(waiter)
+                    }
+                    false
+                } else {
+                    isRefreshing = true
+                    inFlightDate = request.requestDate
+                    if (waiter != null) {
+                        activeRunWaiters.add(waiter)
+                    }
+                    true
                 }
-                false
-            } else {
-                isRefreshing = true
-                inFlightDate = request.requestDate
-                if (waiter != null) {
-                    activeRunWaiters.add(waiter)
-                }
-                true
             }
-        }
         if (shouldStart) {
             launchSingleFlightLoop(request)
         }
@@ -271,16 +271,17 @@ object ScheduleWidgetUtils {
                 }
             } finally {
                 if (!completedNormally) {
-                    val remainingWaiters = synchronized(stateLock) {
-                        val all = activeRunWaiters + pendingRunWaiters
-                        activeRunWaiters.clear()
-                        pendingRunWaiters.clear()
-                        hasPendingRefresh = false
-                        pendingRequest = null
-                        isRefreshing = false
-                        inFlightDate = null
-                        all
-                    }
+                    val remainingWaiters =
+                        synchronized(stateLock) {
+                            val all = activeRunWaiters + pendingRunWaiters
+                            activeRunWaiters.clear()
+                            pendingRunWaiters.clear()
+                            hasPendingRefresh = false
+                            pendingRequest = null
+                            isRefreshing = false
+                            inFlightDate = null
+                            all
+                        }
                     remainingWaiters.forEach { it.cancel() }
                 }
             }
@@ -305,15 +306,17 @@ object ScheduleWidgetUtils {
         if (context == null) return
         try {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val intent = Intent(context, ScheduleWidgetReceiver::class.java).apply {
-                action = ScheduleWidgetReceiver.ACTION_MIDNIGHT_UPDATE
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                MIDNIGHT_ALARM_REQUEST_CODE,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            val intent =
+                Intent(context, ScheduleWidgetReceiver::class.java).apply {
+                    action = ScheduleWidgetReceiver.ACTION_MIDNIGHT_UPDATE
+                }
+            val pendingIntent =
+                PendingIntent.getBroadcast(
+                    context,
+                    MIDNIGHT_ALARM_REQUEST_CODE,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
             val triggerMillis = calculateNextMidnightMillis()
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC, triggerMillis, pendingIntent)
         } catch (e: Exception) {
@@ -325,15 +328,17 @@ object ScheduleWidgetUtils {
         if (context == null) return
         try {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val intent = Intent(context, ScheduleWidgetReceiver::class.java).apply {
-                action = ScheduleWidgetReceiver.ACTION_MIDNIGHT_UPDATE
-            }
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                MIDNIGHT_ALARM_REQUEST_CODE,
-                intent,
-                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-            )
+            val intent =
+                Intent(context, ScheduleWidgetReceiver::class.java).apply {
+                    action = ScheduleWidgetReceiver.ACTION_MIDNIGHT_UPDATE
+                }
+            val pendingIntent =
+                PendingIntent.getBroadcast(
+                    context,
+                    MIDNIGHT_ALARM_REQUEST_CODE,
+                    intent,
+                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                )
             if (pendingIntent != null) {
                 alarmManager.cancel(pendingIntent)
                 pendingIntent.cancel()

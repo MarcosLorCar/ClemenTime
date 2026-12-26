@@ -33,6 +33,8 @@ hiltWork = "1.4.0"
 googleServices = "4.6.0"
 firebaseBom = "35.3.0"
 detekt = "2.0.0-alpha.8"
+spotless = "8.12.0"
+ktfmt = "0.64"
 screenshotValidationApi = "0.0.1-alpha18"
 
 [libraries]
@@ -96,4 +98,4 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 detekt = { id = "dev.detekt", version.ref = "detekt" }
-
+spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }

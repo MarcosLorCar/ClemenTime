@@ -70,7 +70,7 @@ fun SlotEditBottomSheet(
     onDelete: (() -> Unit)? = null,
     isReadOnly: Boolean = false,
     onSwitchToEditMode: (() -> Unit)? = null,
-    defaultDurationMinutes: Int = 90
+    defaultDurationMinutes: Int = 90,
 ) {
     var editedSlot by remember(initialSlot) { mutableStateOf(initialSlot) }
     var showStartPicker by remember { mutableStateOf(false) }
@@ -81,53 +81,55 @@ fun SlotEditBottomSheet(
     val locale = LocalLocale.current.platformLocale
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
 
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets.ime) }
+        contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets.ime) },
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier =
+                Modifier.fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                text = stringResource(
-                    if (isReadOnly) R.string.slot_editor_title_view
-                    else if (editedSlot.id == 0L) R.string.slot_editor_title_add
-                    else R.string.slot_editor_title_edit
-                ),
+                text =
+                    stringResource(
+                        if (isReadOnly) R.string.slot_editor_title_view
+                        else if (editedSlot.id == 0L) R.string.slot_editor_title_add
+                        else R.string.slot_editor_title_edit
+                    ),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
 
             // Entry Type Chips (Theory vs Lab)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 FilterChip(
                     selected = editedSlot.entryType == EntryType.THEORY,
                     onClick = { editedSlot = editedSlot.copy(entryType = EntryType.THEORY) },
                     label = { Text(stringResource(R.string.theory_label)) },
                     modifier = Modifier.weight(1f),
-                    enabled = !isReadOnly
+                    enabled = !isReadOnly,
                 )
                 FilterChip(
                     selected = editedSlot.entryType == EntryType.LAB,
                     onClick = { editedSlot = editedSlot.copy(entryType = EntryType.LAB) },
                     label = { Text(stringResource(R.string.lab_label)) },
                     modifier = Modifier.weight(1f),
-                    enabled = !isReadOnly
+                    enabled = !isReadOnly,
                 )
             }
 
@@ -136,18 +138,18 @@ fun SlotEditBottomSheet(
                 Text(
                     text = stringResource(R.string.day_of_week_label),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 LazyRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     items(ScheduleTab.entries) { tab ->
                         FilterChip(
                             selected = editedSlot.dayOfWeek == tab.dayOfWeek,
                             onClick = { editedSlot = editedSlot.copy(dayOfWeek = tab.dayOfWeek) },
                             label = { Text(tab.dayOfWeek.shortName(locale), fontSize = 12.sp) },
-                            enabled = !isReadOnly
+                            enabled = !isReadOnly,
                         )
                     }
                 }
@@ -156,41 +158,43 @@ fun SlotEditBottomSheet(
             // Time Pickers (Start & End)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedButton(
                     onClick = { showStartPicker = true },
                     modifier = Modifier.weight(1f),
-                    enabled = !isReadOnly
+                    enabled = !isReadOnly,
                 ) {
                     Icon(
                         imageVector = Icons.Default.Schedule,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = editedSlot.startTime?.let {
-                            stringResource(R.string.start_time_label, it.format(timeFormatter))
-                        } ?: stringResource(R.string.start_time_empty)
+                        text =
+                            editedSlot.startTime?.let {
+                                stringResource(R.string.start_time_label, it.format(timeFormatter))
+                            } ?: stringResource(R.string.start_time_empty)
                     )
                 }
 
                 OutlinedButton(
                     onClick = { showEndPicker = true },
                     modifier = Modifier.weight(1f),
-                    enabled = !isReadOnly
+                    enabled = !isReadOnly,
                 ) {
                     Icon(
                         imageVector = Icons.Default.Schedule,
                         contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(16.dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
-                        text = editedSlot.endTime?.let {
-                            stringResource(R.string.end_time_label, it.format(timeFormatter))
-                        } ?: stringResource(R.string.end_time_empty)
+                        text =
+                            editedSlot.endTime?.let {
+                                stringResource(R.string.end_time_label, it.format(timeFormatter))
+                            } ?: stringResource(R.string.end_time_empty)
                     )
                 }
             }
@@ -198,7 +202,7 @@ fun SlotEditBottomSheet(
             // Classroom & Professor TextFields
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedTextField(
                     value = editedSlot.classroom.orEmpty(),
@@ -207,7 +211,7 @@ fun SlotEditBottomSheet(
                     placeholder = { Text(stringResource(R.string.room_placeholder)) },
                     singleLine = true,
                     readOnly = isReadOnly,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
                     value = editedSlot.professor.orEmpty(),
@@ -216,7 +220,7 @@ fun SlotEditBottomSheet(
                     placeholder = { Text(stringResource(R.string.professor_placeholder)) },
                     singleLine = true,
                     readOnly = isReadOnly,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
 
@@ -229,7 +233,7 @@ fun SlotEditBottomSheet(
                     placeholder = { Text(stringResource(R.string.lab_group_placeholder)) },
                     singleLine = true,
                     readOnly = isReadOnly,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
 
@@ -239,40 +243,42 @@ fun SlotEditBottomSheet(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
                     ) {
                         Icon(
                             imageVector = Icons.Default.EventBusy,
                             contentDescription = null,
-                            tint = if (editedSlot.isIgnored) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(24.dp)
+                            tint =
+                                if (editedSlot.isIgnored) MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
                             text = stringResource(R.string.ignore_label),
                             style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
                         )
                         IconButton(
                             onClick = { showIgnoreHelp = true },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.HelpOutline,
                                 contentDescription = stringResource(R.string.content_description_help),
                                 modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
                     Switch(
                         checked = editedSlot.isIgnored,
                         onCheckedChange = { editedSlot = editedSlot.copy(isIgnored = it) },
-                        enabled = !isReadOnly
+                        enabled = !isReadOnly,
                     )
                 }
             }
@@ -283,14 +289,14 @@ fun SlotEditBottomSheet(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!isReadOnly && onDelete != null && editedSlot.id != 0L) {
                     IconButton(onClick = { showDeleteConfirmation = true }) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = stringResource(R.string.delete_slot_label),
-                            tint = MaterialTheme.colorScheme.error
+                            tint = MaterialTheme.colorScheme.error,
                         )
                     }
                 } else {
@@ -308,7 +314,7 @@ fun SlotEditBottomSheet(
                                 Icon(
                                     imageVector = Icons.Default.Edit,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(16.dp),
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(stringResource(R.string.edit_slot_button))
@@ -343,7 +349,7 @@ fun SlotEditBottomSheet(
                         onDelete?.invoke()
                         showDeleteConfirmation = false
                     },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
                 ) {
                     Text(stringResource(R.string.delete_subject_confirm))
                 }
@@ -352,7 +358,7 @@ fun SlotEditBottomSheet(
                 TextButton(onClick = { showDeleteConfirmation = false }) {
                     Text(stringResource(R.string.cancel))
                 }
-            }
+            },
         )
     }
 
@@ -362,29 +368,32 @@ fun SlotEditBottomSheet(
             onDismiss = { showStartPicker = false },
             onTimeConfirm = { selectedTime ->
                 val end = editedSlot.endTime
-                val newEnd = if (end == null || selectedTime.isAfter(end) || selectedTime == end) {
-                    selectedTime.plusMinutes(defaultDurationMinutes.toLong())
-                } else end
+                val newEnd =
+                    if (end == null || selectedTime.isAfter(end) || selectedTime == end) {
+                        selectedTime.plusMinutes(defaultDurationMinutes.toLong())
+                    } else end
                 editedSlot = editedSlot.copy(startTime = selectedTime, endTime = newEnd)
                 showStartPicker = false
-            }
+            },
         )
     }
 
     if (showEndPicker) {
-        val fallbackEnd = editedSlot.startTime?.plusMinutes(defaultDurationMinutes.toLong())
-            ?: LocalTime.of(9, 0).plusMinutes(defaultDurationMinutes.toLong())
+        val fallbackEnd =
+            editedSlot.startTime?.plusMinutes(defaultDurationMinutes.toLong())
+                ?: LocalTime.of(9, 0).plusMinutes(defaultDurationMinutes.toLong())
         RadialTimePickerDialog(
             initialTime = editedSlot.endTime ?: fallbackEnd,
             onDismiss = { showEndPicker = false },
             onTimeConfirm = { selectedTime ->
                 val start = editedSlot.startTime
-                val newStart = if (start == null || selectedTime.isBefore(start) || selectedTime == start) {
-                    selectedTime.minusMinutes(defaultDurationMinutes.toLong())
-                } else start
+                val newStart =
+                    if (start == null || selectedTime.isBefore(start) || selectedTime == start) {
+                        selectedTime.minusMinutes(defaultDurationMinutes.toLong())
+                    } else start
                 editedSlot = editedSlot.copy(startTime = newStart, endTime = selectedTime)
                 showEndPicker = false
-            }
+            },
         )
     }
 
@@ -397,7 +406,7 @@ fun SlotEditBottomSheet(
                 TextButton(onClick = { showIgnoreHelp = false }) {
                     Text(stringResource(android.R.string.ok))
                 }
-            }
+            },
         )
     }
 }

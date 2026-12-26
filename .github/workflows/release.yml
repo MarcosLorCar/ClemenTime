@@ -138,7 +138,7 @@ jobs:
 
       - name: Lint Python Scripts (ruff)
         run: |
-          python3 -m pip install --quiet ruff
+          python3 -m pip install --quiet ruff==0.17.8
           ruff check .
 
       - name: Validate Schedule Pipeline & Run Python Tests

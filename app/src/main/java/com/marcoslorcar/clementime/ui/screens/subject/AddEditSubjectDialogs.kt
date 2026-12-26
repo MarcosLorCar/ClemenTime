@@ -40,13 +40,14 @@ import java.util.Locale
 fun RadialTimePickerDialog(
     initialTime: LocalTime,
     onDismiss: () -> Unit,
-    onTimeConfirm: (LocalTime) -> Unit
+    onTimeConfirm: (LocalTime) -> Unit,
 ) {
-    val timePickerState = rememberTimePickerState(
-        initialHour = initialTime.hour,
-        initialMinute = initialTime.minute,
-        is24Hour = true
-    )
+    val timePickerState =
+        rememberTimePickerState(
+            initialHour = initialTime.hour,
+            initialMinute = initialTime.minute,
+            is24Hour = true,
+        )
 
     TimePickerDialog(
         onDismissRequest = onDismiss,
@@ -65,7 +66,7 @@ fun RadialTimePickerDialog(
                 Text(stringResource(R.string.cancel))
             }
         },
-        title = { Text(stringResource(R.string.time_picker_dialog_title)) }
+        title = { Text(stringResource(R.string.time_picker_dialog_title)) },
     ) {
         TimePicker(state = timePickerState)
     }
@@ -75,16 +76,14 @@ fun RadialTimePickerDialog(
 fun ColorPickerDialog(
     initialColor: Color,
     onDismiss: () -> Unit,
-    onColorSelected: (Color) -> Unit
+    onColorSelected: (Color) -> Unit,
 ) {
     var red by remember { mutableIntStateOf((initialColor.red * 255).toInt()) }
     var green by remember { mutableIntStateOf((initialColor.green * 255).toInt()) }
     var blue by remember { mutableIntStateOf((initialColor.blue * 255).toInt()) }
 
     var hexText by remember {
-        mutableStateOf(
-            String.format(Locale.ROOT, "%02X%02X%02X", red, green, blue)
-        )
+        mutableStateOf(String.format(Locale.ROOT, "%02X%02X%02X", red, green, blue))
     }
 
     val currentColor = Color(red, green, blue)
@@ -95,14 +94,14 @@ fun ColorPickerDialog(
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(currentColor)
-                        .border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                    modifier =
+                        Modifier.size(64.dp)
+                            .clip(CircleShape)
+                            .background(currentColor)
+                            .border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                 )
 
                 OutlinedTextField(
@@ -124,7 +123,7 @@ fun ColorPickerDialog(
                     label = { Text(stringResource(R.string.hex_code_label)) },
                     prefix = { Text("#") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 )
 
                 Column {
@@ -135,7 +134,7 @@ fun ColorPickerDialog(
                             red = it.toInt()
                             hexText = String.format(Locale.ROOT, "%02X%02X%02X", red, green, blue)
                         },
-                        valueRange = 0f..255f
+                        valueRange = 0f..255f,
                     )
                 }
 
@@ -147,7 +146,7 @@ fun ColorPickerDialog(
                             green = it.toInt()
                             hexText = String.format(Locale.ROOT, "%02X%02X%02X", red, green, blue)
                         },
-                        valueRange = 0f..255f
+                        valueRange = 0f..255f,
                     )
                 }
 
@@ -159,7 +158,7 @@ fun ColorPickerDialog(
                             blue = it.toInt()
                             hexText = String.format(Locale.ROOT, "%02X%02X%02X", red, green, blue)
                         },
-                        valueRange = 0f..255f
+                        valueRange = 0f..255f,
                     )
                 }
             }
@@ -173,6 +172,6 @@ fun ColorPickerDialog(
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
             }
-        }
+        },
     )
 }

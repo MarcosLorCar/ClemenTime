@@ -118,21 +118,21 @@ class SettingsRepositoryTest {
         // Legacy user with saved hash 1 or 2 -> "uclm" / "esi"
         assertEquals(
             SettingsRepository.LEGACY_FALLBACK_UNIVERSITY_ID,
-            SettingsRepository.resolveSelectedUniversityId(null, "abc123", null)
+            SettingsRepository.resolveSelectedUniversityId(null, "abc123", null),
         )
         assertEquals(
             SettingsRepository.LEGACY_FALLBACK_FACULTY_ID,
-            SettingsRepository.resolveSelectedFacultyId(null, null, "def456")
+            SettingsRepository.resolveSelectedFacultyId(null, null, "def456"),
         )
 
         // Explicit stored ID wins even if legacy hashes exist
         assertEquals(
             "upm",
-            SettingsRepository.resolveSelectedUniversityId("upm", "abc123", "def456")
+            SettingsRepository.resolveSelectedUniversityId("upm", "abc123", "def456"),
         )
         assertEquals(
             "etsiinf",
-            SettingsRepository.resolveSelectedFacultyId("etsiinf", "abc123", "def456")
+            SettingsRepository.resolveSelectedFacultyId("etsiinf", "abc123", "def456"),
         )
     }
 
@@ -140,15 +140,15 @@ class SettingsRepositoryTest {
     fun fcmTopicManager_topicFor_handlesCustomPrefixAndFallbacks() {
         assertEquals(
             "sched_uclm_esi",
-            FcmTopicManager.topicFor("uclm", "esi")
+            FcmTopicManager.topicFor("uclm", "esi"),
         )
         assertEquals(
             "sched_uclm_medicina_cr",
-            FcmTopicManager.topicFor("UCLM", "Medicina CR", "uclm_medicina_cr")
+            FcmTopicManager.topicFor("UCLM", "Medicina CR", "uclm_medicina_cr"),
         )
         assertEquals(
             "sched_upm_etsiinf",
-            FcmTopicManager.topicFor("upm", "etsiinf", "sched_UPM ETSiInf")
+            FcmTopicManager.topicFor("upm", "etsiinf", "sched_UPM ETSiInf"),
         )
     }
 
@@ -168,30 +168,30 @@ class SettingsRepositoryTest {
         // Explicit sync_mode wins over legacy interval keys
         assertEquals(
             SyncMode.OFFLINE,
-            SettingsRepository.resolveLegacySyncMode("OFFLINE", explicitMinutes = 360, explicitHours = 6)
+            SettingsRepository.resolveLegacySyncMode("OFFLINE", explicitMinutes = 360, explicitHours = 6),
         )
         assertEquals(
             SyncMode.ONLINE,
-            SettingsRepository.resolveLegacySyncMode("ONLINE", explicitMinutes = 0, explicitHours = 0)
+            SettingsRepository.resolveLegacySyncMode("ONLINE", explicitMinutes = 0, explicitHours = 0),
         )
         // Fresh or v1.3.3 default (never touched interval setting) -> ONLINE (zero-friction FCM)
         assertEquals(
             SyncMode.ONLINE,
-            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = null, explicitHours = null)
+            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = null, explicitHours = null),
         )
         // Legacy user with periodic polling enabled -> ONLINE
         assertEquals(
             SyncMode.ONLINE,
-            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = 360, explicitHours = 6)
+            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = 360, explicitHours = 6),
         )
         // Legacy user who explicitly turned auto-update off (0) -> OFFLINE
         assertEquals(
             SyncMode.OFFLINE,
-            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = 0, explicitHours = 0)
+            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = 0, explicitHours = 0),
         )
         assertEquals(
             SyncMode.OFFLINE,
-            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = null, explicitHours = 0)
+            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = null, explicitHours = 0),
         )
     }
 }

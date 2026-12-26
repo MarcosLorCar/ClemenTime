@@ -66,10 +66,7 @@ class TestEsiPipelineContract(unittest.TestCase):
 
     def test_catalog_legacy_index_and_fcm_share_esi_identity_and_hashes(self):
         self.parse_fixture()
-        hashes = {
-            Path(name).stem: hashlib.sha256((self.dist / name).read_bytes()).hexdigest()
-            for name in PERIOD_FILES
-        }
+        hashes = {Path(name).stem: hashlib.sha256((self.dist / name).read_bytes()).hexdigest() for name in PERIOD_FILES}
         legacy = [
             {
                 "id": f"{number}C",
@@ -83,37 +80,52 @@ class TestEsiPipelineContract(unittest.TestCase):
         ]
         self.assertEqual(self.read_dist_json(INDEX_FILES[0]), legacy)
         catalog = self.read_dist_json(INDEX_FILES[1])
-        self.assertEqual(catalog, {
-            "version": 2,
-            "universities": [{
-                "id": "uclm",
-                "name": "Universidad de Castilla-La Mancha",
-                "faculties": [{
-                    "id": "esi",
-                    "name": "Escuela Superior de Informática (Ciudad Real)",
-                    "fcm_topic_prefix": "uclm_esi",
-                    "subgroups_label": "Laboratorios",
-                    "terms": [
-                        {**{key: value for key, value in entry.items() if key != "title"}, "name": entry["title"]}
-                        for entry in legacy
-                    ],
-                }],
-            }],
-        })
-        timestamp = "2026-10-15T00:00:00+00:00"
-        self.assertEqual(notify_fcm.build_fcm_messages(catalog, updated_at=timestamp), [{
-            "message": {
-                "topic": "sched_uclm_esi",
-                "data": {
-                    "university": "uclm",
-                    "faculty": "esi",
-                    "updated_at": timestamp,
-                    "hash_1C": hashes["1C"],
-                    "hash_2C": hashes["2C"],
-                },
-                "android": {"priority": "high"},
+        self.assertEqual(
+            catalog,
+            {
+                "version": 2,
+                "universities": [
+                    {
+                        "id": "uclm",
+                        "name": "Universidad de Castilla-La Mancha",
+                        "faculties": [
+                            {
+                                "id": "esi",
+                                "name": "Escuela Superior de Informática (Ciudad Real)",
+                                "fcm_topic_prefix": "uclm_esi",
+                                "subgroups_label": "Laboratorios",
+                                "terms": [
+                                    {
+                                        **{key: value for key, value in entry.items() if key != "title"},
+                                        "name": entry["title"],
+                                    }
+                                    for entry in legacy
+                                ],
+                            }
+                        ],
+                    }
+                ],
             },
-        }])
+        )
+        timestamp = "2026-10-15T00:00:00+00:00"
+        self.assertEqual(
+            notify_fcm.build_fcm_messages(catalog, updated_at=timestamp),
+            [
+                {
+                    "message": {
+                        "topic": "sched_uclm_esi",
+                        "data": {
+                            "university": "uclm",
+                            "faculty": "esi",
+                            "updated_at": timestamp,
+                            "hash_1C": hashes["1C"],
+                            "hash_2C": hashes["2C"],
+                        },
+                        "android": {"priority": "high"},
+                    },
+                }
+            ],
+        )
 
     def test_regeneration_keeps_hash_and_updated_time_until_period_bytes_change(self):
         self.parse_fixture()
@@ -137,7 +149,8 @@ class TestEsiPipelineContract(unittest.TestCase):
     def sandbox_cli(self):
         sandbox_scripts = self.sandbox / "schedules" / "script"
         shutil.copytree(
-            SCRIPT_DIR, sandbox_scripts,
+            SCRIPT_DIR,
+            sandbox_scripts,
             ignore=shutil.ignore_patterns("__pycache__", "fixtures", "test_*"),
         )
         cli = self.sandbox / "process_schedules.py"
@@ -180,19 +193,21 @@ class TestEsiPipelineContract(unittest.TestCase):
     def test_strict_mapping_rejects_fuzzy_or_prefix_subject_aliases_and_ambiguous_professors(self):
         mappings_path = self.sandbox / "mappings.json"
         mappings_path.write_text(
-            json.dumps({
-                "matters": {
-                    "Algebra": "Álgebra",
-                    "FunProg1": "Fundamentos de Programación I",
-                    "IngSw1": "Ingeniería del Software I",
-                },
-                "professors": {
-                    "David.Vallejo": "David Vallejo",
-                    "David.Villa": "David Villa",
-                    "AnaIsabel.Molina": "Ana Isabel Molina",
-                },
-                "classrooms": {},
-            }),
+            json.dumps(
+                {
+                    "matters": {
+                        "Algebra": "Álgebra",
+                        "FunProg1": "Fundamentos de Programación I",
+                        "IngSw1": "Ingeniería del Software I",
+                    },
+                    "professors": {
+                        "David.Vallejo": "David Vallejo",
+                        "David.Villa": "David Villa",
+                        "AnaIsabel.Molina": "Ana Isabel Molina",
+                    },
+                    "classrooms": {},
+                }
+            ),
             encoding="utf-8",
         )
         resolver = MappingResolver(mappings_path)
@@ -217,13 +232,15 @@ class TestEsiPipelineContract(unittest.TestCase):
     def test_full_professor_name_passthrough_and_strict_rejections(self):
         mappings_path = self.sandbox / "mappings.json"
         mappings_path.write_text(
-            json.dumps({
-                "matters": {},
-                "professors": {
-                    "Rubén Juárez": "Rubén Juárez (Mapped)",
-                },
-                "classrooms": {},
-            }),
+            json.dumps(
+                {
+                    "matters": {},
+                    "professors": {
+                        "Rubén Juárez": "Rubén Juárez (Mapped)",
+                    },
+                    "classrooms": {},
+                }
+            ),
             encoding="utf-8",
         )
         resolver = MappingResolver(mappings_path)

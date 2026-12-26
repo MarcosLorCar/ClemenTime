@@ -23,8 +23,7 @@ interface ScheduleDao : ExamDao, ScheduleProjectionDao {
     @Query("SELECT * FROM subjects WHERE isActive = 1 ORDER BY name ASC")
     suspend fun getAllActiveSubjectsWithSlots(): List<SubjectWithSlots>
 
-    @Query("SELECT DISTINCT semester FROM subjects")
-    fun observeSubjectSemesters(): Flow<List<Int>>
+    @Query("SELECT DISTINCT semester FROM subjects") fun observeSubjectSemesters(): Flow<List<Int>>
 
     @Query("UPDATE subjects SET isActive = :isActive WHERE id = :subjectId")
     suspend fun updateSubjectActiveStatus(subjectId: Long, isActive: Boolean)
@@ -57,42 +56,37 @@ interface ScheduleDao : ExamDao, ScheduleProjectionDao {
     @Query("SELECT * FROM subjects WHERE id = :subjectId")
     fun getSubjectWithSlotsById(subjectId: Long): Flow<SubjectWithSlots?>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSubject(subject: Subject): Long
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSubject(subject: Subject): Long
 
-    @Update
-    suspend fun updateSubject(subject: Subject)
+    @Update suspend fun updateSubject(subject: Subject)
 
-    @Query("DELETE FROM subjects WHERE id = :subjectId")
-    suspend fun deleteSubjectById(subjectId: Long)
+    @Query("DELETE FROM subjects WHERE id = :subjectId") suspend fun deleteSubjectById(subjectId: Long)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSlots(slots: List<ClassSlot>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSlots(slots: List<ClassSlot>)
 
-    @Update
-    suspend fun updateSlot(slot: ClassSlot)
+    @Update suspend fun updateSlot(slot: ClassSlot)
 
     @Query("UPDATE class_slots SET isIgnored = :isIgnored WHERE id = :slotId")
     suspend fun updateSlotIgnoredStatus(slotId: Long, isIgnored: Boolean)
 
-    @Query("DELETE FROM class_slots WHERE id = :slotId")
-    suspend fun deleteSlotById(slotId: Long)
+    @Query("DELETE FROM class_slots WHERE id = :slotId") suspend fun deleteSlotById(slotId: Long)
 
     @Transaction
     suspend fun upsertSubjectWithSlots(subject: Subject, slots: List<ClassSlot>) {
-        val actualSubjectId = if (subject.id == 0L) {
-            insertSubject(subject)
-        } else {
-            updateSubject(subject)
-            subject.id
-        }
+        val actualSubjectId =
+            if (subject.id == 0L) {
+                insertSubject(subject)
+            } else {
+                updateSubject(subject)
+                subject.id
+            }
 
         deleteSlotsForSubject(actualSubjectId)
 
         val updatedSlots = slots.map { slot ->
             slot.copy(
                 id = if (subject.id == 0L) 0L else slot.id,
-                subjectId = actualSubjectId
+                subjectId = actualSubjectId,
             )
         }
         insertSlots(updatedSlots)
@@ -109,7 +103,7 @@ interface ScheduleDao : ExamDao, ScheduleProjectionDao {
     @Transaction
     suspend fun applySubjectSlotUpdates(
         upserts: List<Pair<Subject, List<ClassSlot>>>,
-        deactivatedSubjectIds: List<Long>
+        deactivatedSubjectIds: List<Long>,
     ) {
         if (deactivatedSubjectIds.isEmpty() && upserts.isEmpty()) return
         if (deactivatedSubjectIds.isNotEmpty()) {
@@ -120,14 +114,11 @@ interface ScheduleDao : ExamDao, ScheduleProjectionDao {
         }
     }
 
-    @Query("DELETE FROM class_slots WHERE subjectId = :subjectId")
-    suspend fun deleteSlotsForSubject(subjectId: Long)
+    @Query("DELETE FROM class_slots WHERE subjectId = :subjectId") suspend fun deleteSlotsForSubject(subjectId: Long)
 
-    @Query("DELETE FROM subjects")
-    suspend fun deleteAllSubjects()
+    @Query("DELETE FROM subjects") suspend fun deleteAllSubjects()
 
-    @Query("DELETE FROM subjects WHERE id IN (:subjectIds)")
-    suspend fun deleteSubjectsByIds(subjectIds: List<Long>)
+    @Query("DELETE FROM subjects WHERE id IN (:subjectIds)") suspend fun deleteSubjectsByIds(subjectIds: List<Long>)
 
     @Query("UPDATE subjects SET isActive = :isActive WHERE id IN (:subjectIds)")
     suspend fun updateSubjectsActiveStatus(subjectIds: List<Long>, isActive: Boolean)

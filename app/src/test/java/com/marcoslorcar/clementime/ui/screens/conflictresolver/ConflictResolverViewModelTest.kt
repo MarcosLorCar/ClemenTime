@@ -2,12 +2,14 @@ package com.marcoslorcar.clementime.ui.screens.conflictresolver
 
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.EntryType
+import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
-import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.utils.ConflictSolver
+import java.time.DayOfWeek
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -21,8 +23,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.DayOfWeek
-import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConflictResolverViewModelTest {
@@ -46,21 +46,47 @@ class ConflictResolverViewModelTest {
     @Test
     fun `uiState contains sorted solutions with correct isCurrent flag`() = runTest {
         // Setup data: Subject 1 has two lab options (L1 and L2), unpinned (selectedLabGroup = null).
-        val subject1 = Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = null)
-        val s1Theory = ClassSlot(id = 1L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)
-        val s1Lab1 = ClassSlot(id = 2L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L1")
-        val s1Lab2 = ClassSlot(id = 3L, subjectId = 1L, dayOfWeek = DayOfWeek.TUESDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L2")
+        val subject1 =
+            Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = null)
+        val s1Theory =
+            ClassSlot(
+                id = 1L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.THEORY,
+            )
+        val s1Lab1 =
+            ClassSlot(
+                id = 2L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(11, 0),
+                endTime = LocalTime.of(12, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1",
+            )
+        val s1Lab2 =
+            ClassSlot(
+                id = 3L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.TUESDAY,
+                startTime = LocalTime.of(11, 0),
+                endTime = LocalTime.of(12, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L2",
+            )
 
-        val subjects = listOf(
-            SubjectWithSlots(subject1, listOf(s1Theory, s1Lab1, s1Lab2))
-        )
+        val subjects = listOf(SubjectWithSlots(subject1, listOf(s1Theory, s1Lab1, s1Lab2)))
         fakeDao.subjectsFlow.value = subjects
 
-        val viewModel = ConflictResolverViewModel(
-            dao = fakeDao,
-            settingsRepository = fakeSettingsRepository,
-            solverDispatcher = testDispatcher
-        )
+        val viewModel =
+            ConflictResolverViewModel(
+                dao = fakeDao,
+                settingsRepository = fakeSettingsRepository,
+                solverDispatcher = testDispatcher,
+            )
         val collectJob = launch {
             viewModel.uiState.collect {}
         }
@@ -75,18 +101,46 @@ class ConflictResolverViewModelTest {
 
     @Test
     fun `applySolution and undoLastApply restore previous lab selections`() = runTest {
-        val subject1 = Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = "L1")
-        val s1Theory = ClassSlot(id = 1L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)
-        val s1Lab1 = ClassSlot(id = 2L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L1")
-        val s1Lab2 = ClassSlot(id = 3L, subjectId = 1L, dayOfWeek = DayOfWeek.TUESDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L2")
+        val subject1 =
+            Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = "L1")
+        val s1Theory =
+            ClassSlot(
+                id = 1L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.THEORY,
+            )
+        val s1Lab1 =
+            ClassSlot(
+                id = 2L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(11, 0),
+                endTime = LocalTime.of(12, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1",
+            )
+        val s1Lab2 =
+            ClassSlot(
+                id = 3L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.TUESDAY,
+                startTime = LocalTime.of(11, 0),
+                endTime = LocalTime.of(12, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L2",
+            )
 
         fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(subject1, listOf(s1Theory, s1Lab1, s1Lab2)))
 
-        val viewModel = ConflictResolverViewModel(
-            dao = fakeDao,
-            settingsRepository = fakeSettingsRepository,
-            solverDispatcher = testDispatcher
-        )
+        val viewModel =
+            ConflictResolverViewModel(
+                dao = fakeDao,
+                settingsRepository = fakeSettingsRepository,
+                solverDispatcher = testDispatcher,
+            )
         val collectJob = launch { viewModel.uiState.collect {} }
         testDispatcher.scheduler.advanceUntilIdle()
         val state = viewModel.uiState.value
@@ -106,18 +160,46 @@ class ConflictResolverViewModelTest {
 
     @Test
     fun `locking a lab group constrains solver to that lab group`() = runTest {
-        val subject1 = Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = "L2")
-        val s1Theory = ClassSlot(id = 1L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 0), entryType = EntryType.THEORY)
-        val s1Lab1 = ClassSlot(id = 2L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L1")
-        val s1Lab2 = ClassSlot(id = 3L, subjectId = 1L, dayOfWeek = DayOfWeek.TUESDAY, startTime = LocalTime.of(11, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L2")
+        val subject1 =
+            Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = "L2")
+        val s1Theory =
+            ClassSlot(
+                id = 1L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.THEORY,
+            )
+        val s1Lab1 =
+            ClassSlot(
+                id = 2L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(11, 0),
+                endTime = LocalTime.of(12, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1",
+            )
+        val s1Lab2 =
+            ClassSlot(
+                id = 3L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.TUESDAY,
+                startTime = LocalTime.of(11, 0),
+                endTime = LocalTime.of(12, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L2",
+            )
 
         fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(subject1, listOf(s1Theory, s1Lab1, s1Lab2)))
 
-        val viewModel = ConflictResolverViewModel(
-            dao = fakeDao,
-            settingsRepository = fakeSettingsRepository,
-            solverDispatcher = testDispatcher
-        )
+        val viewModel =
+            ConflictResolverViewModel(
+                dao = fakeDao,
+                settingsRepository = fakeSettingsRepository,
+                solverDispatcher = testDispatcher,
+            )
         val collectJob = launch { viewModel.uiState.collect {} }
         testDispatcher.scheduler.advanceUntilIdle()
         val state = viewModel.uiState.value
@@ -129,17 +211,37 @@ class ConflictResolverViewModelTest {
 
     @Test
     fun `same time slot labs in unpinned subject does not cause self-conflict`() = runTest {
-        val subject1 = Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = null)
-        val s1Lab1 = ClassSlot(id = 1L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(10, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L1")
-        val s1Lab2 = ClassSlot(id = 2L, subjectId = 1L, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(10, 0), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L2")
+        val subject1 =
+            Subject(id = 1L, name = "Subject 1", code = "S1", color = 0, isActive = true, selectedLabGroup = null)
+        val s1Lab1 =
+            ClassSlot(
+                id = 1L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(10, 0),
+                endTime = LocalTime.of(12, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1",
+            )
+        val s1Lab2 =
+            ClassSlot(
+                id = 2L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(10, 0),
+                endTime = LocalTime.of(12, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L2",
+            )
 
         fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(subject1, listOf(s1Lab1, s1Lab2)))
 
-        val viewModel = ConflictResolverViewModel(
-            dao = fakeDao,
-            settingsRepository = fakeSettingsRepository,
-            solverDispatcher = testDispatcher
-        )
+        val viewModel =
+            ConflictResolverViewModel(
+                dao = fakeDao,
+                settingsRepository = fakeSettingsRepository,
+                solverDispatcher = testDispatcher,
+            )
         val collectJob = launch { viewModel.uiState.collect {} }
         testDispatcher.scheduler.advanceUntilIdle()
         val state = viewModel.uiState.value
@@ -151,69 +253,77 @@ class ConflictResolverViewModelTest {
 
     @Test
     fun `isCurrent marks matching multi-subject solution with equivalent lab groups`() = runTest {
-        val sub1 = Subject(
-            id = 1L,
-            name = "Sub 1",
-            code = "S1",
-            color = 0,
-            isActive = true,
-            selectedLabGroup = "L2"
-        )
-        val sub2 = Subject(
-            id = 2L,
-            name = "Sub 2",
-            code = "S2",
-            color = 0,
-            isActive = true,
-            selectedLabGroup = "G1"
-        )
-        val s1Lab1 = ClassSlot(
-            id = 1L,
-            subjectId = 1L,
-            dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(9, 0),
-            endTime = LocalTime.of(10, 0),
-            entryType = EntryType.LAB,
-            labGroupName = "L1"
-        )
-        val s1Lab2 = ClassSlot(
-            id = 2L,
-            subjectId = 1L,
-            dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(9, 0),
-            endTime = LocalTime.of(10, 0),
-            entryType = EntryType.LAB,
-            labGroupName = "L2"
-        )
-        val s2Lab1 = ClassSlot(
-            id = 3L,
-            subjectId = 2L,
-            dayOfWeek = DayOfWeek.TUESDAY,
-            startTime = LocalTime.of(10, 0),
-            endTime = LocalTime.of(11, 0),
-            entryType = EntryType.LAB,
-            labGroupName = "G1"
-        )
-        val s2Lab2 = ClassSlot(
-            id = 4L,
-            subjectId = 2L,
-            dayOfWeek = DayOfWeek.WEDNESDAY,
-            startTime = LocalTime.of(10, 0),
-            endTime = LocalTime.of(11, 0),
-            entryType = EntryType.LAB,
-            labGroupName = "G2"
-        )
+        val sub1 =
+            Subject(
+                id = 1L,
+                name = "Sub 1",
+                code = "S1",
+                color = 0,
+                isActive = true,
+                selectedLabGroup = "L2",
+            )
+        val sub2 =
+            Subject(
+                id = 2L,
+                name = "Sub 2",
+                code = "S2",
+                color = 0,
+                isActive = true,
+                selectedLabGroup = "G1",
+            )
+        val s1Lab1 =
+            ClassSlot(
+                id = 1L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1",
+            )
+        val s1Lab2 =
+            ClassSlot(
+                id = 2L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L2",
+            )
+        val s2Lab1 =
+            ClassSlot(
+                id = 3L,
+                subjectId = 2L,
+                dayOfWeek = DayOfWeek.TUESDAY,
+                startTime = LocalTime.of(10, 0),
+                endTime = LocalTime.of(11, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "G1",
+            )
+        val s2Lab2 =
+            ClassSlot(
+                id = 4L,
+                subjectId = 2L,
+                dayOfWeek = DayOfWeek.WEDNESDAY,
+                startTime = LocalTime.of(10, 0),
+                endTime = LocalTime.of(11, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "G2",
+            )
 
-        fakeDao.subjectsFlow.value = listOf(
-            SubjectWithSlots(sub1, listOf(s1Lab1, s1Lab2)),
-            SubjectWithSlots(sub2, listOf(s2Lab1, s2Lab2))
-        )
+        fakeDao.subjectsFlow.value =
+            listOf(
+                SubjectWithSlots(sub1, listOf(s1Lab1, s1Lab2)),
+                SubjectWithSlots(sub2, listOf(s2Lab1, s2Lab2)),
+            )
 
-        val viewModel = ConflictResolverViewModel(
-            dao = fakeDao,
-            settingsRepository = fakeSettingsRepository,
-            solverDispatcher = testDispatcher
-        )
+        val viewModel =
+            ConflictResolverViewModel(
+                dao = fakeDao,
+                settingsRepository = fakeSettingsRepository,
+                solverDispatcher = testDispatcher,
+            )
         val collectJob = launch { viewModel.uiState.collect {} }
         testDispatcher.scheduler.advanceUntilIdle()
         val state = viewModel.uiState.value
@@ -230,15 +340,16 @@ class ConflictResolverViewModelTest {
         fakeDao.subjectsFlow.value = subjects
 
         var solverCalls = 0
-        val viewModel = ConflictResolverViewModel(
-            dao = fakeDao,
-            settingsRepository = settingsRepository,
-            solverDispatcher = testDispatcher,
-            solveConflicts = { input ->
-                solverCalls++
-                ConflictSolver.findSolutions(input)
-            }
-        )
+        val viewModel =
+            ConflictResolverViewModel(
+                dao = fakeDao,
+                settingsRepository = settingsRepository,
+                solverDispatcher = testDispatcher,
+                solveConflicts = { input ->
+                    solverCalls++
+                    ConflictSolver.findSolutions(input)
+                },
+            )
 
         val collectJob = launch { viewModel.uiState.collect {} }
         testDispatcher.scheduler.advanceUntilIdle()
@@ -267,51 +378,54 @@ class ConflictResolverViewModelTest {
     @Test
     fun `setPreferenceMode reorders solutions and tooltip dismissals update flags`() = runTest {
         val settingsRepository = SettingsRepository(InMemoryPreferences())
-        val subject1 = Subject(
-            id = 1L,
-            name = "Algorithms",
-            code = "ALG",
-            color = 0,
-            isActive = true,
-            selectedLabGroup = null
-        )
-        val theoryMon = ClassSlot(
-            id = 1L,
-            subjectId = 1L,
-            dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(8, 0),
-            endTime = LocalTime.of(9, 0),
-            entryType = EntryType.THEORY
-        )
+        val subject1 =
+            Subject(
+                id = 1L,
+                name = "Algorithms",
+                code = "ALG",
+                color = 0,
+                isActive = true,
+                selectedLabGroup = null,
+            )
+        val theoryMon =
+            ClassSlot(
+                id = 1L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(8, 0),
+                endTime = LocalTime.of(9, 0),
+                entryType = EntryType.THEORY,
+            )
         // L1 stays on Monday (more free days) but leaves a 5-hour gap (lower compactness).
-        val labFreeDays = ClassSlot(
-            id = 2L,
-            subjectId = 1L,
-            dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(14, 0),
-            endTime = LocalTime.of(15, 0),
-            entryType = EntryType.LAB,
-            labGroupName = "L1"
-        )
+        val labFreeDays =
+            ClassSlot(
+                id = 2L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(14, 0),
+                endTime = LocalTime.of(15, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1",
+            )
         // L2 moves to Tuesday (fewer free days) with 0 gap minutes (higher compactness).
-        val labCompact = ClassSlot(
-            id = 3L,
-            subjectId = 1L,
-            dayOfWeek = DayOfWeek.TUESDAY,
-            startTime = LocalTime.of(9, 0),
-            endTime = LocalTime.of(10, 0),
-            entryType = EntryType.LAB,
-            labGroupName = "L2"
-        )
-        fakeDao.subjectsFlow.value = listOf(
-            SubjectWithSlots(subject1, listOf(theoryMon, labFreeDays, labCompact))
-        )
+        val labCompact =
+            ClassSlot(
+                id = 3L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.TUESDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L2",
+            )
+        fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(subject1, listOf(theoryMon, labFreeDays, labCompact)))
 
-        val viewModel = ConflictResolverViewModel(
-            dao = fakeDao,
-            settingsRepository = settingsRepository,
-            solverDispatcher = testDispatcher
-        )
+        val viewModel =
+            ConflictResolverViewModel(
+                dao = fakeDao,
+                settingsRepository = settingsRepository,
+                solverDispatcher = testDispatcher,
+            )
 
         val collectJob = launch { viewModel.uiState.collect {} }
         testDispatcher.scheduler.advanceUntilIdle()
@@ -350,67 +464,74 @@ class ConflictResolverViewModelTest {
     @Test
     fun `mutating subjectsFlow or changing semester re-runs solver and updates uiState`() = runTest {
         val settingsRepository = SettingsRepository(InMemoryPreferences())
-        val sem1Subject = Subject(
-            id = 1L,
-            name = "Sem1",
-            code = "S1",
-            color = 0,
-            isActive = true,
-            selectedLabGroup = null,
-            semester = 1
-        )
-        val sem1Lab1 = ClassSlot(
-            id = 1L,
-            subjectId = 1L,
-            dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(10, 0),
-            endTime = LocalTime.of(11, 0),
-            entryType = EntryType.LAB,
-            labGroupName = "L1"
-        )
-        val sem1Lab2 = ClassSlot(
-            id = 2L,
-            subjectId = 1L,
-            dayOfWeek = DayOfWeek.TUESDAY,
-            startTime = LocalTime.of(10, 0),
-            endTime = LocalTime.of(11, 0),
-            entryType = EntryType.LAB,
-            labGroupName = "L2"
-        )
-        val sem2Subject = Subject(
-            id = 2L,
-            name = "Sem2",
-            code = "S2",
-            color = 1,
-            isActive = true,
-            selectedLabGroup = "G1",
-            semester = 2
-        )
-        val sem2Lab = ClassSlot(
-            id = 3L,
-            subjectId = 2L,
-            dayOfWeek = DayOfWeek.WEDNESDAY,
-            startTime = LocalTime.of(10, 0),
-            endTime = LocalTime.of(11, 0),
-            entryType = EntryType.LAB,
-            labGroupName = "G1"
-        )
+        val sem1Subject =
+            Subject(
+                id = 1L,
+                name = "Sem1",
+                code = "S1",
+                color = 0,
+                isActive = true,
+                selectedLabGroup = null,
+                semester = 1,
+            )
+        val sem1Lab1 =
+            ClassSlot(
+                id = 1L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(10, 0),
+                endTime = LocalTime.of(11, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1",
+            )
+        val sem1Lab2 =
+            ClassSlot(
+                id = 2L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.TUESDAY,
+                startTime = LocalTime.of(10, 0),
+                endTime = LocalTime.of(11, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L2",
+            )
+        val sem2Subject =
+            Subject(
+                id = 2L,
+                name = "Sem2",
+                code = "S2",
+                color = 1,
+                isActive = true,
+                selectedLabGroup = "G1",
+                semester = 2,
+            )
+        val sem2Lab =
+            ClassSlot(
+                id = 3L,
+                subjectId = 2L,
+                dayOfWeek = DayOfWeek.WEDNESDAY,
+                startTime = LocalTime.of(10, 0),
+                endTime = LocalTime.of(11, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "G1",
+            )
 
-        fakeDao.subjectsFlow.value = listOf(
-            SubjectWithSlots(sem1Subject, listOf(sem1Lab1, sem1Lab2)),
-            SubjectWithSlots(sem2Subject, listOf(sem2Lab))
-        )
+        fakeDao.subjectsFlow.value =
+            listOf(
+                SubjectWithSlots(sem1Subject, listOf(sem1Lab1, sem1Lab2)),
+                SubjectWithSlots(sem2Subject, listOf(sem2Lab)),
+            )
 
         var solverCalls = 0
-        val viewModel = ConflictResolverViewModel(
-            dao = fakeDao,
-            settingsRepository = settingsRepository,
-            solverDispatcher = testDispatcher,
-            solveConflicts = { input ->
-                solverCalls++
-                ConflictSolver.findSolutions(input)
-            }
-        )
+        val viewModel =
+            ConflictResolverViewModel(
+                dao = fakeDao,
+                settingsRepository = settingsRepository,
+                solverDispatcher = testDispatcher,
+                solveConflicts = { input ->
+                    solverCalls++
+                    ConflictSolver.findSolutions(input)
+                },
+            )
 
         val collectJob = launch { viewModel.uiState.collect {} }
         testDispatcher.scheduler.advanceUntilIdle()
@@ -420,10 +541,11 @@ class ConflictResolverViewModelTest {
         assertEquals(setOf(1L), viewModel.uiState.value.ambiguousSubjectIds)
 
         // Mutate subjectsFlow: pin semester 1 subject to L1.
-        fakeDao.subjectsFlow.value = listOf(
-            SubjectWithSlots(sem1Subject.copy(selectedLabGroup = "L1"), listOf(sem1Lab1, sem1Lab2)),
-            SubjectWithSlots(sem2Subject, listOf(sem2Lab))
-        )
+        fakeDao.subjectsFlow.value =
+            listOf(
+                SubjectWithSlots(sem1Subject.copy(selectedLabGroup = "L1"), listOf(sem1Lab1, sem1Lab2)),
+                SubjectWithSlots(sem2Subject, listOf(sem2Lab)),
+            )
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertEquals(2, solverCalls)
@@ -444,23 +566,25 @@ class ConflictResolverViewModelTest {
 
     @Test
     fun `solver exception falls back to empty solutions and preserves subjects`() = runTest {
-        val subject1 = Subject(
-            id = 1L,
-            name = "Subject 1",
-            code = "S1",
-            color = 0,
-            isActive = true,
-            selectedLabGroup = null
-        )
+        val subject1 =
+            Subject(
+                id = 1L,
+                name = "Subject 1",
+                code = "S1",
+                color = 0,
+                isActive = true,
+                selectedLabGroup = null,
+            )
         val expectedSubjects = listOf(SubjectWithSlots(subject1, emptyList()))
         fakeDao.subjectsFlow.value = expectedSubjects
 
-        val viewModel = ConflictResolverViewModel(
-            dao = fakeDao,
-            settingsRepository = fakeSettingsRepository,
-            solverDispatcher = testDispatcher,
-            solveConflicts = { throw IllegalStateException("solver failure") }
-        )
+        val viewModel =
+            ConflictResolverViewModel(
+                dao = fakeDao,
+                settingsRepository = fakeSettingsRepository,
+                solverDispatcher = testDispatcher,
+                solveConflicts = { throw IllegalStateException("solver failure") },
+            )
 
         val collectJob = launch { viewModel.uiState.collect {} }
         testDispatcher.scheduler.advanceUntilIdle()
@@ -474,24 +598,26 @@ class ConflictResolverViewModelTest {
     }
 
     private fun build1000CombinationSubjects(): List<SubjectWithSlots> {
-        val days = listOf(
-            DayOfWeek.MONDAY,
-            DayOfWeek.TUESDAY,
-            DayOfWeek.WEDNESDAY,
-            DayOfWeek.THURSDAY,
-            DayOfWeek.FRIDAY
-        )
+        val days =
+            listOf(
+                DayOfWeek.MONDAY,
+                DayOfWeek.TUESDAY,
+                DayOfWeek.WEDNESDAY,
+                DayOfWeek.THURSDAY,
+                DayOfWeek.FRIDAY,
+            )
         var nextSlotId = 1L
         return (1L..3L).map { subjectId ->
-            val subject = Subject(
-                id = subjectId,
-                name = "Subject $subjectId",
-                code = "S$subjectId",
-                color = subjectId.toInt(),
-                isActive = true,
-                selectedLabGroup = null,
-                semester = 1
-            )
+            val subject =
+                Subject(
+                    id = subjectId,
+                    name = "Subject $subjectId",
+                    code = "S$subjectId",
+                    color = subjectId.toInt(),
+                    isActive = true,
+                    selectedLabGroup = null,
+                    semester = 1,
+                )
             val slots = mutableListOf<ClassSlot>()
             slots.add(
                 ClassSlot(
@@ -500,7 +626,7 @@ class ConflictResolverViewModelTest {
                     dayOfWeek = days[(subjectId.toInt() - 1) % days.size],
                     startTime = LocalTime.of(8, 0),
                     endTime = LocalTime.of(9, 0),
-                    entryType = EntryType.THEORY
+                    entryType = EntryType.THEORY,
                 )
             )
             for (g in 0 until 10) {
@@ -514,7 +640,7 @@ class ConflictResolverViewModelTest {
                         startTime = LocalTime.of(startHour, 0),
                         endTime = LocalTime.of(startHour + 1, 0),
                         entryType = EntryType.LAB,
-                        labGroupName = "L${g + 1}"
+                        labGroupName = "L${g + 1}",
                     )
                 )
             }

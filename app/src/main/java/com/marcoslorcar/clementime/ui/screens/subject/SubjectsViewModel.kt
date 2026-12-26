@@ -12,6 +12,8 @@ import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.LocalTime
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,8 +28,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalTime
-import javax.inject.Inject
 
 private const val SUBSCRIPTION_STOP_TIMEOUT_MS = 5_000L
 
@@ -57,7 +57,7 @@ data class SubjectsUiState(
     val savedExamConvocatoria: String? = null,
     val isFacultyLinked: Boolean = false,
     val hasExamFeed: Boolean = false,
-    val examViewMode: ExamViewMode = ExamViewMode.CALENDAR
+    val examViewMode: ExamViewMode = ExamViewMode.CALENDAR,
 ) {
     val isInSelectionMode: Boolean
         get() = isSelectionModeForced || selectedSubjectIds.isNotEmpty()
@@ -65,23 +65,23 @@ data class SubjectsUiState(
 
 private data class SubjectPresence(
     val hasAny: Boolean,
-    val hasMultiple: Boolean
+    val hasMultiple: Boolean,
 )
 
 private data class SubjectsPeriodState(
     val effectiveSemester: Int,
-    val periodConfig: PeriodConfig
+    val periodConfig: PeriodConfig,
 )
 
 private data class SelectionState(
     val selectedSubjectIds: Set<Long> = emptySet(),
-    val isSelectionModeForced: Boolean = false
+    val isSelectionModeForced: Boolean = false,
 )
 
 private data class SemesterSubjects(
     val semester: Int,
     val subjects: List<SubjectWithSlots>,
-    val activeSubjects: List<SubjectWithSlots>
+    val activeSubjects: List<SubjectWithSlots>,
 )
 
 private data class FilteredSubjectsState(
@@ -89,13 +89,13 @@ private data class FilteredSubjectsState(
     val subjects: List<SubjectWithSlots>,
     val activeSubjects: List<SubjectWithSlots>,
     val filteredSubjects: List<SubjectWithSlots>,
-    val searchQuery: String
+    val searchQuery: String,
 )
 
 private data class SemesterExams(
     val semester: Int,
     val exams: List<ExamWithSubject>,
-    val convocatorias: List<String>
+    val convocatorias: List<String>,
 )
 
 private data class FilteredExamsState(
@@ -104,14 +104,14 @@ private data class FilteredExamsState(
     val savedExamConvocatoria: String?,
     val examConvocatorias: List<String>,
     val examConvocatoriaFilter: String?,
-    val filteredExams: List<ExamWithSubject>
+    val filteredExams: List<ExamWithSubject>,
 )
 
 private data class SubjectsDataState(
     val period: SubjectsPeriodState,
     val subjects: FilteredSubjectsState,
     val exams: FilteredExamsState,
-    val presence: SubjectPresence
+    val presence: SubjectPresence,
 )
 
 private data class SubjectsSettingsState(
@@ -120,7 +120,7 @@ private data class SubjectsSettingsState(
     val dayEndTime: LocalTime,
     val showExamCalendarHint: Boolean,
     val isFacultyLinked: Boolean,
-    val hasExamFeed: Boolean
+    val hasExamFeed: Boolean,
 )
 
 private data class SubjectsControlsState(
@@ -128,41 +128,66 @@ private data class SubjectsControlsState(
     val isSemesterSwitcherVisible: Boolean,
     val isToolsVisible: Boolean,
     val isExamsMode: Boolean,
-    val examViewMode: ExamViewMode
+    val examViewMode: ExamViewMode,
 )
 
 sealed interface SubjectsUiEvent {
     data class ToggleSubjectActive(val subjectId: Long, val isActive: Boolean) : SubjectsUiEvent
+
     data class DeleteSubject(val subjectId: Long) : SubjectsUiEvent
+
     data class SearchQueryChanged(val query: String) : SubjectsUiEvent
+
     object NukeAllSubjects : SubjectsUiEvent
+
     data class ToggleSubjectSelection(val subjectId: Long) : SubjectsUiEvent
+
     object ClearSelection : SubjectsUiEvent
+
     object DeleteSelectedSubjects : SubjectsUiEvent
+
     object EnterSelectionMode : SubjectsUiEvent
+
     data class ToggleGroupSelection(val subjectIds: List<Long>) : SubjectsUiEvent
+
     object DisableSelectedSubjects : SubjectsUiEvent
+
     object ToggleSelectedSubjectsActive : SubjectsUiEvent
+
     data class SemesterChanged(val semester: Int) : SubjectsUiEvent
+
     object ToggleSemesterSwitcher : SubjectsUiEvent
+
     object CloseSemesterSwitcher : SubjectsUiEvent
+
     object ToggleTools : SubjectsUiEvent
+
     sealed interface ExamEvent : SubjectsUiEvent
+
     object ToggleExamsMode : ExamEvent
+
     object OpenExamCalendar : ExamEvent
+
     object ExamCalendarHintSeen : ExamEvent
+
     data class SelectExamViewMode(val mode: ExamViewMode) : ExamEvent
+
     data class SelectExamConvocatoria(val convocatoria: String?) : ExamEvent
+
     data class SaveManualExam(val draft: ExamDraft) : ExamEvent
+
     data class DeleteManualExam(val examId: Long) : ExamEvent
+
     data class HideRemoteExam(val examId: Long) : ExamEvent
 }
 
 @HiltViewModel
-class SubjectsViewModel @Inject constructor(
+class SubjectsViewModel
+@Inject
+constructor(
     private val scheduleDao: ScheduleDao,
     private val settingsRepository: SettingsRepository,
-    @ApplicationContext private val context: Context? = null
+    @ApplicationContext private val context: Context? = null,
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -172,174 +197,185 @@ class SubjectsViewModel @Inject constructor(
     private val _isExamsMode = MutableStateFlow(false)
     private val _examViewMode = MutableStateFlow(ExamViewMode.CALENDAR)
 
-    private val periodFlow = combine(
-        settingsRepository.currentSemesterFlow,
-        settingsRepository.periodConfigFlow
-    ) { semester, config ->
-        SubjectsPeriodState(
-            effectiveSemester = semester.coerceIn(1, config.count),
-            periodConfig = config
-        )
-    }.distinctUntilChanged()
+    private val periodFlow =
+        combine(
+                settingsRepository.currentSemesterFlow,
+                settingsRepository.periodConfigFlow,
+            ) { semester, config ->
+                SubjectsPeriodState(
+                    effectiveSemester = semester.coerceIn(1, config.count),
+                    periodConfig = config,
+                )
+            }
+            .distinctUntilChanged()
 
-    private val effectiveSemesterFlow = periodFlow
-        .map { it.effectiveSemester }
-        .distinctUntilChanged()
+    private val effectiveSemesterFlow = periodFlow.map { it.effectiveSemester }.distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val semesterSubjectsFlow = effectiveSemesterFlow.flatMapLatest { semester ->
-        scheduleDao.getAllSubjectsWithSlotsBySemester(semester)
-            .map { subjects ->
-                SemesterSubjects(
-                    semester = semester,
-                    subjects = subjects,
-                    activeSubjects = subjects.filter { it.subject.isActive }
-                )
-            }
+        scheduleDao.getAllSubjectsWithSlotsBySemester(semester).map { subjects ->
+            SemesterSubjects(
+                semester = semester,
+                subjects = subjects,
+                activeSubjects = subjects.filter { it.subject.isActive },
+            )
+        }
     }
 
-    private val filteredSubjectsFlow = combine(
-        semesterSubjectsFlow,
-        _searchQuery
-    ) { semesterSubjects, query ->
-        val filtered = if (query.isBlank()) {
-            semesterSubjects.subjects
-        } else {
-            semesterSubjects.subjects.filter {
-                it.subject.name.contains(query, ignoreCase = true) ||
-                    it.subject.code.contains(query, ignoreCase = true)
-            }
+    private val filteredSubjectsFlow =
+        combine(
+            semesterSubjectsFlow,
+            _searchQuery,
+        ) { semesterSubjects, query ->
+            val filtered =
+                if (query.isBlank()) {
+                    semesterSubjects.subjects
+                } else {
+                    semesterSubjects.subjects.filter {
+                        it.subject.name.contains(query, ignoreCase = true) ||
+                            it.subject.code.contains(query, ignoreCase = true)
+                    }
+                }
+            FilteredSubjectsState(
+                semester = semesterSubjects.semester,
+                subjects = semesterSubjects.subjects,
+                activeSubjects = semesterSubjects.activeSubjects,
+                filteredSubjects = filtered,
+                searchQuery = query,
+            )
         }
-        FilteredSubjectsState(
-            semester = semesterSubjects.semester,
-            subjects = semesterSubjects.subjects,
-            activeSubjects = semesterSubjects.activeSubjects,
-            filteredSubjects = filtered,
-            searchQuery = query
-        )
-    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val semesterExamsFlow = effectiveSemesterFlow.flatMapLatest { semester ->
-        scheduleDao.observeVisibleExamsBySemester(semester)
-            .map { exams ->
-                SemesterExams(
-                    semester = semester,
-                    exams = exams,
-                    convocatorias = examConvocatorias(exams)
-                )
-            }
+        scheduleDao.observeVisibleExamsBySemester(semester).map { exams ->
+            SemesterExams(
+                semester = semester,
+                exams = exams,
+                convocatorias = examConvocatorias(exams),
+            )
+        }
     }
 
-    private val filteredExamsFlow = combine(
-        semesterExamsFlow,
-        settingsRepository.selectedExamConvocatoriaFlow
-    ) { semesterExams, savedConvocatoria ->
-        val filter = resolveConvocatoriaFilter(savedConvocatoria, semesterExams.convocatorias)
-        FilteredExamsState(
-            semester = semesterExams.semester,
-            exams = semesterExams.exams,
-            savedExamConvocatoria = savedConvocatoria,
-            examConvocatorias = semesterExams.convocatorias,
-            examConvocatoriaFilter = filter,
-            filteredExams = filterExamsByConvocatoria(semesterExams.exams, filter)
-        )
-    }
+    private val filteredExamsFlow =
+        combine(
+            semesterExamsFlow,
+            settingsRepository.selectedExamConvocatoriaFlow,
+        ) { semesterExams, savedConvocatoria ->
+            val filter = resolveConvocatoriaFilter(savedConvocatoria, semesterExams.convocatorias)
+            FilteredExamsState(
+                semester = semesterExams.semester,
+                exams = semesterExams.exams,
+                savedExamConvocatoria = savedConvocatoria,
+                examConvocatorias = semesterExams.convocatorias,
+                examConvocatoriaFilter = filter,
+                filteredExams = filterExamsByConvocatoria(semesterExams.exams, filter),
+            )
+        }
 
-    private val subjectSemestersFlow = scheduleDao.observeSubjectSemesters()
-        .distinctUntilChanged()
-        .onEach { semesters ->
+    private val subjectSemestersFlow =
+        scheduleDao.observeSubjectSemesters().distinctUntilChanged().onEach { semesters ->
             if (semesters.isEmpty()) {
                 _isExamsMode.value = false
             }
         }
 
-    private val semesterDataFlow = combine(
-        periodFlow,
-        filteredSubjectsFlow,
-        filteredExamsFlow,
-        subjectSemestersFlow
-    ) { period, subjectsState, examsState, subjectSemesters ->
-        // Drop transient emissions while flatMapLatest is still loading the newly selected semester.
-        if (subjectsState.semester != period.effectiveSemester || examsState.semester != period.effectiveSemester) {
-            null
-        } else {
-            SubjectsDataState(
-                period = period,
-                subjects = subjectsState,
-                exams = examsState,
-                presence = SubjectPresence(
-                    hasAny = subjectSemesters.isNotEmpty(),
-                    hasMultiple = subjectsState.subjects.size >= 2 || subjectSemesters.size >= 2
-                )
+    private val semesterDataFlow =
+        combine(
+                periodFlow,
+                filteredSubjectsFlow,
+                filteredExamsFlow,
+                subjectSemestersFlow,
+            ) { period, subjectsState, examsState, subjectSemesters ->
+                // Drop transient emissions while flatMapLatest is still loading the newly selected semester.
+                if (
+                    subjectsState.semester != period.effectiveSemester ||
+                        examsState.semester != period.effectiveSemester
+                ) {
+                    null
+                } else {
+                    SubjectsDataState(
+                        period = period,
+                        subjects = subjectsState,
+                        exams = examsState,
+                        presence =
+                            SubjectPresence(
+                                hasAny = subjectSemesters.isNotEmpty(),
+                                hasMultiple = subjectsState.subjects.size >= 2 || subjectSemesters.size >= 2,
+                            ),
+                    )
+                }
+            }
+            .filterNotNull()
+
+    private val settingsFlow =
+        combine(
+            settingsRepository.highContrastFlow,
+            settingsRepository.scheduleHours(),
+            settingsRepository.showExamCalendarHintFlow,
+            settingsRepository.selectedFacultyIdFlow,
+            settingsRepository.lastKnownExamsHashFlow,
+        ) { highContrast, hours, showExamCalendarHint, facultyId, examsHash ->
+            SubjectsSettingsState(
+                highContrast = highContrast,
+                dayStartTime = hours.start,
+                dayEndTime = hours.end,
+                showExamCalendarHint = showExamCalendarHint,
+                isFacultyLinked = facultyId.isNotBlank(),
+                hasExamFeed = examsHash.isNotBlank(),
             )
         }
-    }.filterNotNull()
 
-    private val settingsFlow = combine(
-        settingsRepository.highContrastFlow,
-        settingsRepository.scheduleHours(),
-        settingsRepository.showExamCalendarHintFlow,
-        settingsRepository.selectedFacultyIdFlow,
-        settingsRepository.lastKnownExamsHashFlow
-    ) { highContrast, hours, showExamCalendarHint, facultyId, examsHash ->
-        SubjectsSettingsState(
-            highContrast = highContrast,
-            dayStartTime = hours.start,
-            dayEndTime = hours.end,
-            showExamCalendarHint = showExamCalendarHint,
-            isFacultyLinked = facultyId.isNotBlank(),
-            hasExamFeed = examsHash.isNotBlank()
+    private val controlsFlow =
+        combine(
+            _selectionState,
+            _isSemesterSwitcherVisible,
+            _isToolsVisible,
+            _isExamsMode,
+            _examViewMode,
+            ::SubjectsControlsState,
         )
-    }
 
-    private val controlsFlow = combine(
-        _selectionState,
-        _isSemesterSwitcherVisible,
-        _isToolsVisible,
-        _isExamsMode,
-        _examViewMode,
-        ::SubjectsControlsState
-    )
-
-    val uiState: StateFlow<SubjectsUiState> = combine(
-        semesterDataFlow,
-        settingsFlow,
-        controlsFlow
-    ) { data, settings, controls ->
-        SubjectsUiState(
-            subjects = data.subjects.subjects,
-            activeSubjectsInSelectedSemester = data.subjects.activeSubjects,
-            filteredSubjects = data.subjects.filteredSubjects,
-            hasAnySubjects = data.presence.hasAny,
-            hasMultipleSubjects = data.presence.hasMultiple,
-            selectedSemester = data.period.effectiveSemester,
-            periodConfig = data.period.periodConfig,
-            searchQuery = data.subjects.searchQuery,
-            isLoading = false,
-            selectedSubjectIds = controls.selection.selectedSubjectIds,
-            isSelectionModeForced = controls.selection.isSelectionModeForced,
-            highContrast = settings.highContrast,
-            isSemesterSwitcherVisible = controls.isSemesterSwitcherVisible && data.period.periodConfig.count > 1,
-            isToolsVisible = controls.isToolsVisible,
-            dayStartTime = settings.dayStartTime,
-            dayEndTime = settings.dayEndTime,
-            showExamCalendarHint = settings.showExamCalendarHint,
-            isExamsMode = controls.isExamsMode && data.presence.hasAny,
-            exams = data.exams.exams,
-            examConvocatorias = data.exams.examConvocatorias,
-            examConvocatoriaFilter = data.exams.examConvocatoriaFilter,
-            filteredExams = data.exams.filteredExams,
-            savedExamConvocatoria = data.exams.savedExamConvocatoria,
-            isFacultyLinked = settings.isFacultyLinked,
-            hasExamFeed = settings.hasExamFeed,
-            examViewMode = controls.examViewMode
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_TIMEOUT_MS),
-        initialValue = SubjectsUiState(isLoading = true)
-    )
+    val uiState: StateFlow<SubjectsUiState> =
+        combine(
+                semesterDataFlow,
+                settingsFlow,
+                controlsFlow,
+            ) { data, settings, controls ->
+                SubjectsUiState(
+                    subjects = data.subjects.subjects,
+                    activeSubjectsInSelectedSemester = data.subjects.activeSubjects,
+                    filteredSubjects = data.subjects.filteredSubjects,
+                    hasAnySubjects = data.presence.hasAny,
+                    hasMultipleSubjects = data.presence.hasMultiple,
+                    selectedSemester = data.period.effectiveSemester,
+                    periodConfig = data.period.periodConfig,
+                    searchQuery = data.subjects.searchQuery,
+                    isLoading = false,
+                    selectedSubjectIds = controls.selection.selectedSubjectIds,
+                    isSelectionModeForced = controls.selection.isSelectionModeForced,
+                    highContrast = settings.highContrast,
+                    isSemesterSwitcherVisible =
+                        controls.isSemesterSwitcherVisible && data.period.periodConfig.count > 1,
+                    isToolsVisible = controls.isToolsVisible,
+                    dayStartTime = settings.dayStartTime,
+                    dayEndTime = settings.dayEndTime,
+                    showExamCalendarHint = settings.showExamCalendarHint,
+                    isExamsMode = controls.isExamsMode && data.presence.hasAny,
+                    exams = data.exams.exams,
+                    examConvocatorias = data.exams.examConvocatorias,
+                    examConvocatoriaFilter = data.exams.examConvocatoriaFilter,
+                    filteredExams = data.exams.filteredExams,
+                    savedExamConvocatoria = data.exams.savedExamConvocatoria,
+                    isFacultyLinked = settings.isFacultyLinked,
+                    hasExamFeed = settings.hasExamFeed,
+                    examViewMode = controls.examViewMode,
+                )
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_TIMEOUT_MS),
+                initialValue = SubjectsUiState(isLoading = true),
+            )
 
     fun onEvent(event: SubjectsUiEvent) {
         when (event) {
@@ -456,12 +492,13 @@ class SubjectsViewModel @Inject constructor(
 
     private fun handleExamEvent(event: SubjectsUiEvent.ExamEvent) {
         when (event) {
-            SubjectsUiEvent.OpenExamCalendar -> viewModelScope.launch {
-                val readyState = uiState.first { !it.isLoading }
-                _isExamsMode.value = readyState.hasAnySubjects
-                _examViewMode.value = ExamViewMode.CALENDAR
-                clearSelection()
-            }
+            SubjectsUiEvent.OpenExamCalendar ->
+                viewModelScope.launch {
+                    val readyState = uiState.first { !it.isLoading }
+                    _isExamsMode.value = readyState.hasAnySubjects
+                    _examViewMode.value = ExamViewMode.CALENDAR
+                    clearSelection()
+                }
             SubjectsUiEvent.ExamCalendarHintSeen -> {
                 viewModelScope.launch { settingsRepository.markExamCalendarHintSeen() }
             }

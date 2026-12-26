@@ -59,17 +59,19 @@ class MoreViewModelTest {
 
     @Test
     fun linkedFacultyLabel_isEmptyWhenUnlinkedAndFormattedWhenLinked() = runTest {
-        val viewModel = MoreViewModel(
-            settingsRepository = fakeSettings,
-            scheduleDao = fakeDao,
-            jsonScheduleParser = JsonScheduleParser(),
-            importRepository = importRepository,
-            context = null
-        )
+        val viewModel =
+            MoreViewModel(
+                settingsRepository = fakeSettings,
+                scheduleDao = fakeDao,
+                jsonScheduleParser = JsonScheduleParser(),
+                importRepository = importRepository,
+                context = null,
+            )
 
-        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
+        val collectJob =
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect {}
+            }
 
         advanceUntilIdle()
         assertEquals("", viewModel.uiState.value.selectedUniversityId)
@@ -80,7 +82,7 @@ class MoreViewModelTest {
             universityId = "uclm",
             facultyId = "esi",
             universityName = "UCLM",
-            facultyName = "Escuela Superior de Informática (ESI)"
+            facultyName = "Escuela Superior de Informática (ESI)",
         )
 
         advanceUntilIdle()
@@ -88,7 +90,7 @@ class MoreViewModelTest {
         assertEquals("esi", viewModel.uiState.value.selectedFacultyId)
         assertEquals(
             "UCLM · Escuela Superior de Informática (ESI)",
-            viewModel.uiState.value.linkedFacultyLabel
+            viewModel.uiState.value.linkedFacultyLabel,
         )
 
         collectJob.cancel()
@@ -96,20 +98,21 @@ class MoreViewModelTest {
 
     @Test
     fun checkScheduleUpdatesNow_invokesNoFacultyLinkedWhenUnlinked() = runTest {
-        val viewModel = MoreViewModel(
-            settingsRepository = fakeSettings,
-            scheduleDao = fakeDao,
-            jsonScheduleParser = JsonScheduleParser(),
-            importRepository = importRepository,
-            context = null
-        )
+        val viewModel =
+            MoreViewModel(
+                settingsRepository = fakeSettings,
+                scheduleDao = fakeDao,
+                jsonScheduleParser = JsonScheduleParser(),
+                importRepository = importRepository,
+                context = null,
+            )
 
         var noFacultyCalled = false
         var noUpdatesCalled = false
 
         viewModel.checkScheduleUpdatesNow(
             onNoUpdatesFound = { noUpdatesCalled = true },
-            onNoFacultyLinked = { noFacultyCalled = true }
+            onNoFacultyLinked = { noFacultyCalled = true },
         )
         advanceUntilIdle()
 
@@ -120,22 +123,25 @@ class MoreViewModelTest {
 
     @Test
     fun setPeriodConfig_updatesUiStateAndSubjectCountsBySemester() = runTest {
-        fakeDao.subjectsFlow.value = listOf(
-            SubjectWithSlots(Subject(1L, "S1", "Sub 1", 0, isActive = true, semester = 1), emptyList()),
-            SubjectWithSlots(Subject(2L, "S3A", "Sub 3A", 0, isActive = true, semester = 3), emptyList()),
-            SubjectWithSlots(Subject(3L, "S3B", "Sub 3B", 0, isActive = false, semester = 3), emptyList())
-        )
-        val viewModel = MoreViewModel(
-            settingsRepository = fakeSettings,
-            scheduleDao = fakeDao,
-            jsonScheduleParser = JsonScheduleParser(),
-            importRepository = importRepository,
-            context = null
-        )
+        fakeDao.subjectsFlow.value =
+            listOf(
+                SubjectWithSlots(Subject(1L, "S1", "Sub 1", 0, isActive = true, semester = 1), emptyList()),
+                SubjectWithSlots(Subject(2L, "S3A", "Sub 3A", 0, isActive = true, semester = 3), emptyList()),
+                SubjectWithSlots(Subject(3L, "S3B", "Sub 3B", 0, isActive = false, semester = 3), emptyList()),
+            )
+        val viewModel =
+            MoreViewModel(
+                settingsRepository = fakeSettings,
+                scheduleDao = fakeDao,
+                jsonScheduleParser = JsonScheduleParser(),
+                importRepository = importRepository,
+                context = null,
+            )
 
-        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
+        val collectJob =
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect {}
+            }
 
         advanceUntilIdle()
         assertEquals(PeriodConfig.DEFAULT, viewModel.uiState.value.periodConfig)
@@ -157,38 +163,49 @@ class MoreViewModelTest {
 
     @Test
     fun buildIcsExportData_supports1ToNBoundaries() = runTest {
-        val slot1 = ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), entryType = EntryType.THEORY)
-        val slot2 = ClassSlot(2L, 2L, DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), entryType = EntryType.THEORY)
-        val slot3 = ClassSlot(3L, 3L, DayOfWeek.WEDNESDAY, LocalTime.of(11, 0), LocalTime.of(12, 0), entryType = EntryType.THEORY)
-        fakeDao.subjectsFlow.value = listOf(
-            SubjectWithSlots(Subject(1L, "P1", "Period 1", 0, isActive = true, semester = 1), listOf(slot1)),
-            SubjectWithSlots(Subject(2L, "P2", "Period 2", 0, isActive = true, semester = 2), listOf(slot2)),
-            SubjectWithSlots(Subject(3L, "P3", "Period 3", 0, isActive = true, semester = 3), listOf(slot3))
-        )
+        val slot1 =
+            ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), entryType = EntryType.THEORY)
+        val slot2 =
+            ClassSlot(2L, 2L, DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), entryType = EntryType.THEORY)
+        val slot3 =
+            ClassSlot(
+                3L,
+                3L,
+                DayOfWeek.WEDNESDAY,
+                LocalTime.of(11, 0),
+                LocalTime.of(12, 0),
+                entryType = EntryType.THEORY,
+            )
+        fakeDao.subjectsFlow.value =
+            listOf(
+                SubjectWithSlots(Subject(1L, "P1", "Period 1", 0, isActive = true, semester = 1), listOf(slot1)),
+                SubjectWithSlots(Subject(2L, "P2", "Period 2", 0, isActive = true, semester = 2), listOf(slot2)),
+                SubjectWithSlots(Subject(3L, "P3", "Period 3", 0, isActive = true, semester = 3), listOf(slot3)),
+            )
 
-        val viewModel = MoreViewModel(
-            settingsRepository = fakeSettings,
-            scheduleDao = fakeDao,
-            jsonScheduleParser = JsonScheduleParser(),
-            importRepository = importRepository,
-            context = null
-        )
+        val viewModel =
+            MoreViewModel(
+                settingsRepository = fakeSettings,
+                scheduleDao = fakeDao,
+                jsonScheduleParser = JsonScheduleParser(),
+                importRepository = importRepository,
+                context = null,
+            )
 
-        val annual = viewModel.buildIcsExportData(
-            listOf(LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 15))
-        )
+        val annual = viewModel.buildIcsExportData(listOf(LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 15)))
         assertEquals(1, annual.size)
         assertEquals(LocalDate.of(2026, 9, 1), annual[0].startDate)
         assertEquals(LocalDate.of(2027, 6, 15), annual[0].endDate)
 
-        val trimesters = viewModel.buildIcsExportData(
-            listOf(
-                LocalDate.of(2026, 9, 1),
-                LocalDate.of(2026, 12, 1),
-                LocalDate.of(2027, 3, 1),
-                LocalDate.of(2027, 6, 15)
+        val trimesters =
+            viewModel.buildIcsExportData(
+                listOf(
+                    LocalDate.of(2026, 9, 1),
+                    LocalDate.of(2026, 12, 1),
+                    LocalDate.of(2027, 3, 1),
+                    LocalDate.of(2027, 6, 15),
+                )
             )
-        )
         assertEquals(3, trimesters.size)
         assertEquals(LocalDate.of(2026, 11, 30), trimesters[0].endDate)
         assertEquals(LocalDate.of(2026, 12, 1), trimesters[1].startDate)
@@ -211,53 +228,72 @@ class MoreViewModelTest {
         val defaultTracker = TrackingDispatcher(defaultDelegate)
         try {
             runBlocking(mainDispatcher) {
-                val slot = ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), entryType = EntryType.THEORY)
-                fakeDao.subjectsFlow.value = listOf(
-                    SubjectWithSlots(
-                        Subject(1L, "SO", "Sistemas Operativos", 0, courseGroup = "1A", isActive = true, semester = 1),
-                        listOf(slot)
+                val slot =
+                    ClassSlot(
+                        1L,
+                        1L,
+                        DayOfWeek.MONDAY,
+                        LocalTime.of(9, 0),
+                        LocalTime.of(10, 0),
+                        entryType = EntryType.THEORY,
                     )
-                )
+                fakeDao.subjectsFlow.value =
+                    listOf(
+                        SubjectWithSlots(
+                            Subject(
+                                1L,
+                                "SO",
+                                "Sistemas Operativos",
+                                0,
+                                courseGroup = "1A",
+                                isActive = true,
+                                semester = 1,
+                            ),
+                            listOf(slot),
+                        )
+                    )
                 val parser = JsonScheduleParser()
-                val repo = ImportRepository(
-                    dao = fakeDao,
-                    parser = parser,
-                    ioDispatcher = ioTracker,
-                    defaultDispatcher = defaultTracker
-                )
-                val viewModel = MoreViewModel(
-                    settingsRepository = fakeSettings,
-                    scheduleDao = fakeDao,
-                    jsonScheduleParser = parser,
-                    importRepository = repo,
-                    context = null,
-                    ioDispatcher = ioTracker,
-                    defaultDispatcher = defaultTracker
-                )
+                val repo =
+                    ImportRepository(
+                        dao = fakeDao,
+                        parser = parser,
+                        ioDispatcher = ioTracker,
+                        defaultDispatcher = defaultTracker,
+                    )
+                val viewModel =
+                    MoreViewModel(
+                        settingsRepository = fakeSettings,
+                        scheduleDao = fakeDao,
+                        jsonScheduleParser = parser,
+                        importRepository = repo,
+                        context = null,
+                        ioDispatcher = ioTracker,
+                        defaultDispatcher = defaultTracker,
+                    )
 
                 val exportedJson = viewModel.serializeExportJson()
                 assertTrue(exportedJson.contains("Sistemas Operativos"))
                 assertEquals(1, defaultTracker.dispatchCount.get())
                 assertEquals(listOf("test-default-more"), defaultTracker.executedThreadNames)
 
-                val exportedIcs = viewModel.generateFullYearIcs(
-                    listOf(LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 15))
-                )
+                val exportedIcs =
+                    viewModel.generateFullYearIcs(listOf(LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 15)))
                 assertTrue(exportedIcs.contains("SUMMARY:Sistemas Operativos"))
                 assertEquals(2, defaultTracker.dispatchCount.get())
 
-                val remoteSlots = listOf(
-                    JsonFlatSlot(
-                        grupo = "1A",
-                        cuatrimestre = "1C",
-                        dia = "Lunes",
-                        horaInicio = "09:00",
-                        horaFin = "10:00",
-                        asignatura = "Sistemas Operativos",
-                        codigo = "SO",
-                        tipo = "teoría"
+                val remoteSlots =
+                    listOf(
+                        JsonFlatSlot(
+                            grupo = "1A",
+                            cuatrimestre = "1C",
+                            dia = "Lunes",
+                            horaInicio = "09:00",
+                            horaFin = "10:00",
+                            asignatura = "Sistemas Operativos",
+                            codigo = "SO",
+                            tipo = "teoría",
+                        )
                     )
-                )
                 viewModel.saveCurrentRemoteSubjectHashes(1, remoteSlots)
                 assertEquals(3, defaultTracker.dispatchCount.get())
                 assertTrue(ioTracker.dispatchCount.get() >= 1)
@@ -277,28 +313,32 @@ class MoreViewModelTest {
         val subject1 = Subject(1L, "S1", "Sub 1", 0, isActive = true, semester = 1)
         val subject2 = Subject(2L, "S2", "Sub 2", 0, isActive = false, semester = 2)
         val slot1 = ClassSlot(10L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0))
-        fakeDao = FakeScheduleDao(
-            listOf(
-                SubjectWithSlots(subject1, listOf(slot1)),
-                SubjectWithSlots(subject2, emptyList())
+        fakeDao =
+            FakeScheduleDao(
+                listOf(
+                    SubjectWithSlots(subject1, listOf(slot1)),
+                    SubjectWithSlots(subject2, emptyList()),
+                )
             )
-        )
         importRepository = ImportRepository(dao = fakeDao)
-        val viewModel = MoreViewModel(
-            settingsRepository = fakeSettings,
-            scheduleDao = fakeDao,
-            jsonScheduleParser = JsonScheduleParser(),
-            importRepository = importRepository,
-            context = null
-        )
+        val viewModel =
+            MoreViewModel(
+                settingsRepository = fakeSettings,
+                scheduleDao = fakeDao,
+                jsonScheduleParser = JsonScheduleParser(),
+                importRepository = importRepository,
+                context = null,
+            )
 
         val countEmissions = mutableListOf<Map<Int, Int>>()
-        val countsJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.subjectCountsBySemesterFlow.collect { countEmissions.add(it) }
-        }
-        val uiJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            viewModel.uiState.collect {}
-        }
+        val countsJob =
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.subjectCountsBySemesterFlow.collect { countEmissions.add(it) }
+            }
+        val uiJob =
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                viewModel.uiState.collect {}
+            }
 
         advanceUntilIdle()
         assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)

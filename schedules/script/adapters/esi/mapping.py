@@ -14,9 +14,18 @@ def remove_accents(text: str) -> str:
 
 
 _NAME_PARTICLES = frozenset({"de", "del", "la", "las", "los", "da", "do", "dos", "van", "von", "y", "i"})
-_PLACEHOLDER_TOKENS = frozenset({
-    "desconocido", "docente", "pendiente", "profesor", "profesora", "sustituta", "sustituto", "vacante",
-})
+_PLACEHOLDER_TOKENS = frozenset(
+    {
+        "desconocido",
+        "docente",
+        "pendiente",
+        "profesor",
+        "profesora",
+        "sustituta",
+        "sustituto",
+        "vacante",
+    }
+)
 
 
 def _normalize_lookup(text: str) -> str:

@@ -25,7 +25,7 @@ internal fun MoreDebugSection(actions: MoreActions) {
     SettingItem(
         icon = Icons.Default.Info,
         title = stringResource(R.string.debug_news_preview),
-        onClick = actions.onShowWhatsNew
+        onClick = actions.onShowWhatsNew,
     )
     val nextLaunchMessage = stringResource(R.string.debug_news_next_launch)
     SettingItem(
@@ -35,7 +35,7 @@ internal fun MoreDebugSection(actions: MoreActions) {
             actions.onDebugSimulateUpdate {
                 Toast.makeText(context, nextLaunchMessage, Toast.LENGTH_LONG).show()
             }
-        }
+        },
     )
 
     val debugActionTriggeredMsg = stringResource(R.string.debug_action_triggered)
@@ -50,7 +50,7 @@ internal fun MoreDebugSection(actions: MoreActions) {
                 TextButton(onClick = { debugStatusDialogText = null }) {
                     Text(stringResource(R.string.close))
                 }
-            }
+            },
         )
     }
 
@@ -62,7 +62,7 @@ internal fun MoreDebugSection(actions: MoreActions) {
             actions.onDebugShowFcmStatus { report ->
                 debugStatusDialogText = report
             }
-        }
+        },
     )
 
     SettingItem(
@@ -72,7 +72,7 @@ internal fun MoreDebugSection(actions: MoreActions) {
         onClick = {
             actions.onDebugResetHashes()
             Toast.makeText(context, debugActionTriggeredMsg, Toast.LENGTH_SHORT).show()
-        }
+        },
     )
 
     SettingItem(
@@ -81,7 +81,7 @@ internal fun MoreDebugSection(actions: MoreActions) {
         subtitle = stringResource(R.string.debug_simulate_diff_desc),
         onClick = {
             actions.onDebugSimulateDiff()
-        }
+        },
     )
 
     SettingItem(
@@ -91,6 +91,6 @@ internal fun MoreDebugSection(actions: MoreActions) {
         onClick = {
             actions.onDebugResetOnboarding()
             Toast.makeText(context, debugActionTriggeredMsg, Toast.LENGTH_SHORT).show()
-        }
+        },
     )
 }

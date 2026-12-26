@@ -65,7 +65,6 @@ import com.marcoslorcar.clementime.utils.DAY_END_TIME
 import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.utils.TimelineCluster
 import com.marcoslorcar.clementime.utils.groupSlotsIntoClusters
-import kotlinx.coroutines.flow.first
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalTime
@@ -73,6 +72,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.first
 
 private val MINUTE_HEIGHT: Dp = 1.4.dp
 
@@ -118,31 +118,34 @@ fun ScheduleTimeline(
     // regardless of how many times the effect's other keys settle.
     var lastHighlightScrolledId by remember { mutableStateOf<Long?>(null) }
 
-    val isNearNowState = remember(showNowLine, startTime, endTime, isToday, density, currentTimeProvider) {
-        derivedStateOf {
-            if (!showNowLine || viewportHeightPx == 0 || !isToday) {
-                false
-            } else {
-                val now = currentTimeProvider()
-                if (now !in startTime..endTime) {
+    val isNearNowState =
+        remember(showNowLine, startTime, endTime, isToday, density, currentTimeProvider) {
+            derivedStateOf {
+                if (!showNowLine || viewportHeightPx == 0 || !isToday) {
                     false
                 } else {
-                    val nowMinutes = Duration.between(startTime, now).toMinutes().toInt()
-                    val nowLinePosPx = with(density) { (MINUTE_HEIGHT * nowMinutes).toPx() + TOP_TIMELINE_PADDING.toPx() }
-                    val centeredPosPx = nowLinePosPx - (viewportHeightPx / 2)
-                    val diff = abs(scrollState.value - centeredPosPx)
+                    val now = currentTimeProvider()
+                    if (now !in startTime..endTime) {
+                        false
+                    } else {
+                        val nowMinutes = Duration.between(startTime, now).toMinutes().toInt()
+                        val nowLinePosPx =
+                            with(density) { (MINUTE_HEIGHT * nowMinutes).toPx() + TOP_TIMELINE_PADDING.toPx() }
+                        val centeredPosPx = nowLinePosPx - (viewportHeightPx / 2)
+                        val diff = abs(scrollState.value - centeredPosPx)
 
-                    diff < (viewportHeightPx * 0.15f) // 15% threshold for better feel
+                        diff < (viewportHeightPx * 0.15f) // 15% threshold for better feel
+                    }
                 }
             }
         }
-    }
 
     val currentOnNearNowChanged by rememberUpdatedState(onNearNowChanged)
     LaunchedEffect(isNearNowState) {
-        snapshotFlow { isNearNowState.value }.collect { nearNow ->
-            currentOnNearNowChanged(nearNow)
-        }
+        snapshotFlow { isNearNowState.value }
+            .collect { nearNow ->
+                currentOnNearNowChanged(nearNow)
+            }
     }
 
     // Function to perform the scroll to now
@@ -183,8 +186,7 @@ fun ScheduleTimeline(
         if (lastHighlightScrolledId == id) return@LaunchedEffect
         if (viewportHeightPx == 0) return@LaunchedEffect
 
-        val targetSlot = clusters.flatMap { it.items }.find { it.second.id == id }?.second
-            ?: return@LaunchedEffect
+        val targetSlot = clusters.flatMap { it.items }.find { it.second.id == id }?.second ?: return@LaunchedEffect
 
         // Wait until the content is actually measured. scrollTo clamps to maxValue, so running
         // before layout silently scrolled to 0 and then latched - the "I have to scroll manually
@@ -226,41 +228,41 @@ fun ScheduleTimeline(
     }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .onGloballyPositioned { coords ->
-                viewportHeightPx = coords.size.height
-            }
-            .verticalScroll(scrollState)
-            .padding(top = TOP_TIMELINE_PADDING, bottom = BOTTOM_TIMELINE_PADDING)
+        modifier =
+            modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    viewportHeightPx = coords.size.height
+                }
+                .verticalScroll(scrollState)
+                .padding(top = TOP_TIMELINE_PADDING, bottom = BOTTOM_TIMELINE_PADDING)
     ) {
         HourGridBackground(
             totalHeight = totalHeight,
             startTime = startTime,
-            endTime = endTime
+            endTime = endTime,
         )
 
         Box(
-            modifier = Modifier
-                .padding(start = TIME_LABEL_WIDTH, end = TIMELINE_END_PADDING)
-                .fillMaxWidth()
-                .height(totalHeight)
+            modifier =
+                Modifier.padding(start = TIME_LABEL_WIDTH, end = TIMELINE_END_PADDING)
+                    .fillMaxWidth()
+                    .height(totalHeight)
         ) {
             if (clusters.isEmpty()) {
-                val text = if (isToday) {
-                    stringResource(R.string.empty_schedule_today)
-                } else {
-                    val locale = LocalLocale.current.platformLocale
-                    val dayName = dayOfWeek?.getDisplayName(TextStyle.FULL, locale).orEmpty()
-                    stringResource(R.string.empty_schedule_day, dayName)
-                }
+                val text =
+                    if (isToday) {
+                        stringResource(R.string.empty_schedule_today)
+                    } else {
+                        val locale = LocalLocale.current.platformLocale
+                        val dayName = dayOfWeek?.getDisplayName(TextStyle.FULL, locale).orEmpty()
+                        stringResource(R.string.empty_schedule_day, dayName)
+                    }
                 Text(
                     text = text,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(horizontal = 32.dp)
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
                 )
             }
 
@@ -285,37 +287,35 @@ fun ScheduleTimeline(
                 val clusterHeightDp = with(density) { clusterHeightPx.toDp() }
 
                 Row(
-                    modifier = Modifier
-                        .offset { IntOffset(x = 0, y = topOffsetPx) }
-                        .fillMaxWidth()
-                        .height(clusterHeightDp)
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier =
+                        Modifier.offset { IntOffset(x = 0, y = topOffsetPx) }
+                            .fillMaxWidth()
+                            .height(clusterHeightDp)
+                            .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     cluster.columns.forEach { columnItems ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        ) {
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             columnItems.forEach { (subject, slot) ->
-                                val itemStartMinutes = Duration.between(cluster.startTime, slot.startTime).toMinutes().toInt()
-                                val itemDurationMinutes = Duration.between(slot.startTime, slot.endTime).toMinutes().toInt()
+                                val itemStartMinutes =
+                                    Duration.between(cluster.startTime, slot.startTime).toMinutes().toInt()
+                                val itemDurationMinutes =
+                                    Duration.between(slot.startTime, slot.endTime).toMinutes().toInt()
 
                                 val itemTopOffsetPx = (minuteHeightPx * itemStartMinutes).roundToInt()
                                 val itemHeightPx = (minuteHeightPx * itemDurationMinutes).roundToInt() - gapPx * 2
 
                                 ClassSlotRow(
-                                    modifier = Modifier
-                                        .offset { IntOffset(x = 0, y = itemTopOffsetPx) }
-                                        .height(with(density) { itemHeightPx.toDp() }),
+                                    modifier =
+                                        Modifier.offset { IntOffset(x = 0, y = itemTopOffsetPx) }
+                                            .height(with(density) { itemHeightPx.toDp() }),
                                     subject = subject,
                                     slot = slot,
                                     highContrastEnabled = highContrastEnabled,
                                     isHighlighted = slot.id == highlightSlotId,
                                     onClickSubject = { onClickSubject(subject.id, slot.id) },
                                     onLongClickSubject = { onLongClickSubject(subject.id, slot.id) },
-                                    isSingle = cluster.items.size == 1
+                                    isSingle = cluster.items.size == 1,
                                 )
                             }
                         }
@@ -329,7 +329,7 @@ fun ScheduleTimeline(
                     currentTimeProvider = currentTimeProvider,
                     startTime = startTime,
                     endTime = endTime,
-                    style = nowLineStyle
+                    style = nowLineStyle,
                 )
             }
         }
@@ -342,17 +342,18 @@ private fun NowLineOverlay(
     currentTimeProvider: () -> LocalTime,
     startTime: LocalTime,
     endTime: LocalTime,
-    style: String
+    style: String,
 ) {
-    val isWithinTimeRange by remember(startTime, endTime, currentTimeProvider) {
-        derivedStateOf { currentTimeProvider() in startTime..endTime }
-    }
+    val isWithinTimeRange by
+        remember(startTime, endTime, currentTimeProvider) {
+            derivedStateOf { currentTimeProvider() in startTime..endTime }
+        }
     if (isWithinTimeRange) {
         NowLine(
             modifier = modifier,
             currentTimeProvider = currentTimeProvider,
             startTime = startTime,
-            style = style
+            style = style,
         )
     }
 }
@@ -362,15 +363,15 @@ private fun NowLine(
     modifier: Modifier = Modifier,
     currentTimeProvider: () -> LocalTime,
     startTime: LocalTime,
-    style: String
+    style: String,
 ) {
     val lineColor = if (style == "obvious") Color.Red else MaterialTheme.colorScheme.primary
     val lineThickness = if (style == "obvious") 2.dp else 1.dp
     val circleSize = if (style == "obvious") 8.dp else 6.dp
 
     Box(
-        modifier = modifier
-            .offset {
+        modifier =
+            modifier.offset {
                 val nowMinutes = Duration.between(startTime, currentTimeProvider()).toMinutes().toInt()
                 val yOffsetPx = (MINUTE_HEIGHT * nowMinutes).toPx()
                 IntOffset(0, yOffsetPx.roundToInt())
@@ -379,20 +380,20 @@ private fun NowLine(
         Canvas(modifier = Modifier.fillMaxWidth().height(circleSize)) {
             val circleRadiusPx = (circleSize / 2).toPx()
             val thicknessPx = lineThickness.toPx()
-            
+
             // Draw circle indicator at the start
             drawCircle(
                 color = lineColor,
                 radius = circleRadiusPx,
-                center = Offset(0f, 0f)
+                center = Offset(0f, 0f),
             )
-            
+
             // Draw line
             drawLine(
                 color = lineColor,
                 start = Offset(circleRadiusPx, 0f),
                 end = Offset(size.width, 0f),
-                strokeWidth = thicknessPx
+                strokeWidth = thicknessPx,
             )
         }
     }
@@ -407,7 +408,7 @@ fun ClassSlotRow(
     isHighlighted: Boolean = false,
     onClickSubject: () -> Unit,
     onLongClickSubject: () -> Unit = {},
-    isSingle: Boolean = true
+    isSingle: Boolean = true,
 ) {
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -417,92 +418,100 @@ fun ClassSlotRow(
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(animationSpec = tween(500)),
-        modifier = modifier
+        modifier = modifier,
     ) {
         val baseColor = subject.cardColor
-        val cardBgColor = if (highContrastEnabled) {
-            baseColor.copy(alpha = 0.95f)
-        } else {
-            baseColor
-        }
+        val cardBgColor =
+            if (highContrastEnabled) {
+                baseColor.copy(alpha = 0.95f)
+            } else {
+                baseColor
+            }
 
-        val contentColor = if (highContrastEnabled) {
-            baseColor.contrastingTextColor()
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        }
+        val contentColor =
+            if (highContrastEnabled) {
+                baseColor.contrastingTextColor()
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            }
 
-        val secondaryContentColor = if (highContrastEnabled) {
-            contentColor.copy(alpha = 0.7f)
-        } else {
-            MaterialTheme.colorScheme.secondary
-        }
+        val secondaryContentColor =
+            if (highContrastEnabled) {
+                contentColor.copy(alpha = 0.7f)
+            } else {
+                MaterialTheme.colorScheme.secondary
+            }
 
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight()
-                .alpha(if (slot.isIgnored) 0.45f else 1f)
-                .combinedClickable(
-                    onClick = onClickSubject,
-                    onLongClick = onLongClickSubject
-                ),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .fillMaxHeight()
+                    .alpha(if (slot.isIgnored) 0.45f else 1f)
+                    .combinedClickable(
+                        onClick = onClickSubject,
+                        onLongClick = onLongClickSubject,
+                    ),
             border = if (isHighlighted) BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary) else null,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface
-            ),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = cardBgColor,
-                contentColor = contentColor
+                contentColor = contentColor,
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val compact = maxHeight < 52.dp
-                    val verticalInset = when {
-                        compact -> 0.dp
-                        maxHeight < 90.dp -> 2.dp
-                        else -> 6.dp
-                    }
-                    val titleStyle = when {
-                        compact -> MaterialTheme.typography.bodySmall
-                        isSingle && maxHeight >= 100.dp -> MaterialTheme.typography.titleLarge
-                        else -> MaterialTheme.typography.titleMedium
-                    }.copy(lineBreak = LineBreak.Heading)
+                    val verticalInset =
+                        when {
+                            compact -> 0.dp
+                            maxHeight < 90.dp -> 2.dp
+                            else -> 6.dp
+                        }
+                    val titleStyle =
+                        when {
+                            compact -> MaterialTheme.typography.bodySmall
+                            isSingle && maxHeight >= 100.dp -> MaterialTheme.typography.titleLarge
+                            else -> MaterialTheme.typography.titleMedium
+                        }.copy(lineBreak = LineBreak.Heading)
                     val detailStyle = MaterialTheme.typography.bodySmall
-                    val professor = slot.professor?.trim()?.takeIf { it.isNotEmpty() }
-                        ?.let { stringResource(R.string.prof_prefix, it) }
-                    val codeAndGroup = listOfNotNull(subject.code, slot.labGroupName)
-                        .filter { it.isNotBlank() }.joinToString(" • ")
-                    val layout = with(LocalDensity.current) {
-                        classCardLayout(
-                            availablePx = constraints.maxHeight - 2 * verticalInset.roundToPx(),
-                            titleLinePx = titleStyle.lineHeight.roundToPx(),
-                            detailLinePx = detailStyle.lineHeight.roundToPx(),
-                            hasCode = codeAndGroup.isNotEmpty(),
-                            hasProfessor = professor != null
-                        )
-                    }
+                    val professor =
+                        slot.professor
+                            ?.trim()
+                            ?.takeIf { it.isNotEmpty() }
+                            ?.let { stringResource(R.string.prof_prefix, it) }
+                    val codeAndGroup =
+                        listOfNotNull(subject.code, slot.labGroupName).filter { it.isNotBlank() }.joinToString(" • ")
+                    val layout =
+                        with(LocalDensity.current) {
+                            classCardLayout(
+                                availablePx = constraints.maxHeight - 2 * verticalInset.roundToPx(),
+                                titleLinePx = titleStyle.lineHeight.roundToPx(),
+                                detailLinePx = detailStyle.lineHeight.roundToPx(),
+                                hasCode = codeAndGroup.isNotEmpty(),
+                                hasProfessor = professor != null,
+                            )
+                        }
                     Column(
                         modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = verticalInset),
-                        verticalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(end = if (slot.isIgnored) 22.dp else 0.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             if (slot.entryType == EntryType.LAB) {
                                 Surface(
                                     color = contentColor.copy(alpha = 0.15f),
-                                    shape = MaterialTheme.shapes.extraSmall
+                                    shape = MaterialTheme.shapes.extraSmall,
                                 ) {
                                     Text(
                                         text = stringResource(R.string.schedule_lab_badge),
-                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 2.dp),
+                                        modifier =
+                                            Modifier.padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 2.dp),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = contentColor,
-                                        maxLines = 1
+                                        maxLines = 1,
                                     )
                                 }
                             }
@@ -512,27 +521,31 @@ fun ClassSlotRow(
                                 style = titleStyle,
                                 overflow = TextOverflow.Ellipsis,
                                 maxLines = layout.titleLines,
-                                color = contentColor
+                                color = contentColor,
                             )
                         }
 
                         Column {
                             if (layout.detailLines >= 2) {
-                                val metadata = if (layout.detailLines == 2) {
-                                    listOfNotNull(codeAndGroup.takeIf { it.isNotBlank() }, professor).joinToString(" • ")
-                                } else {
-                                    codeAndGroup
-                                }
+                                val metadata =
+                                    if (layout.detailLines == 2) {
+                                        listOfNotNull(codeAndGroup.takeIf { it.isNotBlank() }, professor)
+                                            .joinToString(" • ")
+                                    } else {
+                                        codeAndGroup
+                                    }
                                 ClassDetailLine(metadata, contentColor)
                             }
                             if (layout.detailLines == 3 && professor != null) {
                                 ClassDetailLine(professor, contentColor)
                             }
                             if (layout.detailLines >= 1) {
-                                val timeRange = listOfNotNull(
-                                    "${slot.startTime.format(TIME_FORMATTER)} - ${slot.endTime.format(TIME_FORMATTER)}",
-                                    slot.classroom?.takeIf { it.isNotBlank() }
-                                ).joinToString(" • ")
+                                val timeRange =
+                                    listOfNotNull(
+                                            "${slot.startTime.format(TIME_FORMATTER)} - ${slot.endTime.format(TIME_FORMATTER)}",
+                                            slot.classroom?.takeIf { it.isNotBlank() },
+                                        )
+                                        .joinToString(" • ")
                                 ClassDetailLine(timeRange, secondaryContentColor)
                             }
                         }
@@ -543,10 +556,7 @@ fun ClassSlotRow(
                             imageVector = Icons.Default.EventBusy,
                             contentDescription = stringResource(R.string.content_description_ignored),
                             tint = contentColor.copy(alpha = 0.6f),
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(8.dp)
-                                .size(18.dp)
+                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(18.dp),
                         )
                     }
                 }
@@ -563,7 +573,7 @@ private fun ClassDetailLine(text: String, color: Color) {
         color = color,
         maxLines = 1,
         softWrap = false,
-        overflow = TextOverflow.Ellipsis
+        overflow = TextOverflow.Ellipsis,
     )
 }
 
@@ -572,42 +582,29 @@ private fun HourGridBackground(
     totalHeight: Dp,
     startTime: LocalTime = DAY_START_TIME,
     endTime: LocalTime = DAY_END_TIME,
-    minuteHeight: Dp = MINUTE_HEIGHT
+    minuteHeight: Dp = MINUTE_HEIGHT,
 ) {
     val density = LocalDensity.current
     val minuteHeightPx = with(density) { minuteHeight.toPx() }
     var currentTime = startTime
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(totalHeight)
-    ) {
+    Box(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
         while (currentTime <= endTime) {
             val minutesFromStart = Duration.between(startTime, currentTime).toMinutes().toInt()
             val lineTopOffsetPx = (minuteHeightPx * minutesFromStart).roundToInt()
 
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(x = 0, y = lineTopOffsetPx) }
-                    .fillMaxWidth()
-            ) {
+            Box(modifier = Modifier.offset { IntOffset(x = 0, y = lineTopOffsetPx) }.fillMaxWidth()) {
                 HorizontalDivider(
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                     thickness = DIVIDER_THICKNESS,
-                    modifier = Modifier
-                        .padding(start = TIME_LABEL_WIDTH, end = TIMELINE_END_PADDING)
-                        .fillMaxWidth()
+                    modifier = Modifier.padding(start = TIME_LABEL_WIDTH, end = TIMELINE_END_PADDING).fillMaxWidth(),
                 )
 
                 Text(
                     text = currentTime.format(TIME_FORMATTER),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier
-                        .width(TIME_LABEL_WIDTH)
-                        .padding(start = 8.dp, end = 4.dp)
-                        .offset(y = (-6).dp)
+                    modifier = Modifier.width(TIME_LABEL_WIDTH).padding(start = 8.dp, end = 4.dp).offset(y = (-6).dp),
                 )
             }
             val nextTime = currentTime.plusMinutes(30)
@@ -620,33 +617,85 @@ private fun HourGridBackground(
 @Preview(showBackground = true, widthDp = 400, heightDp = 700)
 @Composable
 fun ScheduleTimelineClusterPreview() {
-    val subject = Subject(
-        id = 1,
-        code = "PROG",
-        name = "Programming",
-        color = 0xFF2196F3.toInt(),
-        isActive = true
-    )
+    val subject =
+        Subject(
+            id = 1,
+            code = "PROG",
+            name = "Programming",
+            color = 0xFF2196F3.toInt(),
+            isActive = true,
+        )
 
-    val slots = listOf(
-        // Slot 1: 09:00 - 10:30 (Theory)
-        Pair(subject, ClassSlot(id = 1, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30))),
-        // Slot 2: 09:00 - 10:30 (Lab)
-        Pair(subject, ClassSlot(id = 2, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(10, 30), entryType = EntryType.LAB, labGroupName = "L1")),
-        // Slot 3: 10:30 - 12:00 (Theory)
-        Pair(subject, ClassSlot(id = 3, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(10, 30), endTime = LocalTime.of(12, 0))),
-        // Slot 4: 10:30 - 12:00 (Lab)
-        Pair(subject, ClassSlot(id = 4, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(10, 30), endTime = LocalTime.of(12, 0), entryType = EntryType.LAB, labGroupName = "L2")),
-        // Slot 5: 09:00 - 12:00 (Overlapping all others)
-        Pair(subject, ClassSlot(id = 5, subjectId = 1, dayOfWeek = DayOfWeek.MONDAY, startTime = LocalTime.of(9, 0), endTime = LocalTime.of(12, 0), classroom = "Main Hall"))
-    )
+    val slots =
+        listOf(
+            // Slot 1: 09:00 - 10:30 (Theory)
+            Pair(
+                subject,
+                ClassSlot(
+                    id = 1,
+                    subjectId = 1,
+                    dayOfWeek = DayOfWeek.MONDAY,
+                    startTime = LocalTime.of(9, 0),
+                    endTime = LocalTime.of(10, 30),
+                ),
+            ),
+            // Slot 2: 09:00 - 10:30 (Lab)
+            Pair(
+                subject,
+                ClassSlot(
+                    id = 2,
+                    subjectId = 1,
+                    dayOfWeek = DayOfWeek.MONDAY,
+                    startTime = LocalTime.of(9, 0),
+                    endTime = LocalTime.of(10, 30),
+                    entryType = EntryType.LAB,
+                    labGroupName = "L1",
+                ),
+            ),
+            // Slot 3: 10:30 - 12:00 (Theory)
+            Pair(
+                subject,
+                ClassSlot(
+                    id = 3,
+                    subjectId = 1,
+                    dayOfWeek = DayOfWeek.MONDAY,
+                    startTime = LocalTime.of(10, 30),
+                    endTime = LocalTime.of(12, 0),
+                ),
+            ),
+            // Slot 4: 10:30 - 12:00 (Lab)
+            Pair(
+                subject,
+                ClassSlot(
+                    id = 4,
+                    subjectId = 1,
+                    dayOfWeek = DayOfWeek.MONDAY,
+                    startTime = LocalTime.of(10, 30),
+                    endTime = LocalTime.of(12, 0),
+                    entryType = EntryType.LAB,
+                    labGroupName = "L2",
+                ),
+            ),
+            // Slot 5: 09:00 - 12:00 (Overlapping all others)
+            Pair(
+                subject,
+                ClassSlot(
+                    id = 5,
+                    subjectId = 1,
+                    dayOfWeek = DayOfWeek.MONDAY,
+                    startTime = LocalTime.of(9, 0),
+                    endTime = LocalTime.of(12, 0),
+                    classroom = "Main Hall",
+                ),
+            ),
+        )
 
     val clusters = groupSlotsIntoClusters(slots)
 
     MaterialTheme {
         ScheduleTimeline(
             clusters = clusters,
-            onClickSubject = { _, _ -> }
+            onClickSubject = { _, _ -> },
         )
     }
 }

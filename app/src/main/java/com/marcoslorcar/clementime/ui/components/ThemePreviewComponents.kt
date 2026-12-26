@@ -43,17 +43,18 @@ import com.marcoslorcar.clementime.utils.fadingEdges
 
 internal fun resolveThemePreviewDarkMode(
     themeMode: String,
-    systemIsDark: Boolean
-): Boolean = when (themeMode) {
-    "dark" -> true
-    "light" -> false
-    else -> systemIsDark
-}
+    systemIsDark: Boolean,
+): Boolean =
+    when (themeMode) {
+        "dark" -> true
+        "light" -> false
+        else -> systemIsDark
+    }
 
 internal fun shouldUseDynamicThemePreview(
     themeId: String,
     isInspectionMode: Boolean,
-    sdkInt: Int
+    sdkInt: Int,
 ): Boolean = themeId == "clementine" && !isInspectionMode && sdkInt >= Build.VERSION_CODES.S
 
 @Composable
@@ -61,45 +62,45 @@ fun ThemePickerCarousel(
     themeMode: String,
     selectedTheme: String,
     onThemeSelected: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val systemIsDark = isSystemInDarkTheme()
     val isPreviewDark = resolveThemePreviewDarkMode(themeMode, systemIsDark)
     val isInspection = LocalInspectionMode.current
 
-    val themes = listOf(
-        "clementine" to stringResource(R.string.theme_clementine),
-        "blueberry" to stringResource(R.string.theme_blueberry),
-        "matcha" to stringResource(R.string.theme_matcha),
-        "espresso" to stringResource(R.string.theme_espresso),
-        "grape" to stringResource(R.string.theme_grape)
-    )
+    val themes =
+        listOf(
+            "clementine" to stringResource(R.string.theme_clementine),
+            "blueberry" to stringResource(R.string.theme_blueberry),
+            "matcha" to stringResource(R.string.theme_matcha),
+            "espresso" to stringResource(R.string.theme_espresso),
+            "grape" to stringResource(R.string.theme_grape),
+        )
 
     val themeListState = rememberLazyListState()
     LazyRow(
         state = themeListState,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         contentPadding = PaddingValues(horizontal = 4.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .fadingEdges(themeListState, horizontal = true)
+        modifier = modifier.fillMaxWidth().fadingEdges(themeListState, horizontal = true),
     ) {
         items(themes) { (id, name) ->
-            val previewColorScheme = if (
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                shouldUseDynamicThemePreview(id, isInspection, Build.VERSION.SDK_INT)
-            ) {
-                if (isPreviewDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            } else {
-                getThemeColorScheme(id, isPreviewDark)
-            }
+            val previewColorScheme =
+                if (
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        shouldUseDynamicThemePreview(id, isInspection, Build.VERSION.SDK_INT)
+                ) {
+                    if (isPreviewDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                } else {
+                    getThemeColorScheme(id, isPreviewDark)
+                }
 
             AppSkeletonPreview(
                 name = name,
                 colorScheme = previewColorScheme,
                 isSelected = selectedTheme == id,
-                onClick = { onThemeSelected(id) }
+                onClick = { onThemeSelected(id) },
             )
         }
     }
@@ -111,63 +112,71 @@ fun AppSkeletonPreview(
     colorScheme: ColorScheme,
     isSelected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     MaterialTheme(colorScheme = colorScheme) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = modifier
-                .width(120.dp)
-                .clickable { onClick() }
+            modifier = modifier.width(120.dp).clickable { onClick() },
         ) {
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(180.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(
-                        width = if (isSelected) 3.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        shape = RoundedCornerShape(12.dp)
-                    ),
-                color = MaterialTheme.colorScheme.background
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .height(180.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(
+                            width = if (isSelected) 3.dp else 1.dp,
+                            color =
+                                if (isSelected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant,
+                            shape = RoundedCornerShape(12.dp),
+                        ),
+                color = MaterialTheme.colorScheme.background,
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // Top Bar
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(32.dp)
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.CenterStart
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .height(32.dp)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.CenterStart,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.size(12.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
+                            Box(
+                                modifier =
+                                    Modifier.size(12.dp).background(MaterialTheme.colorScheme.primary, CircleShape)
+                            )
                             Spacer(Modifier.width(4.dp))
-                            Box(modifier = Modifier.width(40.dp).height(8.dp).background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), RoundedCornerShape(4.dp)))
+                            Box(
+                                modifier =
+                                    Modifier.width(40.dp)
+                                        .height(8.dp)
+                                        .background(
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                                            RoundedCornerShape(4.dp),
+                                        )
+                            )
                         }
                     }
-                    
+
                     // Tabs
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(24.dp)
-                            .background(MaterialTheme.colorScheme.surface),
+                        modifier = Modifier.fillMaxWidth().height(24.dp).background(MaterialTheme.colorScheme.surface),
                         horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         repeat(4) { i ->
                             Box(
-                                modifier = Modifier
-                                    .width(16.dp)
-                                    .height(4.dp)
-                                    .background(
-                                        if (i == 1) MaterialTheme.colorScheme.primary 
-                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
-                                        RoundedCornerShape(2.dp)
-                                    )
+                                modifier =
+                                    Modifier.width(16.dp)
+                                        .height(4.dp)
+                                        .background(
+                                            if (i == 1) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
+                                            RoundedCornerShape(2.dp),
+                                        )
                             )
                         }
                     }
@@ -180,36 +189,58 @@ fun AppSkeletonPreview(
                                 Surface(
                                     modifier = Modifier.fillMaxWidth().height(24.dp),
                                     shape = RoundedCornerShape(4.dp),
-                                    color = if (i == 1) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer
+                                    color =
+                                        if (i == 1) MaterialTheme.colorScheme.primaryContainer
+                                        else MaterialTheme.colorScheme.secondaryContainer,
                                 ) {
-                                    Row(modifier = Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(modifier = Modifier.size(8.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+                                    Row(
+                                        modifier = Modifier.padding(4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            modifier =
+                                                Modifier.size(8.dp)
+                                                    .background(
+                                                        MaterialTheme.colorScheme.primary,
+                                                        RoundedCornerShape(2.dp),
+                                                    )
+                                        )
                                         Spacer(Modifier.width(4.dp))
                                         Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(5.dp)
-                                                .background(
-                                                    if (i == 1) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f)
-                                                    else MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.55f),
-                                                    RoundedCornerShape(2.dp)
-                                                )
+                                            modifier =
+                                                Modifier.weight(1f)
+                                                    .height(5.dp)
+                                                    .background(
+                                                        if (i == 1)
+                                                            MaterialTheme.colorScheme.onPrimaryContainer.copy(
+                                                                alpha = 0.6f
+                                                            )
+                                                        else
+                                                            MaterialTheme.colorScheme.onSecondaryContainer.copy(
+                                                                alpha = 0.55f
+                                                            ),
+                                                        RoundedCornerShape(2.dp),
+                                                    )
                                         )
                                     }
                                 }
                             }
                         }
-                        
+
                         // FAB
                         Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(24.dp)
-                                .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape),
-                            contentAlignment = Alignment.Center
+                            modifier =
+                                Modifier.align(Alignment.BottomEnd)
+                                    .size(24.dp)
+                                    .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), CircleShape),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(modifier = Modifier.size(10.dp).background(MaterialTheme.colorScheme.onPrimaryContainer, CircleShape))
+                            Box(
+                                modifier =
+                                    Modifier.size(10.dp)
+                                        .background(MaterialTheme.colorScheme.onPrimaryContainer, CircleShape)
+                            )
                         }
                     }
                 }
@@ -219,7 +250,7 @@ fun AppSkeletonPreview(
                 text = name,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
             )
         }
     }

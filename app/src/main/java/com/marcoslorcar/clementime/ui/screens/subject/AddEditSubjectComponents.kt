@@ -102,39 +102,34 @@ fun SubjectBasicDetailsCard(
     onUpdateSemester: (Int) -> Unit,
     onUpdateActive: (Boolean) -> Unit = {},
     showActiveToggle: Boolean = true,
-    periodConfig: PeriodConfig = PeriodConfig.DEFAULT
+    periodConfig: PeriodConfig = PeriodConfig.DEFAULT,
 ) {
     if (!isEditMode) {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(Color(selectedColor))
-                    )
+                    Box(modifier = Modifier.size(16.dp).clip(CircleShape).background(Color(selectedColor)))
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = name.ifBlank { stringResource(R.string.name_placeholder) },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = if (isActive) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        color =
+                            if (isActive) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
                     )
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         if (code.isNotBlank()) {
@@ -142,20 +137,21 @@ fun SubjectBasicDetailsCard(
                                 text = code,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isActive) 1f else 0.6f)
+                                color =
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isActive) 1f else 0.6f),
                             )
                         }
                         Text(
                             text = periodLabel(semester = selectedSemester, type = periodConfig.type),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isActive) 1f else 0.6f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isActive) 1f else 0.6f),
                         )
                     }
 
                     if (showActiveToggle) {
                         Switch(
                             checked = isActive,
-                            onCheckedChange = onUpdateActive
+                            onCheckedChange = onUpdateActive,
                         )
                     }
                 }
@@ -185,7 +181,8 @@ fun SubjectBasicDetailsCard(
         if (selectedColor != 0) {
             val presetIndex = Subject.PRESET_COLORS.indexOf(selectedColor)
             if (presetIndex != -1) {
-                val targetIndex = if (!Subject.PRESET_COLORS.contains(selectedColor)) presetIndex + 2 else presetIndex + 1
+                val targetIndex =
+                    if (!Subject.PRESET_COLORS.contains(selectedColor)) presetIndex + 2 else presetIndex + 1
                 colorsListState.animateScrollToItem((targetIndex - 2).coerceAtLeast(0))
             }
         }
@@ -193,21 +190,21 @@ fun SubjectBasicDetailsCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AnimatedVisibility(
                     visible = localName.isNotBlank() || localCode.isNotBlank(),
                     enter = fadeIn() + expandHorizontally(),
                     exit = fadeOut() + shrinkHorizontally(),
-                    modifier = Modifier.weight(0.35f)
+                    modifier = Modifier.weight(0.35f),
                 ) {
                     OutlinedTextField(
                         value = localCode,
@@ -218,7 +215,7 @@ fun SubjectBasicDetailsCard(
                         label = { Text(stringResource(R.string.code_label)) },
                         placeholder = { Text(stringResource(R.string.code_placeholder)) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 OutlinedTextField(
@@ -230,7 +227,7 @@ fun SubjectBasicDetailsCard(
                     label = { Text(stringResource(R.string.name_label)) },
                     placeholder = { Text(stringResource(R.string.name_placeholder)) },
                     singleLine = true,
-                    modifier = Modifier.weight(if (localName.isNotBlank() || localCode.isNotBlank()) 0.65f else 1f)
+                    modifier = Modifier.weight(if (localName.isNotBlank() || localCode.isNotBlank()) 0.65f else 1f),
                 )
             }
 
@@ -238,7 +235,7 @@ fun SubjectBasicDetailsCard(
                 selectedSemester = selectedSemester,
                 onSemesterSelected = onUpdateSemester,
                 periodConfig = periodConfig,
-                minVisibleCount = maxOf(periodConfig.count, selectedSemester)
+                minVisibleCount = maxOf(periodConfig.count, selectedSemester),
             )
 
             if (showActiveToggle) {
@@ -247,31 +244,33 @@ fun SubjectBasicDetailsCard(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = if (isActive) Icons.Default.Check else Icons.Default.Close,
                             contentDescription = null,
-                            tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                            tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
                         )
                         Spacer(Modifier.width(12.dp))
                         Column {
                             Text(
                                 text = stringResource(if (isActive) R.string.active else R.string.inactive),
                                 style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
                             )
                             Text(
-                                text = if (isActive) stringResource(R.string.visible_in_schedule) else stringResource(R.string.hidden_from_schedule),
+                                text =
+                                    if (isActive) stringResource(R.string.visible_in_schedule)
+                                    else stringResource(R.string.hidden_from_schedule),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                     Switch(
                         checked = isActive,
-                        onCheckedChange = onUpdateActive
+                        onCheckedChange = onUpdateActive,
                     )
                 }
             }
@@ -279,12 +278,12 @@ fun SubjectBasicDetailsCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.color_badge_label),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -293,25 +292,23 @@ fun SubjectBasicDetailsCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 contentPadding = PaddingValues(horizontal = 2.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fadingEdges(colorsListState, horizontal = true)
+                modifier = Modifier.fillMaxWidth().fadingEdges(colorsListState, horizontal = true),
             ) {
                 item {
                     Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                            .clickable { showColorPicker = true },
-                        contentAlignment = Alignment.Center
+                        modifier =
+                            Modifier.size(38.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surface)
+                                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                .clickable { showColorPicker = true },
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Default.Palette,
                             contentDescription = stringResource(R.string.custom_color_picker_title),
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -319,19 +316,19 @@ fun SubjectBasicDetailsCard(
                 if (!Subject.PRESET_COLORS.contains(selectedColor)) {
                     item {
                         Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(Color(selectedColor))
-                                .border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                .clickable { showColorPicker = true },
-                            contentAlignment = Alignment.Center
+                            modifier =
+                                Modifier.size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(selectedColor))
+                                    .border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    .clickable { showColorPicker = true },
+                            contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = stringResource(R.string.custom_color_picker_title),
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
@@ -340,24 +337,24 @@ fun SubjectBasicDetailsCard(
                 items(Subject.PRESET_COLORS) { colorInt ->
                     val isSelected = selectedColor == colorInt
                     Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color(colorInt))
-                            .then(
-                                if (isSelected) {
-                                    Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                } else Modifier
-                            )
-                            .clickable { onUpdateColor(colorInt) },
-                        contentAlignment = Alignment.Center
+                        modifier =
+                            Modifier.size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color(colorInt))
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                                    } else Modifier
+                                )
+                                .clickable { onUpdateColor(colorInt) },
+                        contentAlignment = Alignment.Center,
                     ) {
                         if (isSelected) {
                             Icon(
                                 imageVector = Icons.Default.Check,
                                 contentDescription = "Selected",
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
@@ -373,7 +370,7 @@ fun SubjectBasicDetailsCard(
             onColorSelected = { color: Color ->
                 onUpdateColor(color.toArgb())
                 showColorPicker = false
-            }
+            },
         )
     }
 }
@@ -382,31 +379,29 @@ fun SubjectBasicDetailsCard(
 fun SubjectNotesAndFilesSummary(
     notesText: String,
     attachedFiles: List<AttachedFileItem>,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onClick() },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        modifier = Modifier.fillMaxWidth().clickable { onClick() },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.notes_and_files_summary_title),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 if (notesText.isBlank() && attachedFiles.isEmpty()) {
                     Text(
                         text = stringResource(R.string.notes_and_files_empty_hint),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -414,14 +409,34 @@ fun SubjectNotesAndFilesSummary(
                             AssistChip(
                                 onClick = {},
                                 label = { Text(stringResource(R.string.notes_and_files_summary_notes)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Note, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Note,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                },
                             )
                         }
                         if (attachedFiles.isNotEmpty()) {
                             AssistChip(
                                 onClick = {},
-                                label = { Text(pluralStringResource(R.plurals.notes_and_files_summary_files, attachedFiles.size, attachedFiles.size)) },
-                                leadingIcon = { Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                                label = {
+                                    Text(
+                                        pluralStringResource(
+                                            R.plurals.notes_and_files_summary_files,
+                                            attachedFiles.size,
+                                            attachedFiles.size,
+                                        )
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Default.AttachFile,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                },
                             )
                         }
                     }
@@ -430,7 +445,7 @@ fun SubjectNotesAndFilesSummary(
             Icon(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -447,25 +462,23 @@ fun NotesAndFilesBottomSheet(
     onDismiss: () -> Unit,
     onRenameAttachedFile: (String, String) -> Unit = { _, _ -> },
     attachmentMetadata: Map<String, AttachmentMetadata> = emptyMap(),
-    onOpenAttachedFile: suspend (AttachedFileItem) -> Unit = {}
+    onOpenAttachedFile: suspend (AttachedFileItem) -> Unit = {},
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
-    )
+    val sheetState =
+        rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets.ime) }
+        contentWindowInsets = { BottomSheetDefaults.modalWindowInsets.union(WindowInsets.ime) },
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .imePadding()
-                .padding(bottom = 48.dp)
+            modifier =
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(bottom = 48.dp)
         ) {
             SubjectNotesAndLinksCard(
                 notesText = notesText,
@@ -475,7 +488,7 @@ fun NotesAndFilesBottomSheet(
                 onAddFileClick = onAddFileClick,
                 onRenameAttachedFile = onRenameAttachedFile,
                 attachmentMetadata = attachmentMetadata,
-                onOpenAttachedFile = onOpenAttachedFile
+                onOpenAttachedFile = onOpenAttachedFile,
             )
         }
     }
@@ -490,27 +503,26 @@ fun SubjectNotesAndLinksCard(
     onAddFileClick: () -> Unit,
     onRenameAttachedFile: (String, String) -> Unit = { _, _ -> },
     attachmentMetadata: Map<String, AttachmentMetadata> = emptyMap(),
-    onOpenAttachedFile: suspend (AttachedFileItem) -> Unit = {}
+    onOpenAttachedFile: suspend (AttachedFileItem) -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
     var inFlightFileIds by remember { mutableStateOf(emptySet<String>()) }
     var renamingFile by remember { mutableStateOf<AttachedFileItem?>(null) }
     var renameNewName by remember { mutableStateOf("") }
-    var notesList by remember(notesText) {
-        mutableStateOf(if (notesText.isBlank()) listOf("") else notesText.split("\n\n"))
-    }
+    var notesList by
+        remember(notesText) {
+            mutableStateOf(if (notesText.isBlank()) listOf("") else notesText.split("\n\n"))
+        }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 text = stringResource(R.string.notes_and_attachments_header),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -523,28 +535,35 @@ fun SubjectNotesAndLinksCard(
                             notesList = newList
                             onUpdateNotesText(newList.joinToString("\n\n"))
                         },
-                        label = { Text(stringResource(R.string.subject_notes_label) + if (notesList.size > 1) " ${index + 1}" else "") },
+                        label = {
+                            Text(
+                                stringResource(R.string.subject_notes_label) +
+                                    if (notesList.size > 1) " ${index + 1}" else ""
+                            )
+                        },
                         placeholder = { Text(stringResource(R.string.subject_notes_placeholder)) },
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2,
                         trailingIcon = {
                             if (notesList.size > 1 || note.isNotBlank()) {
-                                IconButton(onClick = {
-                                    val newList = notesList.toMutableList()
-                                    newList.removeAt(index)
-                                    if (newList.isEmpty()) newList.add("")
-                                    notesList = newList
-                                    onUpdateNotesText(newList.joinToString("\n\n"))
-                                }) {
+                                IconButton(
+                                    onClick = {
+                                        val newList = notesList.toMutableList()
+                                        newList.removeAt(index)
+                                        if (newList.isEmpty()) newList.add("")
+                                        notesList = newList
+                                        onUpdateNotesText(newList.joinToString("\n\n"))
+                                    }
+                                ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
                                         contentDescription = stringResource(R.string.delete_selected_confirm),
                                         tint = MaterialTheme.colorScheme.error,
-                                        modifier = Modifier.size(20.dp)
+                                        modifier = Modifier.size(20.dp),
                                     )
                                 }
                             }
-                        }
+                        },
                     )
                 }
 
@@ -555,7 +574,7 @@ fun SubjectNotesAndLinksCard(
                         notesList = newList
                         onUpdateNotesText(newList.joinToString("\n\n"))
                     },
-                    modifier = Modifier.align(Alignment.Start)
+                    modifier = Modifier.align(Alignment.Start),
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
@@ -568,12 +587,12 @@ fun SubjectNotesAndLinksCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = stringResource(R.string.linked_files_label, attachedFiles.size),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
                 )
                 TextButton(onClick = onAddFileClick) {
                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -592,7 +611,7 @@ fun SubjectNotesAndLinksCard(
                             onValueChange = { renameNewName = it },
                             label = { Text(stringResource(R.string.file_name_label)) },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         )
                     },
                     confirmButton = {
@@ -605,7 +624,7 @@ fun SubjectNotesAndLinksCard(
                                 }
                                 renamingFile = null
                             },
-                            enabled = renameNewName.isNotBlank()
+                            enabled = renameNewName.isNotBlank(),
                         ) {
                             Text(stringResource(R.string.rename_button))
                         }
@@ -614,7 +633,7 @@ fun SubjectNotesAndLinksCard(
                         TextButton(onClick = { renamingFile = null }) {
                             Text(stringResource(R.string.cancel))
                         }
-                    }
+                    },
                 )
             }
 
@@ -626,29 +645,27 @@ fun SubjectNotesAndLinksCard(
                         val isAccessible = metadata.isAccessible
                         val isOpening = file.id in inFlightFileIds
                         val sizeFormatted = remember(file.fileSizeBytes) { formatFileSize(file.fileSizeBytes) }
-                        val subtitleText = if (isAccessible) {
-                            listOfNotNull(file.fileType.ifBlank { null }, sizeFormatted).joinToString(" • ")
-                        } else {
-                            stringResource(R.string.file_not_found_message)
-                        }
+                        val subtitleText =
+                            if (isAccessible) {
+                                listOfNotNull(file.fileType.ifBlank { null }, sizeFormatted).joinToString(" • ")
+                            } else {
+                                stringResource(R.string.file_not_found_message)
+                            }
 
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable(enabled = !isOpening) {
+                                    modifier =
+                                        Modifier.weight(1f).clickable(enabled = !isOpening) {
                                             if (file.id !in inFlightFileIds) {
                                                 inFlightFileIds = inFlightFileIds + file.id
                                                 coroutineScope.launch {
@@ -659,23 +676,25 @@ fun SubjectNotesAndLinksCard(
                                                     }
                                                 }
                                             }
-                                        }
+                                        },
                                 ) {
                                     if (isImage && isAccessible) {
                                         AsyncImage(
                                             model = file.uriString,
                                             contentDescription = null,
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(RoundedCornerShape(8.dp)),
-                                            contentScale = ContentScale.Crop
+                                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(8.dp)),
+                                            contentScale = ContentScale.Crop,
                                         )
                                     } else {
                                         Icon(
-                                            imageVector = if (isAccessible) Icons.Default.AttachFile else Icons.Default.FilePresent,
+                                            imageVector =
+                                                if (isAccessible) Icons.Default.AttachFile
+                                                else Icons.Default.FilePresent,
                                             contentDescription = null,
-                                            tint = if (isAccessible) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(24.dp)
+                                            tint =
+                                                if (isAccessible) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(24.dp),
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
@@ -686,12 +705,16 @@ fun SubjectNotesAndLinksCard(
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
-                                            color = if (isAccessible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error
+                                            color =
+                                                if (isAccessible) MaterialTheme.colorScheme.onSurface
+                                                else MaterialTheme.colorScheme.error,
                                         )
                                         Text(
                                             text = subtitleText,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (isAccessible) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+                                            color =
+                                                if (isAccessible) MaterialTheme.colorScheme.onSurfaceVariant
+                                                else MaterialTheme.colorScheme.error,
                                         )
                                     }
                                 }
@@ -703,25 +726,25 @@ fun SubjectNotesAndLinksCard(
                                                 renameNewName = file.name
                                                 renamingFile = file
                                             },
-                                            modifier = Modifier.size(32.dp)
+                                            modifier = Modifier.size(32.dp),
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Edit,
                                                 contentDescription = stringResource(R.string.rename_button),
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(18.dp),
                                             )
                                         }
                                     }
                                     IconButton(
                                         onClick = { onRemoveAttachedFile(file.id) },
-                                        modifier = Modifier.size(32.dp)
+                                        modifier = Modifier.size(32.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Close,
                                             contentDescription = stringResource(R.string.delete_subject_confirm),
                                             tint = MaterialTheme.colorScheme.error,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(18.dp),
                                         )
                                     }
                                 }
@@ -734,7 +757,7 @@ fun SubjectNotesAndLinksCard(
                     text = stringResource(R.string.notes_and_files_empty_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 4.dp)
+                    modifier = Modifier.padding(vertical = 4.dp),
                 )
             }
         }

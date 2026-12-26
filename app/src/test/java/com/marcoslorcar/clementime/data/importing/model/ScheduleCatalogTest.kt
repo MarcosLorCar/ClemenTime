@@ -6,11 +6,15 @@ import org.junit.Test
 
 class ScheduleCatalogTest {
 
-    private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     @Test
     fun `test deserializes 3-level hierarchical catalog schema v2`() {
-        val jsonString = """
+        val jsonString =
+            """
             {
               "version": 2,
               "universities": [
@@ -46,7 +50,8 @@ class ScheduleCatalogTest {
                 }
               ]
             }
-        """.trimIndent()
+            """
+                .trimIndent()
 
         val catalog = json.decodeFromString<ScheduleCatalog>(jsonString)
 
@@ -81,28 +86,32 @@ class ScheduleCatalogTest {
 
     @Test
     fun `test serializes catalog schema v2 roundtrip`() {
-        val original = ScheduleCatalog(
-            version = 2,
-            universities = listOf(
-                UniversityCatalogEntry(
-                    id = "uclm",
-                    name = "UCLM",
-                    faculties = listOf(
-                        FacultyCatalogEntry(
-                            id = "derecho",
-                            name = "Facultad de Derecho",
-                            terms = listOf(
-                                TermCatalogEntry(
-                                    id = "1C",
-                                    name = "1º Cuatrimestre",
-                                    path = "derecho/1C.json"
-                                )
-                            )
+        val original =
+            ScheduleCatalog(
+                version = 2,
+                universities =
+                    listOf(
+                        UniversityCatalogEntry(
+                            id = "uclm",
+                            name = "UCLM",
+                            faculties =
+                                listOf(
+                                    FacultyCatalogEntry(
+                                        id = "derecho",
+                                        name = "Facultad de Derecho",
+                                        terms =
+                                            listOf(
+                                                TermCatalogEntry(
+                                                    id = "1C",
+                                                    name = "1º Cuatrimestre",
+                                                    path = "derecho/1C.json",
+                                                )
+                                            ),
+                                    )
+                                ),
                         )
-                    )
-                )
+                    ),
             )
-        )
 
         val encoded = json.encodeToString(ScheduleCatalog.serializer(), original)
         val decoded = json.decodeFromString<ScheduleCatalog>(encoded)

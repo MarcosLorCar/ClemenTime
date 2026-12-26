@@ -7,12 +7,12 @@ import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
 import com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot
+import java.time.DayOfWeek
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.DayOfWeek
-import java.time.LocalTime
 
 class JsonScheduleParserTest {
 
@@ -20,7 +20,8 @@ class JsonScheduleParserTest {
 
     @Test
     fun parseJson_flatArrayJson_parsesCorrectly() {
-        val flatJson = """
+        val flatJson =
+            """
             [
               {
                 "grupo": "1A",
@@ -49,7 +50,8 @@ class JsonScheduleParserTest {
                 "grupo_practicas": "Lab-A1/A2"
               }
             ]
-        """.trimIndent()
+            """
+                .trimIndent()
 
         val result = parser.parseJson(flatJson)
         assertTrue(result.isSuccess)
@@ -80,7 +82,8 @@ class JsonScheduleParserTest {
 
     @Test
     fun parseJson_secondSemesterFlatArray_infersSemesterAndTitle() {
-        val flatJson = """
+        val flatJson =
+            """
             [
               {
                 "grupo": "2A",
@@ -92,7 +95,8 @@ class JsonScheduleParserTest {
                 "tipo": "teoría"
               }
             ]
-        """.trimIndent()
+            """
+                .trimIndent()
 
         val result = parser.parseJson(flatJson)
         assertTrue(result.isSuccess)
@@ -117,25 +121,27 @@ class JsonScheduleParserTest {
 
     @Test
     fun exportToJson_roundTripPreservesSubjectNameAndEndTime() {
-        val subject = Subject(
-            id = 1L,
-            code = "FP1",
-            name = "Universidad de Mayores",
-            color = 0xFF4CAF50.toInt(),
-            courseGroup = "1º A",
-            isActive = true,
-            semester = 1
-        )
-        val slot = ClassSlot(
-            id = 1L,
-            subjectId = 1L,
-            dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(8, 30),
-            endTime = LocalTime.of(9, 50),
-            classroom = "A1.1",
-            professor = "Jesus Serrano",
-            entryType = EntryType.THEORY
-        )
+        val subject =
+            Subject(
+                id = 1L,
+                code = "FP1",
+                name = "Universidad de Mayores",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1º A",
+                isActive = true,
+                semester = 1,
+            )
+        val slot =
+            ClassSlot(
+                id = 1L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(8, 30),
+                endTime = LocalTime.of(9, 50),
+                classroom = "A1.1",
+                professor = "Jesus Serrano",
+                entryType = EntryType.THEORY,
+            )
 
         val exported = parser.exportToJson(listOf(SubjectWithSlots(subject, listOf(slot))))
         assertTrue(exported.trim().startsWith("["))
@@ -154,7 +160,8 @@ class JsonScheduleParserTest {
 
     @Test
     fun parseJson_globalEvents_deduplicatesSlots() {
-        val flatJson = """
+        val flatJson =
+            """
             [
               {
                 "grupo": "1A",
@@ -201,7 +208,8 @@ class JsonScheduleParserTest {
                 "profesor": "ESI"
               }
             ]
-        """.trimIndent()
+            """
+                .trimIndent()
 
         val result = parser.parseJson(flatJson)
         assertTrue(result.isSuccess)
@@ -232,19 +240,28 @@ class JsonScheduleParserTest {
 
             val pruebas = schema.subjects.find { it.name == "Pruebas de Progreso" }
             if (pruebas != null) {
-                assertEquals("Expected exactly 2 slots for Pruebas de Progreso in ${file.name}", 2, pruebas.theorySlots.size)
+                assertEquals(
+                    "Expected exactly 2 slots for Pruebas de Progreso in ${file.name}",
+                    2,
+                    pruebas.theorySlots.size,
+                )
             }
 
             val conferencias = schema.subjects.find { it.name == "Conferencias" }
             if (conferencias != null) {
-                assertEquals("Expected exactly 1 slot for Conferencias in ${file.name}", 1, conferencias.theorySlots.size)
+                assertEquals(
+                    "Expected exactly 1 slot for Conferencias in ${file.name}",
+                    1,
+                    conferencias.theorySlots.size,
+                )
             }
         }
     }
 
     @Test
     fun parseJson_trimesterAndJsonNamesAliases_parseCorrectly() {
-        val jsonStr = """
+        val jsonStr =
+            """
             [
               {
                 "grupo": "1A",
@@ -257,7 +274,8 @@ class JsonScheduleParserTest {
                 "tipo": "teoría"
               }
             ]
-        """.trimIndent()
+            """
+                .trimIndent()
 
         val result = parser.parseJson(jsonStr)
         assertTrue(result.isSuccess)
@@ -271,31 +289,36 @@ class JsonScheduleParserTest {
 
     @Test
     fun exportToJson_multiPeriodRoundTrip_preservesAllPeriods() {
-        val s1 = Subject(
-            id = 1L,
-            code = "T1",
-            name = "Term One Subject",
-            color = 0xFF4CAF50.toInt(),
-            courseGroup = "1º A",
-            isActive = true,
-            semester = 1
-        )
-        val s3 = Subject(
-            id = 2L,
-            code = "T3",
-            name = "Term Three Subject",
-            color = 0xFF2196F3.toInt(),
-            courseGroup = "1º A",
-            isActive = true,
-            semester = 3
-        )
-        val slot1 = ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 30), entryType = EntryType.THEORY)
-        val slot3 = ClassSlot(2L, 2L, DayOfWeek.FRIDAY, LocalTime.of(11, 0), LocalTime.of(12, 30), entryType = EntryType.THEORY)
+        val s1 =
+            Subject(
+                id = 1L,
+                code = "T1",
+                name = "Term One Subject",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1º A",
+                isActive = true,
+                semester = 1,
+            )
+        val s3 =
+            Subject(
+                id = 2L,
+                code = "T3",
+                name = "Term Three Subject",
+                color = 0xFF2196F3.toInt(),
+                courseGroup = "1º A",
+                isActive = true,
+                semester = 3,
+            )
+        val slot1 =
+            ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 30), entryType = EntryType.THEORY)
+        val slot3 =
+            ClassSlot(2L, 2L, DayOfWeek.FRIDAY, LocalTime.of(11, 0), LocalTime.of(12, 30), entryType = EntryType.THEORY)
 
-        val exported = parser.exportToJson(
-            subjectsWithSlots = listOf(SubjectWithSlots(s1, listOf(slot1)), SubjectWithSlots(s3, listOf(slot3))),
-            periodType = PeriodType.TRIMESTERS
-        )
+        val exported =
+            parser.exportToJson(
+                subjectsWithSlots = listOf(SubjectWithSlots(s1, listOf(slot1)), SubjectWithSlots(s3, listOf(slot3))),
+                periodType = PeriodType.TRIMESTERS,
+            )
         assertTrue(exported.contains(""""cuatrimestre": "1T${'"'}"""))
         assertTrue(exported.contains(""""cuatrimestre": "3T${'"'}"""))
 
@@ -308,27 +331,38 @@ class JsonScheduleParserTest {
 
     @Test
     fun exportToJson_customPeriodType_formatsCustomTermCodes() {
-        val s5 = Subject(
-            id = 5L,
-            code = "C5",
-            name = "Custom Period 5",
-            color = 0xFF4CAF50.toInt(),
-            courseGroup = "1º A",
-            isActive = true,
-            semester = 5
-        )
-        val slot5 = ClassSlot(5L, 5L, DayOfWeek.TUESDAY, LocalTime.of(10, 0), LocalTime.of(11, 30), entryType = EntryType.THEORY)
+        val s5 =
+            Subject(
+                id = 5L,
+                code = "C5",
+                name = "Custom Period 5",
+                color = 0xFF4CAF50.toInt(),
+                courseGroup = "1º A",
+                isActive = true,
+                semester = 5,
+            )
+        val slot5 =
+            ClassSlot(
+                5L,
+                5L,
+                DayOfWeek.TUESDAY,
+                LocalTime.of(10, 0),
+                LocalTime.of(11, 30),
+                entryType = EntryType.THEORY,
+            )
 
-        val exported = parser.exportToJson(
-            subjectsWithSlots = listOf(SubjectWithSlots(s5, listOf(slot5))),
-            periodType = PeriodType.CUSTOM
-        )
+        val exported =
+            parser.exportToJson(
+                subjectsWithSlots = listOf(SubjectWithSlots(s5, listOf(slot5))),
+                periodType = PeriodType.CUSTOM,
+            )
         assertTrue(exported.contains(""""cuatrimestre": "5P${'"'}"""))
     }
 
     @Test
     fun parseJson_esiiLabFreeGroupsAndYearCommonSubject_parsesCleanly() {
-        val esiiJson = """
+        val esiiJson =
+            """
             [
               {
                 "grupo": "1º I (Bilingüe)",
@@ -373,7 +407,8 @@ class JsonScheduleParserTest {
                 "grupo_practicas": ""
               }
             ]
-        """.trimIndent()
+            """
+                .trimIndent()
 
         val schema = parser.parseJson(esiiJson).getOrThrow()
         assertEquals(3, schema.years.size)
@@ -399,56 +434,61 @@ class JsonScheduleParserTest {
 
     @Test
     fun toClassSlots_mapsTheoryThenLabVariantsWithOverridesAndSequentialIds() {
-        val subject = JsonSubject(
-            code = "SO",
-            name = "Sistemas Operativos",
-            theorySlots = listOf(
-                JsonTimeSlot(
-                    dayOfWeek = "MONDAY",
-                    startTime = "09:00",
-                    endTime = "10:30",
-                    classroom = "A1.1",
-                    entryType = "THEORY",
-                    professor = "Prof A"
-                ),
-                JsonTimeSlot(
-                    dayOfWeek = "WEDNESDAY",
-                    startTime = "11:00",
-                    endTime = "12:30",
-                    classroom = "A1.2",
-                    entryType = "THEORY",
-                    professor = "Prof B"
-                )
-            ),
-            labVariants = linkedMapOf(
-                "Lab-A1" to listOf(
-                    JsonTimeSlot(
-                        dayOfWeek = "TUESDAY",
-                        startTime = "15:00",
-                        endTime = "17:00",
-                        classroom = "L1",
-                        groupName = "IgnoredGroup",
-                        entryType = ""
+        val subject =
+            JsonSubject(
+                code = "SO",
+                name = "Sistemas Operativos",
+                theorySlots =
+                    listOf(
+                        JsonTimeSlot(
+                            dayOfWeek = "MONDAY",
+                            startTime = "09:00",
+                            endTime = "10:30",
+                            classroom = "A1.1",
+                            entryType = "THEORY",
+                            professor = "Prof A",
+                        ),
+                        JsonTimeSlot(
+                            dayOfWeek = "WEDNESDAY",
+                            startTime = "11:00",
+                            endTime = "12:30",
+                            classroom = "A1.2",
+                            entryType = "THEORY",
+                            professor = "Prof B",
+                        ),
                     ),
-                    JsonTimeSlot(
-                        dayOfWeek = "THURSDAY",
-                        startTime = "15:00",
-                        endTime = "17:00",
-                        classroom = "L2",
-                        entryType = "THEORY"
-                    )
-                ),
-                "Lab-A2" to listOf(
-                    JsonTimeSlot(
-                        dayOfWeek = "FRIDAY",
-                        startTime = "10:00",
-                        endTime = "12:00",
-                        classroom = "L3",
-                        entryType = "LAB"
-                    )
-                )
+                labVariants =
+                    linkedMapOf(
+                        "Lab-A1" to
+                            listOf(
+                                JsonTimeSlot(
+                                    dayOfWeek = "TUESDAY",
+                                    startTime = "15:00",
+                                    endTime = "17:00",
+                                    classroom = "L1",
+                                    groupName = "IgnoredGroup",
+                                    entryType = "",
+                                ),
+                                JsonTimeSlot(
+                                    dayOfWeek = "THURSDAY",
+                                    startTime = "15:00",
+                                    endTime = "17:00",
+                                    classroom = "L2",
+                                    entryType = "THEORY",
+                                ),
+                            ),
+                        "Lab-A2" to
+                            listOf(
+                                JsonTimeSlot(
+                                    dayOfWeek = "FRIDAY",
+                                    startTime = "10:00",
+                                    endTime = "12:00",
+                                    classroom = "L3",
+                                    entryType = "LAB",
+                                )
+                            ),
+                    ),
             )
-        )
 
         var nextId = 10L
         val slots = with(parser) { subject.toClassSlots(subjectId = 42L) { nextId++ } }
@@ -481,18 +521,16 @@ class JsonScheduleParserTest {
 
     @Test
     fun toClassSlots_defaultArguments_assignZeroIds() {
-        val subject = JsonSubject(
-            code = "BD",
-            name = "Bases de Datos",
-            theorySlots = listOf(
-                JsonTimeSlot(dayOfWeek = "MONDAY", startTime = "08:30", endTime = "10:00")
-            ),
-            labVariants = mapOf(
-                "Lab-1" to listOf(
-                    JsonTimeSlot(dayOfWeek = "TUESDAY", startTime = "10:30", endTime = "12:00")
-                )
+        val subject =
+            JsonSubject(
+                code = "BD",
+                name = "Bases de Datos",
+                theorySlots = listOf(JsonTimeSlot(dayOfWeek = "MONDAY", startTime = "08:30", endTime = "10:00")),
+                labVariants =
+                    mapOf(
+                        "Lab-1" to listOf(JsonTimeSlot(dayOfWeek = "TUESDAY", startTime = "10:30", endTime = "12:00"))
+                    ),
             )
-        )
 
         val slots = with(parser) { subject.toClassSlots() }
 
@@ -506,11 +544,12 @@ class JsonScheduleParserTest {
     @Test
     fun toClassSlots_emptySlotsAndVariants_returnsEmptyWithoutAdvancingId() {
         val emptySubject = JsonSubject(code = "EMPTY", name = "Empty Subject")
-        val emptyVariantSubject = JsonSubject(
-            code = "EMPTY_VAR",
-            name = "Empty Variant Subject",
-            labVariants = mapOf("Lab-1" to emptyList())
-        )
+        val emptyVariantSubject =
+            JsonSubject(
+                code = "EMPTY_VAR",
+                name = "Empty Variant Subject",
+                labVariants = mapOf("Lab-1" to emptyList()),
+            )
 
         var counter = 1L
         val emptyResult = with(parser) { emptySubject.toClassSlots(subjectId = 7L) { counter++ } }

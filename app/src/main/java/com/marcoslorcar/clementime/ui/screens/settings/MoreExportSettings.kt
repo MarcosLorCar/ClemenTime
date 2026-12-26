@@ -49,33 +49,32 @@ internal fun MoreExportSettings(periodConfig: PeriodConfig, actions: MoreActions
     var icsBoundaries by remember { mutableStateOf<List<LocalDate>>(emptyList()) }
     val totalIcsSteps = periodConfig.count + 1
 
-    val exportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            actions.onExportData(context, uri) { status ->
-                when (status) {
-                    is ExportStatus.Success -> Toast.makeText(context, status.message, Toast.LENGTH_SHORT).show()
-                    is ExportStatus.Error -> Toast.makeText(context, status.error, Toast.LENGTH_SHORT).show()
-                    else -> {}
+    val exportLauncher =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.CreateDocument("application/json")) { uri
+            ->
+            if (uri != null) {
+                actions.onExportData(context, uri) { status ->
+                    when (status) {
+                        is ExportStatus.Success -> Toast.makeText(context, status.message, Toast.LENGTH_SHORT).show()
+                        is ExportStatus.Error -> Toast.makeText(context, status.error, Toast.LENGTH_SHORT).show()
+                        else -> {}
+                    }
                 }
             }
         }
-    }
 
-    val icsExportLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/calendar")
-    ) { uri ->
-        if (uri != null && icsBoundaries.size == totalIcsSteps) {
-            actions.onExportIcsBoundaries(context, uri, icsBoundaries) { status ->
-                when (status) {
-                    is ExportStatus.Success -> Toast.makeText(context, status.message, Toast.LENGTH_SHORT).show()
-                    is ExportStatus.Error -> Toast.makeText(context, status.error, Toast.LENGTH_SHORT).show()
-                    else -> {}
+    val icsExportLauncher =
+        rememberLauncherForActivityResult(contract = ActivityResultContracts.CreateDocument("text/calendar")) { uri ->
+            if (uri != null && icsBoundaries.size == totalIcsSteps) {
+                actions.onExportIcsBoundaries(context, uri, icsBoundaries) { status ->
+                    when (status) {
+                        is ExportStatus.Success -> Toast.makeText(context, status.message, Toast.LENGTH_SHORT).show()
+                        is ExportStatus.Error -> Toast.makeText(context, status.error, Toast.LENGTH_SHORT).show()
+                        else -> {}
+                    }
                 }
             }
         }
-    }
 
     if (icsExportStep > 0) {
         key(icsExportStep) {
@@ -102,19 +101,24 @@ internal fun MoreExportSettings(periodConfig: PeriodConfig, actions: MoreActions
                                 }
                             }
                         },
-                        enabled = datePickerState.selectedDateMillis != null
+                        enabled = datePickerState.selectedDateMillis != null,
                     ) {
-                        Text(if (icsExportStep < totalIcsSteps) stringResource(R.string.onboarding_next) else stringResource(R.string.save_button))
+                        Text(
+                            if (icsExportStep < totalIcsSteps) stringResource(R.string.onboarding_next)
+                            else stringResource(R.string.save_button)
+                        )
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = {
-                        icsExportStep = 0
-                        icsBoundaries = emptyList()
-                    }) {
+                    TextButton(
+                        onClick = {
+                            icsExportStep = 0
+                            icsBoundaries = emptyList()
+                        }
+                    ) {
                         Text(stringResource(R.string.cancel))
                     }
-                }
+                },
             ) {
                 DatePicker(
                     state = datePickerState,
@@ -122,39 +126,45 @@ internal fun MoreExportSettings(periodConfig: PeriodConfig, actions: MoreActions
                         AnimatedContent(
                             targetState = icsExportStep,
                             transitionSpec = {
-                                (fadeIn() + slideInVertically { it }).togetherWith(fadeOut() + slideOutVertically { -it })
+                                (fadeIn() + slideInVertically { it }).togetherWith(
+                                    fadeOut() + slideOutVertically { -it }
+                                )
                             },
-                            label = "icsStepAnimation"
+                            label = "icsStepAnimation",
                         ) { step ->
                             if (step <= 0) return@AnimatedContent
                             Column(
-                                modifier = Modifier
-                                    .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp)
-                                    .fillMaxWidth()
+                                modifier =
+                                    Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp)
+                                        .fillMaxWidth()
                             ) {
                                 Text(
-                                    text = stringResource(R.string.export_ics_step_indicator, step, totalIcsSteps).uppercase(),
+                                    text =
+                                        stringResource(R.string.export_ics_step_indicator, step, totalIcsSteps)
+                                            .uppercase(),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
                                 )
-                                val titleText = when {
-                                    step == 1 -> stringResource(R.string.export_ics_step_course_start)
-                                    step >= totalIcsSteps -> stringResource(R.string.export_ics_step_course_end)
-                                    else -> stringResource(
-                                        R.string.export_ics_step_period_start,
-                                        periodLabel(semester = step, type = periodConfig.type)
-                                    )
-                                }
+                                val titleText =
+                                    when {
+                                        step == 1 -> stringResource(R.string.export_ics_step_course_start)
+                                        step >= totalIcsSteps -> stringResource(R.string.export_ics_step_course_end)
+                                        else ->
+                                            stringResource(
+                                                R.string.export_ics_step_period_start,
+                                                periodLabel(semester = step, type = periodConfig.type),
+                                            )
+                                    }
                                 Text(
                                     text = titleText,
                                     style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Black
+                                    fontWeight = FontWeight.Black,
                                 )
                             }
                         }
                     },
-                    showModeToggle = false
+                    showModeToggle = false,
                 )
             }
         }
@@ -164,14 +174,14 @@ internal fun MoreExportSettings(periodConfig: PeriodConfig, actions: MoreActions
         text = stringResource(R.string.data_storage_header),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.secondary,
-        modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+        modifier = Modifier.padding(top = 8.dp, start = 4.dp),
     )
 
     SettingItem(
         icon = Icons.Default.SaveAlt,
         title = stringResource(R.string.export_backup_setting_title),
         subtitle = stringResource(R.string.export_backup_desc),
-        onClick = { exportLauncher.launch("ClemenTime_Backup_${System.currentTimeMillis()}.json") }
+        onClick = { exportLauncher.launch("ClemenTime_Backup_${System.currentTimeMillis()}.json") },
     )
 
     SettingItem(
@@ -181,6 +191,6 @@ internal fun MoreExportSettings(periodConfig: PeriodConfig, actions: MoreActions
         onClick = {
             icsBoundaries = emptyList()
             icsExportStep = 1
-        }
+        },
     )
 }

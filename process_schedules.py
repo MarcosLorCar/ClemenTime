@@ -73,7 +73,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--all", action="store_true", help="Process every registered faculty in one publication batch.")
     parser.add_argument("file", nargs="?", type=Path, help="Local source file (positional alias for --fixture).")
     parser.add_argument("--fixture", type=Path, help="Reprocess a local source file offline.")
-    parser.add_argument("--dist-dir", type=Path, default=root / "schedules" / "dist", help="Directory for public output.")
+    parser.add_argument(
+        "--dist-dir", type=Path, default=root / "schedules" / "dist", help="Directory for public output."
+    )
     parser.add_argument("--strict", action="store_true", help="Fail on unresolved mappings without prompting.")
     parser.add_argument("--sync", action="store_true", help="Check remote sources before processing.")
     parser.add_argument("--check-esi", action="store_true", help="Legacy alias for --faculty uclm/esi --sync.")
@@ -176,7 +178,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[Warning] {outcome.key}: {warning}", file=sys.stderr)
 
     if result.written_files:
-        shared_indexes = sorted(path for path in result.written_files if path in {"schedules_catalog.json", "schedules_index.json"})
+        shared_indexes = sorted(
+            path for path in result.written_files if path in {"schedules_catalog.json", "schedules_index.json"}
+        )
         if shared_indexes:
             print(f"[Indexes] Updated: {', '.join(shared_indexes)}")
 

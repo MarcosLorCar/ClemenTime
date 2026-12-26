@@ -17,6 +17,9 @@ import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.LocalDate
+import java.time.LocalTime
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,9 +31,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalTime
-import javax.inject.Inject
 
 data class ScheduleUiState(
     val isLoading: Boolean = true,
@@ -49,34 +49,34 @@ data class ScheduleUiState(
     val hasSeenOptimizerTooltip: Boolean = false,
     val showAutoChangeTooltip: Boolean = false,
     val dayStartTime: LocalTime = LocalTime.of(8, 30),
-    val dayEndTime: LocalTime = LocalTime.of(21, 30)
+    val dayEndTime: LocalTime = LocalTime.of(21, 30),
 )
 
 private data class SchedulePeriodState(
     val selectedSemester: Int,
     val config: PeriodConfig,
     val wasAutoChanged: Boolean,
-    val hasManuallyChanged: Boolean
+    val hasManuallyChanged: Boolean,
 )
 
 private data class ScheduleControls(
     val selectedTab: ScheduleTab,
     val isSwitcherVisible: Boolean,
     val onboardingTooltipsEnabled: Boolean,
-    val hasSeenOptimizerTooltip: Boolean
+    val hasSeenOptimizerTooltip: Boolean,
 )
 
 private data class FilteredSemesterSchedule(
     val semester: Int,
     val subjectsWithSlots: List<SubjectWithSlots>,
-    val hasOverlaps: Boolean
+    val hasOverlaps: Boolean,
 )
 
 private data class ActiveScheduleState(
     val semester: Int,
     val subjectsWithSlots: List<SubjectWithSlots>,
     val hasOverlaps: Boolean,
-    val effectiveHours: ScheduleHours
+    val effectiveHours: ScheduleHours,
 )
 
 private data class ScheduleDataState(
@@ -86,14 +86,16 @@ private data class ScheduleDataState(
     val hasOverlaps: Boolean,
     val hasAnySubjects: Boolean,
     val showAutoChangeTooltip: Boolean,
-    val effectiveHours: ScheduleHours
+    val effectiveHours: ScheduleHours,
 )
 
 @HiltViewModel
-class ScheduleViewModel @Inject constructor(
+class ScheduleViewModel
+@Inject
+constructor(
     private val scheduleDao: ScheduleDao,
     private val settingsRepository: SettingsRepository,
-    @param:ApplicationContext private val context: Context? = null
+    @param:ApplicationContext private val context: Context? = null,
 ) : ViewModel() {
 
     // Opens on today. A "view in schedule" request no longer arrives here at all - it travels as
@@ -107,30 +109,34 @@ class ScheduleViewModel @Inject constructor(
     private val _selectedTab = MutableStateFlow(initialTab)
     private val _isSemesterSwitcherVisible = MutableStateFlow(false)
 
-    private val controls = combine(
-        _selectedTab,
-        _isSemesterSwitcherVisible,
-        settingsRepository.onboardingTooltipsEnabledFlow,
-        settingsRepository.hasSeenOptimizerTooltipFlow,
-        ::ScheduleControls
-    )
+    private val controls =
+        combine(
+            _selectedTab,
+            _isSemesterSwitcherVisible,
+            settingsRepository.onboardingTooltipsEnabledFlow,
+            settingsRepository.hasSeenOptimizerTooltipFlow,
+            ::ScheduleControls,
+        )
 
-    private val period = combine(
-        settingsRepository.currentSemesterFlow,
-        settingsRepository.periodConfigFlow,
-        settingsRepository.wasSemesterAutoChangedFlow,
-        settingsRepository.hasManuallyChangedSemesterFlow,
-        ::SchedulePeriodState
-    )
+    private val period =
+        combine(
+            settingsRepository.currentSemesterFlow,
+            settingsRepository.periodConfigFlow,
+            settingsRepository.wasSemesterAutoChangedFlow,
+            settingsRepository.hasManuallyChangedSemesterFlow,
+            ::SchedulePeriodState,
+        )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val activeSemesterSubjects = period
-        .map { it.selectedSemester.coerceIn(1, it.config.count) }
-        .distinctUntilChanged()
-        .flatMapLatest { semester ->
-            scheduleDao.getActiveSubjectsWithSlotsBySemester(semester)
-                .map { semesterSubjects -> semester to semesterSubjects }
-        }
+    private val activeSemesterSubjects =
+        period
+            .map { it.selectedSemester.coerceIn(1, it.config.count) }
+            .distinctUntilChanged()
+            .flatMapLatest { semester ->
+                scheduleDao.getActiveSubjectsWithSlotsBySemester(semester).map { semesterSubjects ->
+                    semester to semesterSubjects
+                }
+            }
 
     private val filteredSemesterSchedule = activeSemesterSubjects.map { (semester, semesterSubjects) ->
         val filteredSubjects = semesterSubjects.map { sWithSlots ->
@@ -139,79 +145,86 @@ class ScheduleViewModel @Inject constructor(
         FilteredSemesterSchedule(
             semester = semester,
             subjectsWithSlots = filteredSubjects,
-            hasOverlaps = detectAnyOverlap(filteredSubjects)
+            hasOverlaps = detectAnyOverlap(filteredSubjects),
         )
     }
 
-    private val activeSchedule = combine(
-        filteredSemesterSchedule,
-        settingsRepository.scheduleHours()
-    ) { filtered, hours ->
-        ActiveScheduleState(
-            semester = filtered.semester,
-            subjectsWithSlots = filtered.subjectsWithSlots,
-            hasOverlaps = filtered.hasOverlaps,
-            effectiveHours = hours.accommodating(filtered.subjectsWithSlots.flatMap { it.slots })
-        )
-    }
-
-    private val scheduleData = combine(
-        activeSchedule,
-        scheduleDao.observeSubjectSemesters().distinctUntilChanged(),
-        period
-    ) { active, subjectSemesters, period ->
-        val effectiveSemester = period.selectedSemester.coerceIn(1, period.config.count)
-        // Drop the transient emission while flatMapLatest is still loading the newly selected semester.
-        if (active.semester != effectiveSemester) {
-            null
-        } else {
-            val hasSubjectsInOtherSemesters = period.config.count > 1 && subjectSemesters.any {
-                it in 1..period.config.count && it != effectiveSemester
-            }
-            val showAutoChangeTooltip = period.config.count > 1 && (
-                period.wasAutoChanged || (hasSubjectsInOtherSemesters && !period.hasManuallyChanged)
-            )
-            ScheduleDataState(
-                effectiveSemester = effectiveSemester,
-                periodConfig = period.config,
-                subjectsWithSlots = active.subjectsWithSlots,
-                hasOverlaps = active.hasOverlaps,
-                hasAnySubjects = subjectSemesters.isNotEmpty(),
-                showAutoChangeTooltip = showAutoChangeTooltip,
-                effectiveHours = active.effectiveHours
+    private val activeSchedule =
+        combine(
+            filteredSemesterSchedule,
+            settingsRepository.scheduleHours(),
+        ) { filtered, hours ->
+            ActiveScheduleState(
+                semester = filtered.semester,
+                subjectsWithSlots = filtered.subjectsWithSlots,
+                hasOverlaps = filtered.hasOverlaps,
+                effectiveHours = hours.accommodating(filtered.subjectsWithSlots.flatMap { it.slots }),
             )
         }
-    }.filterNotNull()
 
-    val uiState: StateFlow<ScheduleUiState> = combine(
-        scheduleData,
-        controls,
-        settingsRepository.scheduleDisplaySettings()
-    ) { data, controls, display ->
-        ScheduleUiState(
-            isLoading = false,
-            selectedTab = controls.selectedTab,
-            selectedSemester = data.effectiveSemester,
-            periodConfig = data.periodConfig,
-            subjectsWithSlots = data.subjectsWithSlots,
-            scrollableTabs = display.scrollableTabs,
-            showNowLine = display.showNowLine,
-            nowLineStyle = display.nowLineStyle,
-            highContrast = display.highContrast,
-            hasOverlaps = data.hasOverlaps,
-            isSemesterSwitcherVisible = controls.isSwitcherVisible && data.periodConfig.count > 1,
-            hasAnySubjects = data.hasAnySubjects,
-            onboardingTooltipsEnabled = controls.onboardingTooltipsEnabled,
-            hasSeenOptimizerTooltip = controls.hasSeenOptimizerTooltip,
-            showAutoChangeTooltip = data.showAutoChangeTooltip,
-            dayStartTime = data.effectiveHours.start,
-            dayEndTime = data.effectiveHours.end
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = ScheduleUiState(isLoading = true, selectedTab = initialTab)
-    )
+    private val scheduleData =
+        combine(
+                activeSchedule,
+                scheduleDao.observeSubjectSemesters().distinctUntilChanged(),
+                period,
+            ) { active, subjectSemesters, period ->
+                val effectiveSemester = period.selectedSemester.coerceIn(1, period.config.count)
+                // Drop the transient emission while flatMapLatest is still loading the newly selected semester.
+                if (active.semester != effectiveSemester) {
+                    null
+                } else {
+                    val hasSubjectsInOtherSemesters =
+                        period.config.count > 1 &&
+                            subjectSemesters.any {
+                                it in 1..period.config.count && it != effectiveSemester
+                            }
+                    val showAutoChangeTooltip =
+                        period.config.count > 1 &&
+                            (period.wasAutoChanged || (hasSubjectsInOtherSemesters && !period.hasManuallyChanged))
+                    ScheduleDataState(
+                        effectiveSemester = effectiveSemester,
+                        periodConfig = period.config,
+                        subjectsWithSlots = active.subjectsWithSlots,
+                        hasOverlaps = active.hasOverlaps,
+                        hasAnySubjects = subjectSemesters.isNotEmpty(),
+                        showAutoChangeTooltip = showAutoChangeTooltip,
+                        effectiveHours = active.effectiveHours,
+                    )
+                }
+            }
+            .filterNotNull()
+
+    val uiState: StateFlow<ScheduleUiState> =
+        combine(
+                scheduleData,
+                controls,
+                settingsRepository.scheduleDisplaySettings(),
+            ) { data, controls, display ->
+                ScheduleUiState(
+                    isLoading = false,
+                    selectedTab = controls.selectedTab,
+                    selectedSemester = data.effectiveSemester,
+                    periodConfig = data.periodConfig,
+                    subjectsWithSlots = data.subjectsWithSlots,
+                    scrollableTabs = display.scrollableTabs,
+                    showNowLine = display.showNowLine,
+                    nowLineStyle = display.nowLineStyle,
+                    highContrast = display.highContrast,
+                    hasOverlaps = data.hasOverlaps,
+                    isSemesterSwitcherVisible = controls.isSwitcherVisible && data.periodConfig.count > 1,
+                    hasAnySubjects = data.hasAnySubjects,
+                    onboardingTooltipsEnabled = controls.onboardingTooltipsEnabled,
+                    hasSeenOptimizerTooltip = controls.hasSeenOptimizerTooltip,
+                    showAutoChangeTooltip = data.showAutoChangeTooltip,
+                    dayStartTime = data.effectiveHours.start,
+                    dayEndTime = data.effectiveHours.end,
+                )
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = ScheduleUiState(isLoading = true, selectedTab = initialTab),
+            )
 
     fun changeTab(tab: ScheduleTab) {
         _selectedTab.value = tab
@@ -269,16 +282,16 @@ class ScheduleViewModel @Inject constructor(
             settingsRepository.setWasSemesterAutoChanged(false)
         }
     }
-
 }
 
 internal fun detectAnyOverlap(subjects: List<SubjectWithSlots>): Boolean {
-    val slotsByDay = subjects
-        .asSequence()
-        .filterNot { it.subject.isDummy }
-        .flatMap { it.slots.asSequence() }
-        .filterNot { it.isIgnored }
-        .groupBy { it.dayOfWeek }
+    val slotsByDay =
+        subjects
+            .asSequence()
+            .filterNot { it.subject.isDummy }
+            .flatMap { it.slots.asSequence() }
+            .filterNot { it.isIgnored }
+            .groupBy { it.dayOfWeek }
 
     for (daySlots in slotsByDay.values) {
         if (daySlots.size < 2) continue

@@ -6,15 +6,11 @@ import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 
 sealed interface ConflictStatus {
     object None : ConflictStatus
-    
-    /**
-     * No theory-theory collisions, and at least one lab combination with 0 overlaps exists.
-     */
+
+    /** No theory-theory collisions, and at least one lab combination with 0 overlaps exists. */
     object Valid : ConflictStatus
-    
-    /**
-     * Unavoidable overlaps exist.
-     */
+
+    /** Unavoidable overlaps exist. */
     data class Conflict(val detail: ConflictDetail) : ConflictStatus
 }
 
@@ -24,7 +20,7 @@ data class ConflictDetail(
     val hasLabCombinationWithZeroOverlaps: Boolean,
     val theoryOverlappingSlots: List<Pair<Subject, ClassSlot>> = emptyList(),
     val labOverlappingSlots: List<Pair<Subject, ClassSlot>> = emptyList(),
-    val labOverlappingSlotIds: Set<Long> = emptySet()
+    val labOverlappingSlotIds: Set<Long> = emptySet(),
 )
 
 data class TheoryOverlap(
@@ -32,5 +28,5 @@ data class TheoryOverlap(
     val subject1Name: String,
     val subject2Code: String,
     val subject2Name: String,
-    val slots: List<Pair<ClassSlot, ClassSlot>>
+    val slots: List<Pair<ClassSlot, ClassSlot>>,
 )

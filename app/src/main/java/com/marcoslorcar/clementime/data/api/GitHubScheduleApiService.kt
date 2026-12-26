@@ -11,19 +11,13 @@ interface GitHubScheduleApiService {
 
     @Headers("Cache-Control: no-cache, no-store", "Pragma: no-cache")
     @GET
-    suspend fun getScheduleCatalog(
-        @Url url: String
-    ): Response<ScheduleCatalog>
+    suspend fun getScheduleCatalog(@Url url: String): Response<ScheduleCatalog>
 
     @Headers("Cache-Control: no-cache, no-store", "Pragma: no-cache")
     @GET
-    suspend fun getScheduleIndex(
-        @Url url: String
-    ): Response<List<RemoteScheduleSummary>>
+    suspend fun getScheduleIndex(@Url url: String): Response<List<RemoteScheduleSummary>>
 
     @Headers("Cache-Control: no-cache, no-store", "Pragma: no-cache")
     @GET
-    suspend fun getRawScheduleSchema(
-        @Url url: String
-    ): Response<okhttp3.ResponseBody>
+    suspend fun getRawScheduleSchema(@Url url: String): Response<okhttp3.ResponseBody>
 }

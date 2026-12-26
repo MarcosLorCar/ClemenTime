@@ -11,7 +11,7 @@ internal data class ExamReconciliation(
     val inserts: List<Exam>,
     val updates: List<Exam>,
     val deletedExamIds: List<Long>,
-    val changedSubjectNames: List<String>
+    val changedSubjectNames: List<String>,
 )
 
 internal object ExamSyncReconciler {
@@ -19,7 +19,7 @@ internal object ExamSyncReconciler {
         subjects: List<Subject>,
         storedExams: List<Exam>,
         remoteExams: List<RemoteExamItem>,
-        today: LocalDate
+        today: LocalDate,
     ): ExamReconciliation {
         val subjectsByCode = subjects.filter { it.code.isNotBlank() }.groupBy { it.semester to it.code }
         val previous = storedExams.filter { it.isFromRemote }.associateBy { it.subjectId to it.remoteKey }
@@ -30,9 +30,10 @@ internal object ExamSyncReconciler {
 
         for (remote in remoteExams) {
             val semester = TermCodeParser.parseTermIndex(remote.periodo) ?: continue
-            val matched = (remote.codigos + remote.codigo).distinct().flatMap { code ->
-                subjectsByCode[semester to code].orEmpty()
-            }
+            val matched =
+                (remote.codigos + remote.codigo).distinct().flatMap { code ->
+                    subjectsByCode[semester to code].orEmpty()
+                }
             for (subject in matched) {
                 val key = subject.id to remote.id
                 if (!retainedKeys.add(key)) continue
@@ -53,24 +54,28 @@ internal object ExamSyncReconciler {
             inserts = inserts,
             updates = updates,
             deletedExamIds = previous.filterKeys { it !in retainedKeys }.values.map { it.id },
-            changedSubjectNames = changedSubjectNames.toList()
+            changedSubjectNames = changedSubjectNames.toList(),
         )
     }
 
-    private fun RemoteExamItem.toExam(subjectId: Long, old: Exam?): Exam = Exam(
-        id = old?.id ?: 0,
-        subjectId = subjectId,
-        convocatoria = convocatoria,
-        date = LocalDate.parse(fecha),
-        startTime = LocalTime.parse(hora),
-        rooms = aulas.joinToString("\n"),
-        notes = old?.notes.orEmpty(),
-        isFromRemote = true,
-        remoteKey = id,
-        isHidden = old?.isHidden ?: false
-    )
+    private fun RemoteExamItem.toExam(subjectId: Long, old: Exam?): Exam =
+        Exam(
+            id = old?.id ?: 0,
+            subjectId = subjectId,
+            convocatoria = convocatoria,
+            date = LocalDate.parse(fecha),
+            startTime = LocalTime.parse(hora),
+            rooms = aulas.joinToString("\n"),
+            notes = old?.notes.orEmpty(),
+            isFromRemote = true,
+            remoteKey = id,
+            isHidden = old?.isHidden ?: false,
+        )
 
     private fun Exam.hasUpcomingChangeFrom(old: Exam, today: LocalDate): Boolean =
-        !isHidden && date >= today &&
-            (date != old.date || startTime != old.startTime || rooms.lineSequence().toSet() != old.rooms.lineSequence().toSet())
+        !isHidden &&
+            date >= today &&
+            (date != old.date ||
+                startTime != old.startTime ||
+                rooms.lineSequence().toSet() != old.rooms.lineSequence().toSet())
 }

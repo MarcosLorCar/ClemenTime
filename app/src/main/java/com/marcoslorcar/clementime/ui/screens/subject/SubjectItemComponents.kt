@@ -75,73 +75,73 @@ fun SubjectItemCard(
     onNavigateToSchedule: (DayOfWeek, Long?) -> Unit,
     onToggleSelection: () -> Unit,
     dayStartTime: LocalTime = LocalTime.of(8, 30),
-    dayEndTime: LocalTime = LocalTime.of(21, 30)
+    dayEndTime: LocalTime = LocalTime.of(21, 30),
 ) {
     val subject = subjectWithSlots.subject
     var isExpanded by remember { mutableStateOf(false) }
 
     val baseColor = subject.uiColor
-    val cardBgColor = if (highContrastEnabled) {
-        if (subject.isActive) baseColor.copy(alpha = 0.95f) else MaterialTheme.colorScheme.surfaceVariant
-    } else if (subject.isActive) {
-        subject.cardColor
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-    }
+    val cardBgColor =
+        if (highContrastEnabled) {
+            if (subject.isActive) baseColor.copy(alpha = 0.95f) else MaterialTheme.colorScheme.surfaceVariant
+        } else if (subject.isActive) {
+            subject.cardColor
+        } else {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+        }
 
-    val contentColor = if (highContrastEnabled && subject.isActive) {
-        baseColor.contrastingTextColor()
-    } else if (subject.isActive) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-    }
+    val contentColor =
+        if (highContrastEnabled && subject.isActive) {
+            baseColor.contrastingTextColor()
+        } else if (subject.isActive) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        }
 
-    val secondaryContentColor = if (highContrastEnabled && subject.isActive) {
-        contentColor.copy(alpha = 0.75f)
-    } else if (subject.isActive) {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
-    }
+    val secondaryContentColor =
+        if (highContrastEnabled && subject.isActive) {
+            contentColor.copy(alpha = 0.75f)
+        } else if (subject.isActive) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = null,
-        shape = RoundedCornerShape(12.dp)
+        shape = RoundedCornerShape(12.dp),
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = {
-                        if (isInSelectionMode) {
-                            onToggleSelection()
-                        } else {
-                            isExpanded = !isExpanded
-                        }
-                    },
-                    onLongClick = onToggleSelection
-                ),
-            color = cardBgColor
+            modifier =
+                Modifier.fillMaxWidth()
+                    .combinedClickable(
+                        onClick = {
+                            if (isInSelectionMode) {
+                                onToggleSelection()
+                            } else {
+                                isExpanded = !isExpanded
+                            }
+                        },
+                        onLongClick = onToggleSelection,
+                    ),
+            color = cardBgColor,
         ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp)
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+                modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 AnimatedVisibility(
                     visible = isInSelectionMode,
                     enter = fadeIn() + expandHorizontally(),
-                    exit = fadeOut() + shrinkHorizontally()
+                    exit = fadeOut() + shrinkHorizontally(),
                 ) {
                     Checkbox(
                         checked = isSelected,
                         onCheckedChange = { onToggleSelection() },
-                        modifier = Modifier.padding(end = 12.dp)
+                        modifier = Modifier.padding(end = 12.dp),
                     )
                 }
 
@@ -152,7 +152,7 @@ fun SubjectItemCard(
                         fontWeight = if (highContrastEnabled) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        color = contentColor
+                        color = contentColor,
                     )
 
                     Spacer(modifier = Modifier.height(4.dp))
@@ -160,68 +160,74 @@ fun SubjectItemCard(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        val slotCountText = pluralStringResource(R.plurals.slots_count, subjectWithSlots.slots.size, subjectWithSlots.slots.size)
+                        val slotCountText =
+                            pluralStringResource(
+                                R.plurals.slots_count,
+                                subjectWithSlots.slots.size,
+                                subjectWithSlots.slots.size,
+                            )
                         Text(
                             text = "${subject.code} • $slotCountText",
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = secondaryContentColor
+                            color = secondaryContentColor,
                         )
                     }
 
                     AnimatedVisibility(visible = isExpanded && !isInSelectionMode) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 16.dp)
-                        ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
                             HorizontalDivider(
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                                modifier = Modifier.padding(bottom = 12.dp)
+                                modifier = Modifier.padding(bottom = 12.dp),
                             )
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.clickable { onToggleActive(!subject.isActive) }
+                                    modifier = Modifier.clickable { onToggleActive(!subject.isActive) },
                                 ) {
                                     Text(
-                                        text = stringResource(if (subject.isActive) R.string.active else R.string.inactive),
+                                        text =
+                                            stringResource(
+                                                if (subject.isActive) R.string.active else R.string.inactive
+                                            ),
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Medium,
-                                        color = if (subject.isActive) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                        }
+                                        color =
+                                            if (subject.isActive) {
+                                                MaterialTheme.colorScheme.onSurface
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                            },
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Switch(
                                         checked = subject.isActive,
-                                        onCheckedChange = onToggleActive
+                                        onCheckedChange = onToggleActive,
                                     )
                                 }
 
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(
                                         onClick = onEditClick,
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surface,
-                                            contentColor = MaterialTheme.colorScheme.primary
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        colors =
+                                            ButtonDefaults.outlinedButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.surface,
+                                                contentColor = MaterialTheme.colorScheme.primary,
+                                            ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Visibility,
                                             contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(16.dp),
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(stringResource(R.string.view_subject_button))
@@ -229,16 +235,17 @@ fun SubjectItemCard(
 
                                     OutlinedButton(
                                         onClick = onDeleteClick,
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = MaterialTheme.colorScheme.surface,
-                                            contentColor = MaterialTheme.colorScheme.error
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                        colors =
+                                            ButtonDefaults.outlinedButtonColors(
+                                                containerColor = MaterialTheme.colorScheme.surface,
+                                                contentColor = MaterialTheme.colorScheme.error,
+                                            ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Delete,
                                             contentDescription = null,
-                                            modifier = Modifier.size(16.dp)
+                                            modifier = Modifier.size(16.dp),
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(stringResource(R.string.delete_subject))
@@ -248,33 +255,34 @@ fun SubjectItemCard(
 
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            val previewSlots = remember(subjectWithSlots) {
-                                val subject = subjectWithSlots.subject
-                                val labGroups = subjectWithSlots.slots
-                                    .filter { it.entryType == EntryType.LAB }
-                                    .mapNotNull { it.labGroupName }
-                                    .distinct()
+                            val previewSlots =
+                                remember(subjectWithSlots) {
+                                    val subject = subjectWithSlots.subject
+                                    val labGroups =
+                                        subjectWithSlots.slots
+                                            .filter { it.entryType == EntryType.LAB }
+                                            .mapNotNull { it.labGroupName }
+                                            .distinct()
 
-                                subjectWithSlots.slots.filter { slot ->
-                                    if (subject.selectedLabGroup != null && slot.entryType == EntryType.LAB) {
-                                        slot.labGroupName == subject.selectedLabGroup
-                                    } else if (labGroups.size == 1 && slot.entryType == EntryType.LAB) {
-                                        true
-                                    } else {
-                                        true
-                                    }
-                                }.map { subject to it }
-                            }
+                                    subjectWithSlots.slots
+                                        .filter { slot ->
+                                            if (subject.selectedLabGroup != null && slot.entryType == EntryType.LAB) {
+                                                slot.labGroupName == subject.selectedLabGroup
+                                            } else if (labGroups.size == 1 && slot.entryType == EntryType.LAB) {
+                                                true
+                                            } else {
+                                                true
+                                            }
+                                        }
+                                        .map { subject to it }
+                                }
 
                             if (previewSlots.isNotEmpty()) {
                                 ScheduleMiniPreview(
                                     slots = previewSlots,
                                     startTime = dayStartTime,
                                     endTime = dayEndTime,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(150.dp)
-                                        .padding(bottom = 12.dp)
+                                    modifier = Modifier.fillMaxWidth().height(150.dp).padding(bottom = 12.dp),
                                 )
                             }
 
@@ -283,13 +291,13 @@ fun SubjectItemCard(
                                     text = stringResource(R.string.no_slots_assigned),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = 4.dp)
+                                    modifier = Modifier.padding(vertical = 4.dp),
                                 )
                             } else {
                                 subjectWithSlots.slots.forEach { slot ->
                                     SlotDetailRow(
                                         slot = slot,
-                                        onSlotClick = { onNavigateToSchedule(slot.dayOfWeek, slot.id) }
+                                        onSlotClick = { onNavigateToSchedule(slot.dayOfWeek, slot.id) },
                                     )
                                     Spacer(modifier = Modifier.height(6.dp))
                                 }
@@ -305,79 +313,86 @@ fun SubjectItemCard(
 @Composable
 fun SlotDetailRow(
     slot: ClassSlot,
-    onSlotClick: () -> Unit
+    onSlotClick: () -> Unit,
 ) {
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
     val formattedTime = "${slot.startTime.format(timeFormatter)} - ${slot.endTime.format(timeFormatter)}"
     val locale = LocalLocale.current.platformLocale
-    val dayName = remember(slot.dayOfWeek, locale) {
-        slot.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale)
-            .replaceFirstChar { if (it.isLowerCase()) it.titlecase(locale) else it.toString() }
-    }
+    val dayName =
+        remember(slot.dayOfWeek, locale) {
+            slot.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale).replaceFirstChar {
+                if (it.isLowerCase()) it.titlecase(locale) else it.toString()
+            }
+        }
 
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onSlotClick)
-            .alpha(if (slot.isIgnored) 0.6f else 1f)
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onSlotClick).alpha(if (slot.isIgnored) 0.6f else 1f),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "$dayName, $formattedTime",
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.Medium,
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Surface(
                         shape = RoundedCornerShape(4.dp),
-                        color = when (slot.entryType) {
-                            EntryType.THEORY -> MaterialTheme.colorScheme.secondaryContainer
-                            EntryType.LAB -> MaterialTheme.colorScheme.tertiaryContainer
-                        }
+                        color =
+                            when (slot.entryType) {
+                                EntryType.THEORY -> MaterialTheme.colorScheme.secondaryContainer
+                                EntryType.LAB -> MaterialTheme.colorScheme.tertiaryContainer
+                            },
                     ) {
                         Text(
                             text = slot.entryType.name,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            color = when (slot.entryType) {
-                                EntryType.THEORY -> MaterialTheme.colorScheme.onSecondaryContainer
-                                EntryType.LAB -> MaterialTheme.colorScheme.onTertiaryContainer
-                            }
+                            color =
+                                when (slot.entryType) {
+                                    EntryType.THEORY -> MaterialTheme.colorScheme.onSecondaryContainer
+                                    EntryType.LAB -> MaterialTheme.colorScheme.onTertiaryContainer
+                                },
                         )
                     }
                 }
 
-                val details = listOfNotNull(
-                    slot.classroom?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.room_prefix, it) },
-                    slot.labGroupName?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.group_prefix, it) },
-                    slot.professor?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.prof_prefix, it) }
-                ).joinToString(" • ")
+                val details =
+                    listOfNotNull(
+                            slot.classroom
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { stringResource(R.string.room_prefix, it) },
+                            slot.labGroupName
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { stringResource(R.string.group_prefix, it) },
+                            slot.professor
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { stringResource(R.string.prof_prefix, it) },
+                        )
+                        .joinToString(" • ")
 
                 if (details.isNotBlank()) {
                     Text(
                         text = details,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-            
+
             if (slot.isIgnored) {
                 Icon(
                     imageVector = Icons.Default.EventBusy,
                     contentDescription = stringResource(R.string.content_description_ignored),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -387,34 +402,36 @@ fun SlotDetailRow(
 @Preview(showBackground = true)
 @Composable
 fun SubjectItemCardPreview() {
-    val sampleSubject = Subject(
-        id = 1,
-        code = "CS101",
-        name = "Introduction to Computer Science",
-        color = 0xFF2196F3.toInt(),
-        isActive = true,
-        semester = 1
-    )
-    val sampleSlots = listOf(
-        ClassSlot(
+    val sampleSubject =
+        Subject(
             id = 1,
-            subjectId = 1,
-            dayOfWeek = DayOfWeek.MONDAY,
-            startTime = LocalTime.of(9, 0),
-            endTime = LocalTime.of(10, 30),
-            classroom = "Room 101",
-            entryType = EntryType.THEORY
-        ),
-        ClassSlot(
-            id = 2,
-            subjectId = 1,
-            dayOfWeek = DayOfWeek.WEDNESDAY,
-            startTime = LocalTime.of(14, 0),
-            endTime = LocalTime.of(16, 0),
-            classroom = "Lab 2",
-            entryType = EntryType.LAB
+            code = "CS101",
+            name = "Introduction to Computer Science",
+            color = 0xFF2196F3.toInt(),
+            isActive = true,
+            semester = 1,
         )
-    )
+    val sampleSlots =
+        listOf(
+            ClassSlot(
+                id = 1,
+                subjectId = 1,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 30),
+                classroom = "Room 101",
+                entryType = EntryType.THEORY,
+            ),
+            ClassSlot(
+                id = 2,
+                subjectId = 1,
+                dayOfWeek = DayOfWeek.WEDNESDAY,
+                startTime = LocalTime.of(14, 0),
+                endTime = LocalTime.of(16, 0),
+                classroom = "Lab 2",
+                entryType = EntryType.LAB,
+            ),
+        )
     val subjectWithSlots = SubjectWithSlots(sampleSubject, sampleSlots)
 
     ClemenTimeTheme {
@@ -428,7 +445,7 @@ fun SubjectItemCardPreview() {
                 onEditClick = {},
                 onDeleteClick = {},
                 onNavigateToSchedule = { _, _ -> },
-                onToggleSelection = {}
+                onToggleSelection = {},
             )
         }
     }

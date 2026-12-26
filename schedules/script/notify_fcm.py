@@ -94,15 +94,17 @@ def build_fcm_messages(
             if isinstance(exams, dict) and exams.get("hash"):
                 data["hash_exams"] = str(exams["hash"])
 
-            messages.append({
-                "message": {
-                    "topic": topic,
-                    "data": data,
-                    "android": {
-                        "priority": "high",
-                    },
+            messages.append(
+                {
+                    "message": {
+                        "topic": topic,
+                        "data": data,
+                        "android": {
+                            "priority": "high",
+                        },
+                    }
                 }
-            })
+            )
     return messages
 
 
@@ -170,10 +172,12 @@ def fetch_oauth_access_token(
     signature = _sign_rs256_with_openssl(signing_input, service_account["private_key"])
     assertion = f"{signing_input.decode('ascii')}.{_b64url(signature)}"
 
-    body = urllib.parse.urlencode({
-        "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
-        "assertion": assertion,
-    }).encode("utf-8")
+    body = urllib.parse.urlencode(
+        {
+            "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+            "assertion": assertion,
+        }
+    ).encode("utf-8")
 
     req = urllib.request.Request(
         token_uri,
@@ -267,14 +271,18 @@ def main() -> int:
             return 1
         if not selected_faculties:
             print("[Info] Report lists no changed faculty schedules; skipping FCM push dispatch.")
-            _append_summary(args.summary_file, ["### FCM Notifications", "", "Skipped: no published schedule hashes changed.", ""])
+            _append_summary(
+                args.summary_file, ["### FCM Notifications", "", "Skipped: no published schedule hashes changed.", ""]
+            )
             return 0
     elif args.faculties:
         selected_faculties = args.faculties
 
     messages = build_fcm_messages(catalog, faculties=selected_faculties)
     if selected_faculties is not None:
-        matched = {f"{item['message']['data']['university']}/{item['message']['data']['faculty']}".lower() for item in messages}
+        matched = {
+            f"{item['message']['data']['university']}/{item['message']['data']['faculty']}".lower() for item in messages
+        }
         missing = sorted({fac.strip() for fac in selected_faculties if fac.strip().lower() not in matched})
         if missing:
             print(f"[Error] Requested faculties not found in catalog: {', '.join(missing)}", file=sys.stderr)
@@ -291,7 +299,10 @@ def main() -> int:
     raw_sa = os.environ.get("FCM_SERVICE_ACCOUNT_KEY", "").strip()
     if not raw_sa:
         print("[Info] FCM_SERVICE_ACCOUNT_KEY not set; skipping FCM push dispatch.")
-        _append_summary(args.summary_file, ["### FCM Notifications", "", "Skipped: `FCM_SERVICE_ACCOUNT_KEY` is not configured.", ""])
+        _append_summary(
+            args.summary_file,
+            ["### FCM Notifications", "", "Skipped: `FCM_SERVICE_ACCOUNT_KEY` is not configured.", ""],
+        )
         return 0
 
     try:
@@ -302,7 +313,10 @@ def main() -> int:
 
     project_id = service_account.get("project_id")
     if not project_id or not service_account.get("client_email") or not service_account.get("private_key"):
-        print("[Error] FCM_SERVICE_ACCOUNT_KEY missing required fields (project_id, client_email, private_key)", file=sys.stderr)
+        print(
+            "[Error] FCM_SERVICE_ACCOUNT_KEY missing required fields (project_id, client_email, private_key)",
+            file=sys.stderr,
+        )
         return 1
 
     try:
@@ -360,11 +374,13 @@ def main() -> int:
             f"Retry failed notifications with: python3 schedules/script/notify_fcm.py {retry_args}"
         )
         print(f"[Warning] {note}", file=sys.stderr)
-        summary_lines.extend([
-            "",
-            "> Published schedule files on `master` remain live and were **not** reverted.",
-            f"> Retry via workflow dispatch (`retry_fcm=true`) or `python3 schedules/script/notify_fcm.py {retry_args}`.",
-        ])
+        summary_lines.extend(
+            [
+                "",
+                "> Published schedule files on `master` remain live and were **not** reverted.",
+                f"> Retry via workflow dispatch (`retry_fcm=true`) or `python3 schedules/script/notify_fcm.py {retry_args}`.",
+            ]
+        )
     summary_lines.append("")
     _append_summary(args.summary_file, summary_lines)
 
