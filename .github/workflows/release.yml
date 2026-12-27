@@ -53,6 +53,7 @@ jobs:
         run: |
           python3 process_schedules.py --all --strict --dist-dir "$RUNNER_TEMP/dist-check"
           python3 -m unittest discover -s schedules/script -p "test_*.py"
+          python3 -m unittest discover -s scripts -p "test_*.py"
 
       - name: Summarize Python failure
         if: failure()

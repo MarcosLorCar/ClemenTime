@@ -24,7 +24,8 @@ import urllib.request
 from pathlib import Path
 
 PLAY_STORE_MAX_CHARS = 500
-GITHUB_REPO_URL = "https://github.com/MarcosLorCar/ClemenTime"
+GITHUB_REPO_SLUG = "MarcosLorCar/ClemenTime"
+GITHUB_REPO_URL = f"https://github.com/{GITHUB_REPO_SLUG}"
 COMMIT_BODY_MAX_CHARS = 300
 
 
@@ -316,6 +317,20 @@ def generate_fallback_notes(commits: list[dict[str, str]], tag_name: str) -> dic
     }
 
 
+def normalize_github_links(gh_markdown: str, repo_url: str = GITHUB_REPO_URL) -> str:
+    """Rewrite malformed GitHub links for this repository to the canonical repo URL."""
+    canonical_url = repo_url.rstrip("/")
+    repo_name = canonical_url.rsplit("/", 1)[-1]
+    if not gh_markdown or not repo_name:
+        return gh_markdown
+
+    pattern = re.compile(
+        rf"https?://(?:www\.)?github\.com/[^/\s)\]>\"']+/{re.escape(repo_name)}/(pull|issues|commit|compare)/",
+        re.IGNORECASE,
+    )
+    return pattern.sub(lambda match: f"{canonical_url}/{match.group(1).lower()}/", gh_markdown)
+
+
 def append_compare_link(gh_markdown: str, from_tag: str | None, to_ref: str) -> str:
     """Append a GitHub compare link footer when a base tag is known."""
     if not from_tag or to_ref == "HEAD" or "/compare/" in gh_markdown:
@@ -357,6 +372,7 @@ def synthesize_changelog(
     if not api_key and not api_key_alt:
         print("Note: No GEMINI_API_KEY found. Generating rule-based fallback changelog.", file=sys.stderr)
         res = generate_fallback_notes(commits, tag_label)
+        res["github_markdown"] = normalize_github_links(res["github_markdown"])
         res["github_markdown"] = append_compare_link(res["github_markdown"], from_tag, to_ref)
         return res
 
@@ -366,6 +382,7 @@ def synthesize_changelog(
 
     prompt = f"""
 You are the release manager and technical copywriter for ClemenTime, an offline-first Android timetable and schedule app for university students (supporting UCLM / ESI and a multi-faculty schedule catalog).
+Repository: {GITHUB_REPO_SLUG} ({GITHUB_REPO_URL})
 
 Here is the git commit history between {from_tag or "initial"} and {to_ref}:
 {commit_summary}
@@ -374,7 +391,7 @@ Task:
 Synthesize these commits into release notes.
 1. "github_markdown": Detailed, developer-friendly Markdown for GitHub Releases.
    - Categorize into sections with emojis: `### ✨ Features`, `### 🐛 Bug Fixes`, `### ⚡ Polish & Improvements`, and `### 🛠️ Under the Hood`.
-   - Preserve commit hashes or PR references where helpful.
+   - Preserve commit hashes or PR references where helpful. When linking to pull requests in this repository, ALWAYS use `{GITHUB_REPO_URL}/pull/<number>` or plain `#<number>` references, and never invent another GitHub owner/repository URL.
    - Filter out pure CI, README, or chore noise unless meaningful.
    - In English.
 
@@ -408,6 +425,7 @@ Respond ONLY with a valid JSON object matching this schema:
         for m in fast_models:
             res = call_gemini(prompt, k, m)
             if res and "github_markdown" in res and "google_play_es" in res and "google_play_en" in res:
+                res["github_markdown"] = normalize_github_links(res["github_markdown"])
                 res["github_markdown"] = append_compare_link(res["github_markdown"], from_tag, to_ref)
                 res["google_play_es"] = enforce_char_limit(res["google_play_es"])
                 res["google_play_en"] = enforce_char_limit(res["google_play_en"])
@@ -420,6 +438,7 @@ Respond ONLY with a valid JSON object matching this schema:
         for m in fallback_models:
             res = call_gemini(prompt, k, m)
             if res and "github_markdown" in res and "google_play_es" in res and "google_play_en" in res:
+                res["github_markdown"] = normalize_github_links(res["github_markdown"])
                 res["github_markdown"] = append_compare_link(res["github_markdown"], from_tag, to_ref)
                 res["google_play_es"] = enforce_char_limit(res["google_play_es"])
                 res["google_play_en"] = enforce_char_limit(res["google_play_en"])
@@ -430,6 +449,7 @@ Respond ONLY with a valid JSON object matching this schema:
         file=sys.stderr,
     )
     res = generate_fallback_notes(commits, tag_label)
+    res["github_markdown"] = normalize_github_links(res["github_markdown"])
     res["github_markdown"] = append_compare_link(res["github_markdown"], from_tag, to_ref)
     return res
 
