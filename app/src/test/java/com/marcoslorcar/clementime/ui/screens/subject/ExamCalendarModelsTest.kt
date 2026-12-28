@@ -291,4 +291,93 @@ class ExamCalendarModelsTest {
             examMonthsWithExams(exams),
         )
     }
+
+    @Test
+    fun buildExamCalendarTimeline_preservesCrossConvocatoriaConflictsAcrossMultipleMonths() {
+        val today = LocalDate.of(2026, 12, 1)
+        val allExams =
+            listOf(
+                // Active month 1: Dec 2026 (cross-convocatoria same-time conflict)
+                examItem(
+                    1L,
+                    LocalDate.of(2026, 12, 18),
+                    LocalTime.of(9, 0),
+                    convocatoria = "Ordinaria",
+                    subjectId = 1L,
+                ),
+                examItem(2L, LocalDate.of(2026, 12, 18), LocalTime.of(9, 0), convocatoria = "Parcial", subjectId = 2L),
+                // Active month 2: Jan 2027 (same-day different-time conflict across convocatorias)
+                examItem(3L, LocalDate.of(2027, 1, 14), LocalTime.of(9, 0), convocatoria = "Ordinaria", subjectId = 3L),
+                examItem(4L, LocalDate.of(2027, 1, 14), LocalTime.of(16, 0), convocatoria = "Parcial", subjectId = 4L),
+                // Gap month: Feb 2027 (no exams)
+                // Active month 3: Mar 2027 (single clean Ordinaria exam, plus same-time within Ordinaria)
+                examItem(
+                    5L,
+                    LocalDate.of(2027, 3, 10),
+                    LocalTime.of(10, 0),
+                    convocatoria = "Ordinaria",
+                    subjectId = 5L,
+                ),
+                examItem(6L, LocalDate.of(2027, 3, 20), LocalTime.of(9, 0), convocatoria = "Ordinaria", subjectId = 6L),
+                examItem(7L, LocalDate.of(2027, 3, 20), LocalTime.of(9, 0), convocatoria = "Ordinaria", subjectId = 7L),
+            )
+        val filtered = filterExamsByConvocatoria(allExams, "Ordinaria")
+
+        val timeline = buildExamCalendarTimeline(filtered, today, conflictScope = allExams)
+
+        assertEquals(
+            listOf(
+                YearMonth.of(2026, 12),
+                YearMonth.of(2027, 1),
+                YearMonth.of(2027, 2),
+                YearMonth.of(2027, 3),
+            ),
+            timeline.map { it.month },
+        )
+        assertTrue(timeline[0] is ExamCalendarMonthItem.ActiveMonth)
+        assertTrue(timeline[1] is ExamCalendarMonthItem.ActiveMonth)
+        assertTrue(timeline[2] is ExamCalendarMonthItem.EmptyGapMonth)
+        assertTrue(timeline[3] is ExamCalendarMonthItem.ActiveMonth)
+
+        // Each active month must match standalone buildCalendarMonthWeeks identically.
+        timeline.filterIsInstance<ExamCalendarMonthItem.ActiveMonth>().forEach { active ->
+            assertEquals(
+                buildCalendarMonthWeeks(active.month, filtered, today, conflictScope = allExams),
+                active.weeks,
+            )
+        }
+
+        val allDays =
+            timeline
+                .filterIsInstance<ExamCalendarMonthItem.ActiveMonth>()
+                .flatMap { it.weeks.flatten() }
+                .filter { it.inCurrentMonth }
+                .associateBy { it.date }
+
+        val dec18 = allDays.getValue(LocalDate.of(2026, 12, 18))
+        assertEquals(ExamConflict.SAME_TIME, dec18.conflict)
+        assertEquals(setOf(1L), dec18.sameTimeExamIds)
+        assertNull(dec18.directExam)
+
+        val jan14 = allDays.getValue(LocalDate.of(2027, 1, 14))
+        assertEquals(ExamConflict.SAME_DAY, jan14.conflict)
+        assertEquals(emptySet<Long>(), jan14.sameTimeExamIds)
+        assertNull(jan14.directExam)
+
+        val mar10 = allDays.getValue(LocalDate.of(2027, 3, 10))
+        assertEquals(ExamConflict.NONE, mar10.conflict)
+        assertEquals(5L, mar10.directExam?.exam?.id)
+
+        val mar20 = allDays.getValue(LocalDate.of(2027, 3, 20))
+        assertEquals(ExamConflict.SAME_TIME, mar20.conflict)
+        assertEquals(setOf(6L, 7L), mar20.sameTimeExamIds)
+        assertNull(mar20.directExam)
+
+        // Filtered empty list with non-empty conflictScope still falls back cleanly with no conflicts.
+        val emptyFiltered = buildExamCalendarTimeline(emptyList(), today, conflictScope = allExams)
+        assertEquals(1, emptyFiltered.size)
+        val fallback = emptyFiltered.single() as ExamCalendarMonthItem.ActiveMonth
+        assertEquals(YearMonth.from(today), fallback.month)
+        assertTrue(fallback.weeks.flatten().all { it.exams.isEmpty() && it.conflict == ExamConflict.NONE })
+    }
 }
