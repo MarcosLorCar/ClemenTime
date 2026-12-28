@@ -15,3 +15,13 @@ class InMemoryPreferences : DataStore<Preferences> {
         transform(data.value).also { data.value = it }
     }
 }
+
+class CountingPreferences(private val delegate: InMemoryPreferences = InMemoryPreferences()) :
+    DataStore<Preferences> by delegate {
+    var writeCalls = 0
+
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+        writeCalls++
+        return delegate.updateData(transform)
+    }
+}

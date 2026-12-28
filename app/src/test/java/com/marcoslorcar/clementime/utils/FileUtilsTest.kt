@@ -2,10 +2,8 @@ package com.marcoslorcar.clementime.utils
 
 import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.Converters
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
+import com.marcoslorcar.clementime.testing.QueueingDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -122,20 +120,6 @@ class FileUtilsTest {
         testScheduler.advanceUntilIdle()
         assertEquals(listOf("prepare", "launch:ready-intent"), events)
         job.join()
-    }
-
-    private class QueueingDispatcher : CoroutineDispatcher() {
-        private val queue = ArrayDeque<Runnable>()
-
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            queue.addLast(block)
-        }
-
-        fun runPending() {
-            while (queue.isNotEmpty()) {
-                queue.removeFirst().run()
-            }
-        }
     }
 
     @Test

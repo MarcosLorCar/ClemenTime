@@ -1,7 +1,5 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.ClassSlot
@@ -10,18 +8,17 @@ import com.marcoslorcar.clementime.data.Exam
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
+import com.marcoslorcar.clementime.testing.CountingPreferences
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
-import com.marcoslorcar.clementime.testing.InMemoryPreferences
+import com.marcoslorcar.clementime.testing.QueueingDispatcher
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.utils.AttachmentInspector
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
-import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -461,7 +458,7 @@ class AddEditSubjectViewModelTest {
     fun attachmentEdits_inViewMode_useTargetedQueryWithoutHourFitOrWidgetRefresh() = runTest {
         val subject = Subject(id = 1L, code = "SO", name = "Sistemas", color = 1, isActive = true)
         fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
-        val store = CountingPreferencesForAddEdit()
+        val store = CountingPreferences()
         val settings =
             SettingsRepository(store).apply {
                 setDayStartTime(8, 30)
@@ -860,20 +857,6 @@ class AddEditSubjectViewModelTest {
         assertFalse(viewModel.uiState.value.attachmentMetadata["doc-1"]?.isAccessible == true)
     }
 
-    private class QueueingDispatcher : CoroutineDispatcher() {
-        private val queue = ArrayDeque<Runnable>()
-
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            queue.addLast(block)
-        }
-
-        fun runPending() {
-            while (queue.isNotEmpty()) {
-                queue.removeFirst().run()
-            }
-        }
-    }
-
     private class RecordingAttachmentInspector(
         private val ioDispatcher: CoroutineDispatcher,
         private val metadataById: MutableMap<String, AttachmentMetadata> = mutableMapOf(),
@@ -895,15 +878,5 @@ class AddEditSubjectViewModelTest {
                     file.id to (metadataById[file.id] ?: defaultProvider(file))
                 }
             }
-    }
-}
-
-private class CountingPreferencesForAddEdit(private val delegate: InMemoryPreferences = InMemoryPreferences()) :
-    DataStore<Preferences> by delegate {
-    var writeCalls = 0
-
-    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
-        writeCalls++
-        return delegate.updateData(transform)
     }
 }
