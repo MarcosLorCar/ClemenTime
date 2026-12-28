@@ -38,6 +38,8 @@ def fetch_with_retry(
         try:
             return urllib.request.urlopen(request, timeout=timeout)
         except urllib.error.HTTPError as error:
+            if error.code == 304:
+                raise
             if fail_fast_4xx and 400 <= error.code < 500 and error.code != 429:
                 raise
             if attempt == retries - 1:

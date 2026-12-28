@@ -74,6 +74,25 @@ class TestHttpCache(unittest.TestCase):
         self.assertEqual(mock_open.call_count, 3)
         self.assertEqual(mock_sleep.call_args_list, [call(1), call(2)])
 
+    def test_fetch_with_retry_returns_304_immediately_without_retrying_or_sleeping(self):
+        for fail_fast_4xx in (False, True):
+            http_304 = urllib.error.HTTPError(URL, 304, "Not Modified", {}, None)
+            with (
+                self.subTest(fail_fast_4xx=fail_fast_4xx),
+                patch("urllib.request.urlopen", side_effect=http_304) as mock_open,
+                patch("time.sleep") as mock_sleep,
+            ):
+                with self.assertRaises(urllib.error.HTTPError) as ctx:
+                    http_cache.fetch_with_retry(
+                        URL,
+                        headers=http_cache.build_request_headers("application/json"),
+                        retries=3,
+                        fail_fast_4xx=fail_fast_4xx,
+                    )
+                self.assertEqual(ctx.exception.code, 304)
+                self.assertEqual(mock_open.call_count, 1)
+                mock_sleep.assert_not_called()
+
     def test_fetch_with_retry_rejects_non_positive_retries(self):
         with self.assertRaises(ValueError):
             http_cache.fetch_with_retry(URL, headers={}, retries=0)

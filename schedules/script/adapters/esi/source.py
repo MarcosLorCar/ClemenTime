@@ -2,8 +2,9 @@
 
 import json
 import time  # noqa: F401 - preserved for tests patching esi_source.time.sleep
+import urllib.error
 import urllib.request  # noqa: F401 - preserved for tests patching esi_source.urllib.request.urlopen
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from ...contract import Candidate, SourceFailure, Unchanged
@@ -21,10 +22,11 @@ from ..http_cache import (
 REQUEST_HEADERS = build_request_headers("application/json, text/plain, */*")
 
 
-def fetch(url: str, method: str, timeout: int):
+def fetch(url: str, method: str, timeout: int, extra_headers: Mapping[str, str] | None = None):
+    headers = {**REQUEST_HEADERS, **(extra_headers or {})}
     return fetch_with_retry(
         url,
-        headers=REQUEST_HEADERS,
+        headers=headers,
         method=method,
         timeout=timeout,
         retries=3,
@@ -59,27 +61,29 @@ def acquire(
     validate: Callable[[object], None] = _require_nonempty_list,
     label: str = "ESI",
 ) -> Candidate[bytes] | Unchanged | SourceFailure:
-    etag = last_modified = ""
-    try:
-        with fetch(url, "HEAD", timeout=10) as response:
-            etag = response.headers.get("ETag", "")
-            last_modified = response.headers.get("Last-Modified", "")
-    except HTTP_ERRORS as error:
-        if not force:
-            return SourceFailure(f"Failed to fetch HEAD from {url}: {error}")
-        print(f"[{label}] HEAD request failed ({error}). Forcing a download.")
-
     saved = load_metadata(metadata_path, label=label)
-
-    headers = {"url": url, "last_modified": last_modified, "etag": etag}
     input_exists = input_path.is_file()
-    has_validator = bool(etag or last_modified)
-    if not force and input_exists and has_validator and all(saved.get(key) == value for key, value in headers.items()):
-        return Unchanged()
+
+    conditional_headers: dict[str, str] = {}
+    if not force and input_exists and saved.get("url") == url:
+        saved_etag = saved.get("etag")
+        saved_last_modified = saved.get("last_modified")
+        if isinstance(saved_etag, str) and saved_etag:
+            conditional_headers["If-None-Match"] = saved_etag
+        if isinstance(saved_last_modified, str) and saved_last_modified:
+            conditional_headers["If-Modified-Since"] = saved_last_modified
 
     try:
-        with fetch(url, "GET", timeout=30) as response:
+        with fetch(url, "GET", timeout=30, extra_headers=conditional_headers) as response:
+            etag = response.headers.get("ETag") or ""
+            last_modified = response.headers.get("Last-Modified") or ""
             content = response.read()
+    except urllib.error.HTTPError as error:
+        if error.code == 304 and not force and input_exists:
+            error.close()
+            return Unchanged()
+        error.close()
+        return SourceFailure(f"Failed to download schedule from {url}: {error}")
     except HTTP_ERRORS as error:
         return SourceFailure(f"Failed to download schedule from {url}: {error}")
 
@@ -88,6 +92,7 @@ def acquire(
     except ValueError as error:
         return SourceFailure(f"Downloaded payload from {url} is invalid JSON: {error}")
 
+    headers = {"url": url, "last_modified": last_modified, "etag": etag}
     digest = sha256_hex(content)
     metadata_text = format_metadata({**headers, "sha256": digest})
 
