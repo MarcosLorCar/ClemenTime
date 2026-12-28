@@ -33,11 +33,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.ClassSlot
@@ -283,12 +285,7 @@ private fun SubjectDiffGroupCard(
     onToggle: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val subjectTitle =
-        if (subjectCode.isNotBlank() && subjectCode != subjectName) {
-            "$subjectCode - $subjectName"
-        } else {
-            subjectName
-        }
+    val subjectTitle = formatSubjectTitle(subjectCode, subjectName)
     Surface(
         onClick = { onToggle(!isSelected) },
         shape = RoundedCornerShape(10.dp),
@@ -333,34 +330,18 @@ private fun SubjectDiffGroupCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top,
                 ) {
-                    Column(
+                    SlotDiffDetails(
+                        oldSlot = diff.oldSlot,
+                        newSlot = diff.newSlot,
+                        newSlotColor =
+                            if (isSelected) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        verticalSpacing = 2.dp,
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        diff.oldSlot?.let { old ->
-                            Text(
-                                text = stringResource(R.string.diff_previous_detail, formatDiffSlotDetail(old)),
-                                style =
-                                    MaterialTheme.typography.bodySmall.copy(
-                                        textDecoration = TextDecoration.LineThrough
-                                    ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        diff.newSlot?.let { new ->
-                            Text(
-                                text = stringResource(R.string.diff_new_detail, formatDiffSlotDetail(new)),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Medium,
-                                color =
-                                    if (isSelected) {
-                                        MaterialTheme.colorScheme.onSurface
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                            )
-                        }
-                    }
+                    )
                     DiffTypeBadge(
                         changeType = diff.changeType,
                         isSubjectMissingUpstream = diff.isSubjectMissingUpstream,
@@ -392,12 +373,7 @@ private fun SlotDiffFooterRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Subject Code & Name
-                val subjectTitle =
-                    if (diff.subjectCode.isNotBlank() && diff.subjectCode != diff.subjectName) {
-                        "${diff.subjectCode} - ${diff.subjectName}"
-                    } else {
-                        diff.subjectName
-                    }
+                val subjectTitle = formatSubjectTitle(diff.subjectCode, diff.subjectName)
 
                 Text(
                     text = subjectTitle,
@@ -414,24 +390,51 @@ private fun SlotDiffFooterRow(
                 )
             }
 
-            // Old Detail Text
-            diff.oldSlot?.let { old ->
-                Text(
-                    text = stringResource(R.string.diff_previous_detail, formatDiffSlotDetail(old)),
-                    style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.LineThrough),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (diff.oldSlot != null || diff.newSlot != null) {
+                SlotDiffDetails(
+                    oldSlot = diff.oldSlot,
+                    newSlot = diff.newSlot,
+                    newSlotColor = MaterialTheme.colorScheme.onSurface,
+                    verticalSpacing = 4.dp,
                 )
             }
+        }
+    }
+}
 
-            // New Detail Text
-            diff.newSlot?.let { new ->
-                Text(
-                    text = stringResource(R.string.diff_new_detail, formatDiffSlotDetail(new)),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+private fun formatSubjectTitle(subjectCode: String, subjectName: String): String =
+    if (subjectCode.isNotBlank() && subjectCode != subjectName) {
+        "$subjectCode - $subjectName"
+    } else {
+        subjectName
+    }
+
+@Composable
+private fun SlotDiffDetails(
+    oldSlot: DiffSlotSnapshot?,
+    newSlot: DiffSlotSnapshot?,
+    newSlotColor: Color,
+    verticalSpacing: Dp,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(verticalSpacing),
+    ) {
+        oldSlot?.let { old ->
+            Text(
+                text = stringResource(R.string.diff_previous_detail, formatDiffSlotDetail(old)),
+                style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.LineThrough),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        newSlot?.let { new ->
+            Text(
+                text = stringResource(R.string.diff_new_detail, formatDiffSlotDetail(new)),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium,
+                color = newSlotColor,
+            )
         }
     }
 }
@@ -545,34 +548,12 @@ internal fun buildSlotsFromDiffs(
             }
 
         diff.oldSlot?.let { snapshot ->
-            val slot =
-                ClassSlot(
-                    id = nextSlotId++,
-                    subjectId = subject.id,
-                    dayOfWeek = snapshot.dayOfWeek,
-                    startTime = snapshot.startTime,
-                    endTime = snapshot.endTime,
-                    classroom = snapshot.classroom,
-                    labGroupName = snapshot.labGroupName,
-                    entryType = snapshot.entryType,
-                    professor = snapshot.professor,
-                )
+            val slot = snapshot.toClassSlot(id = nextSlotId++, subjectId = subject.id)
             beforeSlots.add(Pair(subject, slot))
         }
 
         diff.newSlot?.let { snapshot ->
-            val slot =
-                ClassSlot(
-                    id = nextSlotId++,
-                    subjectId = subject.id,
-                    dayOfWeek = snapshot.dayOfWeek,
-                    startTime = snapshot.startTime,
-                    endTime = snapshot.endTime,
-                    classroom = snapshot.classroom,
-                    labGroupName = snapshot.labGroupName,
-                    entryType = snapshot.entryType,
-                    professor = snapshot.professor,
-                )
+            val slot = snapshot.toClassSlot(id = nextSlotId++, subjectId = subject.id)
             val pair = Pair(subject, slot)
             afterSlots.add(pair)
             changedSlots.add(pair)
@@ -581,6 +562,19 @@ internal fun buildSlotsFromDiffs(
 
     return Triple(beforeSlots, afterSlots, changedSlots)
 }
+
+private fun DiffSlotSnapshot.toClassSlot(id: Long, subjectId: Long): ClassSlot =
+    ClassSlot(
+        id = id,
+        subjectId = subjectId,
+        dayOfWeek = dayOfWeek,
+        startTime = startTime,
+        endTime = endTime,
+        classroom = classroom,
+        labGroupName = labGroupName,
+        entryType = entryType,
+        professor = professor,
+    )
 
 private fun getSubjectColor(index: Int): Int {
     val colors =
