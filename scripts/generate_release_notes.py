@@ -351,6 +351,51 @@ def format_commit_for_prompt(commit: dict[str, str]) -> str:
     return line
 
 
+REQUIRED_NOTE_KEYS = ("github_markdown", "google_play_es", "google_play_en")
+
+
+def _filter_unseen_models(candidates: list[str], seen: set[str]) -> list[str]:
+    """Return non-empty candidate models not yet in seen, preserving order and updating seen."""
+    unique: list[str] = []
+    for candidate in candidates:
+        if not candidate or candidate in seen:
+            continue
+        seen.add(candidate)
+        unique.append(candidate)
+    return unique
+
+
+def _finalize_release_notes(
+    notes: dict,
+    from_tag: str | None,
+    to_ref: str,
+    *,
+    enforce_limits: bool = False,
+) -> dict:
+    """Normalize GitHub links, append compare link, and optionally enforce Play Store character limits."""
+    notes["github_markdown"] = normalize_github_links(notes["github_markdown"])
+    notes["github_markdown"] = append_compare_link(notes["github_markdown"], from_tag, to_ref)
+    if enforce_limits:
+        notes["google_play_es"] = enforce_char_limit(notes["google_play_es"])
+        notes["google_play_en"] = enforce_char_limit(notes["google_play_en"])
+    return notes
+
+
+def _try_gemini_models(
+    prompt: str,
+    api_key: str,
+    models: list[str],
+    from_tag: str | None,
+    to_ref: str,
+) -> dict | None:
+    """Attempt Gemini synthesis across candidate models, returning finalized notes on the first valid response."""
+    for model_name in models:
+        res = call_gemini(prompt, api_key, model_name)
+        if res and all(key in res for key in REQUIRED_NOTE_KEYS):
+            return _finalize_release_notes(res, from_tag, to_ref, enforce_limits=True)
+    return None
+
+
 def synthesize_changelog(
     commits: list[dict[str, str]],
     from_tag: str | None,
@@ -371,10 +416,7 @@ def synthesize_changelog(
 
     if not api_key and not api_key_alt:
         print("Note: No GEMINI_API_KEY found. Generating rule-based fallback changelog.", file=sys.stderr)
-        res = generate_fallback_notes(commits, tag_label)
-        res["github_markdown"] = normalize_github_links(res["github_markdown"])
-        res["github_markdown"] = append_compare_link(res["github_markdown"], from_tag, to_ref)
-        return res
+        return _finalize_release_notes(generate_fallback_notes(commits, tag_label), from_tag, to_ref)
 
     # Format commits (including compact body excerpts) for prompt
     commit_lines = [format_commit_for_prompt(c) for c in commits]
@@ -417,41 +459,25 @@ Respond ONLY with a valid JSON object matching this schema:
     keys_to_try = [k for k in [api_key, api_key_alt] if k]
 
     for k in keys_to_try:
-        # 1. Try explicit model (if given) and Google's rolling aliases first
-        fast_models = [m for m in ([model] if model else []) + DEFAULT_ROLLING_MODELS if m]
-        seen_models = set()
-        fast_models = [m for m in fast_models if not (m in seen_models or seen_models.add(m))]
+        seen_models: set[str] = set()
 
-        for m in fast_models:
-            res = call_gemini(prompt, k, m)
-            if res and "github_markdown" in res and "google_play_es" in res and "google_play_en" in res:
-                res["github_markdown"] = normalize_github_links(res["github_markdown"])
-                res["github_markdown"] = append_compare_link(res["github_markdown"], from_tag, to_ref)
-                res["google_play_es"] = enforce_char_limit(res["google_play_es"])
-                res["google_play_en"] = enforce_char_limit(res["google_play_en"])
-                return res
+        # 1. Try explicit model (if given) and Google's rolling aliases first
+        fast_models = _filter_unseen_models([model, *DEFAULT_ROLLING_MODELS], seen_models)
+        res = _try_gemini_models(prompt, k, fast_models, from_tag, to_ref)
+        if res is not None:
+            return res
 
         # 2. If aliases/explicit model failed, dynamically discover live models from the API
-        dynamic_models = discover_gemini_models(k) + STATIC_FALLBACK_MODELS
-        fallback_models = [m for m in dynamic_models if not (m in seen_models or seen_models.add(m))]
-
-        for m in fallback_models:
-            res = call_gemini(prompt, k, m)
-            if res and "github_markdown" in res and "google_play_es" in res and "google_play_en" in res:
-                res["github_markdown"] = normalize_github_links(res["github_markdown"])
-                res["github_markdown"] = append_compare_link(res["github_markdown"], from_tag, to_ref)
-                res["google_play_es"] = enforce_char_limit(res["google_play_es"])
-                res["google_play_en"] = enforce_char_limit(res["google_play_en"])
-                return res
+        fallback_models = _filter_unseen_models(discover_gemini_models(k) + STATIC_FALLBACK_MODELS, seen_models)
+        res = _try_gemini_models(prompt, k, fallback_models, from_tag, to_ref)
+        if res is not None:
+            return res
 
     print(
         "Warning: Gemini synthesis failed or rate limited across all keys/models. Falling back to rule-based notes.",
         file=sys.stderr,
     )
-    res = generate_fallback_notes(commits, tag_label)
-    res["github_markdown"] = normalize_github_links(res["github_markdown"])
-    res["github_markdown"] = append_compare_link(res["github_markdown"], from_tag, to_ref)
-    return res
+    return _finalize_release_notes(generate_fallback_notes(commits, tag_label), from_tag, to_ref)
 
 
 def main():
