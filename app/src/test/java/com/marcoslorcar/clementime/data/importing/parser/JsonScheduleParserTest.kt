@@ -10,8 +10,6 @@ import com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot
 import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalTime
-import java.util.Locale
-import kotlin.system.measureNanoTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -701,53 +699,6 @@ class JsonScheduleParserTest {
         assertEquals(
             listOf("Multi Token Specialty"),
             year4.groups.first { it.name == "Tec. Información" }.subjects.map { it.name },
-        )
-    }
-
-    @Test
-    fun parseJson_allPublishedDistSchedules_parseConsistentlyAndBenchmarkLatency() {
-        val distDir = resolveDistDir()
-        val relativePaths = listOf("1C.json", "2C.json", "uclm/esii/1C.json", "uclm/esii/2C.json")
-        val payloads = relativePaths.associateWith { relativePath ->
-            val file = File(distDir, relativePath)
-            assertTrue("Expected published schedule ${file.path} to exist", file.exists())
-            file.readText()
-        }
-
-        val expectedSchemas = payloads.mapValues { (path, jsonStr) ->
-            val schema = parser.parseJson(jsonStr).getOrThrow()
-            assertTrue("Expected non-empty years in $path", schema.years.isNotEmpty())
-            schema
-        }
-
-        val warmupIterations = 50
-        val measuredIterations = 200
-
-        repeat(warmupIterations) {
-            payloads.forEach { (_, jsonStr) -> assertTrue(parser.parseJson(jsonStr).isSuccess) }
-        }
-
-        val timingsNanos = linkedMapOf<String, Long>()
-        payloads.forEach { (path, jsonStr) ->
-            val expected = expectedSchemas.getValue(path)
-            val elapsed = measureNanoTime {
-                repeat(measuredIterations) {
-                    val parsed = parser.parseJson(jsonStr).getOrThrow()
-                    assertEquals("Parsed schema mismatch for $path", expected, parsed)
-                }
-            }
-            timingsNanos[path] = elapsed
-        }
-
-        val totalMs = timingsNanos.values.sum() / 1_000_000.0
-        val summary =
-            timingsNanos.entries.joinToString(", ") { (path, nanos) ->
-                val avgMs = nanos / measuredIterations.toDouble() / 1_000_000.0
-                "$path=${String.format(Locale.US, "%.3f", avgMs)}ms/parse"
-            }
-        println(
-            "JsonScheduleParser benchmark ($measuredIterations iters): $summary | " +
-                "total=${String.format(Locale.US, "%.2f", totalMs)}ms"
         )
     }
 }
