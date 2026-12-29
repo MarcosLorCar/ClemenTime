@@ -15,6 +15,8 @@ import com.marcoslorcar.clementime.ui.model.scheduleDisplaySettings
 import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.model.toEntity
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
+import com.marcoslorcar.clementime.utils.DAY_END_TIME
+import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
@@ -48,8 +50,8 @@ data class ScheduleUiState(
     val onboardingTooltipsEnabled: Boolean = true,
     val hasSeenOptimizerTooltip: Boolean = false,
     val showAutoChangeTooltip: Boolean = false,
-    val dayStartTime: LocalTime = LocalTime.of(8, 30),
-    val dayEndTime: LocalTime = LocalTime.of(21, 30),
+    val dayStartTime: LocalTime = DAY_START_TIME,
+    val dayEndTime: LocalTime = DAY_END_TIME,
 )
 
 private data class SchedulePeriodState(

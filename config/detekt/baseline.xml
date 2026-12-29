@@ -31,9 +31,6 @@
     <ID>MagicNumber:AcademicPeriod.kt:PeriodConfig$4</ID>
     <ID>MagicNumber:AcademicPeriod.kt:PeriodConfig.Companion$3</ID>
     <ID>MagicNumber:AcademicPeriod.kt:PeriodConfig.Companion$4</ID>
-    <ID>MagicNumber:AddEditSubjectViewModel.kt:AddEditSubjectUiState$21</ID>
-    <ID>MagicNumber:AddEditSubjectViewModel.kt:AddEditSubjectUiState$30</ID>
-    <ID>MagicNumber:AddEditSubjectViewModel.kt:AddEditSubjectUiState$8</ID>
     <ID>MagicNumber:ClemenTimeFirebaseMessagingService.kt:ClemenTimeFirebaseMessagingService$10_000L</ID>
     <ID>MagicNumber:ConflictSolver.kt:ConflictSolver$1000</ID>
     <ID>MagicNumber:ExamsCalendarContent.kt:0.5f</ID>
@@ -41,21 +38,12 @@
     <ID>MagicNumber:FileUtils.kt:1024</ID>
     <ID>MagicNumber:JsonScheduleParser.kt:JsonScheduleParser$3</ID>
     <ID>MagicNumber:JsonScheduleParser.kt:JsonScheduleParser$5</ID>
-    <ID>MagicNumber:MoreViewModel.kt:MoreUiState$21</ID>
-    <ID>MagicNumber:MoreViewModel.kt:MoreUiState$30</ID>
-    <ID>MagicNumber:MoreViewModel.kt:MoreUiState$8</ID>
     <ID>MagicNumber:MoreViewModel.kt:MoreViewModel$14</ID>
     <ID>MagicNumber:MoreViewModel.kt:MoreViewModel$15</ID>
     <ID>MagicNumber:MoreViewModel.kt:MoreViewModel$30</ID>
     <ID>MagicNumber:MoreViewModel.kt:MoreViewModel$44</ID>
     <ID>MagicNumber:NetworkModule.kt:NetworkModule$30</ID>
-    <ID>MagicNumber:ScheduleViewModel.kt:ScheduleUiState$21</ID>
-    <ID>MagicNumber:ScheduleViewModel.kt:ScheduleUiState$30</ID>
-    <ID>MagicNumber:ScheduleViewModel.kt:ScheduleUiState$8</ID>
     <ID>MagicNumber:ScheduleWidgetUtils.kt:ScheduleWidgetUtils$1000L</ID>
-    <ID>MagicNumber:SubjectsViewModel.kt:SubjectsUiState$21</ID>
-    <ID>MagicNumber:SubjectsViewModel.kt:SubjectsUiState$30</ID>
-    <ID>MagicNumber:SubjectsViewModel.kt:SubjectsUiState$8</ID>
     <ID>MagicNumber:ToggleWidgetDayAction.kt:5</ID>
     <ID>MagicNumber:Utils.kt:3</ID>
     <ID>MatchingDeclarationName:ExamSheets.kt:ExamSheetTarget</ID>

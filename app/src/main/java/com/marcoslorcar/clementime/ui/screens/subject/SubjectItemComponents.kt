@@ -59,6 +59,8 @@ import com.marcoslorcar.clementime.data.uiColor
 import com.marcoslorcar.clementime.ui.components.ScheduleMiniPreview
 import com.marcoslorcar.clementime.ui.theme.ClemenTimeTheme
 import com.marcoslorcar.clementime.ui.theme.contrastingTextColor
+import com.marcoslorcar.clementime.utils.DAY_END_TIME
+import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -74,8 +76,8 @@ fun SubjectItemCard(
     onDeleteClick: () -> Unit,
     onNavigateToSchedule: (DayOfWeek, Long?) -> Unit,
     onToggleSelection: () -> Unit,
-    dayStartTime: LocalTime = LocalTime.of(8, 30),
-    dayEndTime: LocalTime = LocalTime.of(21, 30),
+    dayStartTime: LocalTime = DAY_START_TIME,
+    dayEndTime: LocalTime = DAY_END_TIME,
 ) {
     val subject = subjectWithSlots.subject
     var isExpanded by remember { mutableStateOf(false) }

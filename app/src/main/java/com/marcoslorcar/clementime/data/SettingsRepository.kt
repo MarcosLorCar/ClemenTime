@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.marcoslorcar.clementime.BuildConfig
 import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
+import com.marcoslorcar.clementime.utils.DAY_END_TIME
+import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -181,16 +183,16 @@ open class SettingsRepository private constructor(private val settingsStore: () 
         get() = readPreference(wasSemesterAutoChangedKey, false)
 
     val dayStartHourFlow: Flow<Int>
-        get() = readPreference(dayStartHourKey, 8)
+        get() = readPreference(dayStartHourKey, DAY_START_TIME.hour)
 
     val dayStartMinuteFlow: Flow<Int>
-        get() = readPreference(dayStartMinuteKey, 30)
+        get() = readPreference(dayStartMinuteKey, DAY_START_TIME.minute)
 
     val dayEndHourFlow: Flow<Int>
-        get() = readPreference(dayEndHourKey, 21)
+        get() = readPreference(dayEndHourKey, DAY_END_TIME.hour)
 
     val dayEndMinuteFlow: Flow<Int>
-        get() = readPreference(dayEndMinuteKey, 30)
+        get() = readPreference(dayEndMinuteKey, DAY_END_TIME.minute)
 
     fun getLastKnownScheduleHashFlow(semester: Int): Flow<String> =
         readPreference(lastKnownScheduleHashKey(semester), "")

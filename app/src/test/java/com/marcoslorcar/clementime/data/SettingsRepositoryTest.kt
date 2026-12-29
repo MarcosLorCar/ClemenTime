@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.marcoslorcar.clementime.BuildConfig
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
+import com.marcoslorcar.clementime.utils.DAY_END_TIME
+import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.worker.FcmTopicManager
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -239,5 +241,19 @@ class SettingsRepositoryTest {
         )
 
         assertEquals(0, store.updateCount)
+    }
+
+    @Test
+    fun defaultDayBounds_emitCanonicalStartAndEndTimesOnFreshInstall() = runTest {
+        for (repository in listOf(SettingsRepository(InMemoryPreferences()), SettingsRepository(null))) {
+            assertEquals(8, repository.dayStartHourFlow.first())
+            assertEquals(30, repository.dayStartMinuteFlow.first())
+            assertEquals(21, repository.dayEndHourFlow.first())
+            assertEquals(30, repository.dayEndMinuteFlow.first())
+            assertEquals(DAY_START_TIME.hour, repository.dayStartHourFlow.first())
+            assertEquals(DAY_START_TIME.minute, repository.dayStartMinuteFlow.first())
+            assertEquals(DAY_END_TIME.hour, repository.dayEndHourFlow.first())
+            assertEquals(DAY_END_TIME.minute, repository.dayEndMinuteFlow.first())
+        }
     }
 }

@@ -10,6 +10,8 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
+import com.marcoslorcar.clementime.utils.DAY_END_TIME
+import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalTime
@@ -46,8 +48,8 @@ data class SubjectsUiState(
     val highContrast: Boolean = false,
     val isSemesterSwitcherVisible: Boolean = false,
     val isToolsVisible: Boolean = false,
-    val dayStartTime: LocalTime = LocalTime.of(8, 30),
-    val dayEndTime: LocalTime = LocalTime.of(21, 30),
+    val dayStartTime: LocalTime = DAY_START_TIME,
+    val dayEndTime: LocalTime = DAY_END_TIME,
     val showExamCalendarHint: Boolean = false,
     val isExamsMode: Boolean = false,
     val exams: List<ExamWithSubject> = emptyList(),
