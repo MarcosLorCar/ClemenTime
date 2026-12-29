@@ -113,9 +113,9 @@ Android mitigates this without assuming cross-URL atomicity:
   parameter (`cb=<timestamp>`) and, if configured, the fallback host.
 - If the mismatch persists, Android rejects the mismatched bytes with
   `ScheduleHashMismatchException`:
-  - `ScheduleUpdateWorker` does **not** advance `lastKnownScheduleHash` or
-    `lastScheduleSyncTimestamp`, and returns `ListenableWorker.Result.retry()` so
-    WorkManager retries later once CDN caches converge.
+  - `ScheduleUpdateWorker` does **not** advance `lastKnownScheduleHash` and
+    returns `ListenableWorker.Result.retry()` so WorkManager retries later once
+    CDN caches converge.
   - `ImportRepository.fetchRemoteScheduleSchema` refuses to cache mismatched
     bytes or silently substitute a stale cached revision whose hash differs from
     the catalog entry.

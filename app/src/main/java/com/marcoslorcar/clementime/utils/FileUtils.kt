@@ -260,18 +260,6 @@ internal fun isImageMimeOrExtension(mimeType: String?, uriString: String): Boole
     return ext in IMAGE_EXTENSIONS
 }
 
-fun isImageFile(context: Context, uriString: String): Boolean {
-    val uri = uriString.toUri()
-    val mimeType =
-        if (uri.scheme == "content") {
-            context.contentResolver.getType(uri)
-        } else {
-            val file = if (uri.scheme == "file") File(uri.path.orEmpty()) else File(uriString)
-            getMimeType(file)
-        }
-    return isImageMimeOrExtension(mimeType, uriString)
-}
-
 fun isUriAccessible(context: Context, uriString: String): Boolean {
     return runCatching {
             val uri = uriString.toUri()

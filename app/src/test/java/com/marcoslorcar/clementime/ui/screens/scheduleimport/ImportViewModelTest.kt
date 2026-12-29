@@ -732,6 +732,79 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun toggleSelection_inNonSelectionState_isNoOpAndDoesNotScheduleConflictJob() {
+        val queuedDispatcher = QueuedTestDispatcher()
+        val viewModel =
+            ImportViewModel(
+                repository = mockRepository,
+                parser = JsonScheduleParser(),
+                context = null,
+                settingsRepository = fakeSettingsRepository,
+                defaultDispatcher = queuedDispatcher,
+            )
+        val stateFlow = getUiStateFlow(viewModel)
+        val libraryState = ImportUiState.Library(files = listOf(ImportFile("test_file", "Test")))
+        stateFlow.value = libraryState
+
+        viewModel.toggleSubjectSelection(subject1, "1º A")
+        assertEquals(libraryState, viewModel.uiState.value)
+        assertEquals(0, queuedDispatcher.pendingCount)
+        assertTrue(getConflictJob(viewModel) == null)
+
+        viewModel.toggleAllSubjects(listOf(selected1, selected2))
+        assertEquals(libraryState, viewModel.uiState.value)
+        assertEquals(0, queuedDispatcher.pendingCount)
+        assertTrue(getConflictJob(viewModel) == null)
+    }
+
+    @Test
+    fun toggleAllSubjects_toEmpty_clearsConflictStatusImmediatelyAndCancelsActiveJob() {
+        val queuedDispatcher = QueuedTestDispatcher()
+        val theorySlot =
+            com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                dayOfWeek = "MONDAY",
+                startTime = "09:00",
+                endTime = "11:00",
+                entryType = "THEORY",
+            )
+        val s1 = JsonSubject(code = "S1", name = "Sub 1", theorySlots = listOf(theorySlot))
+        val s2 = JsonSubject(code = "S2", name = "Sub 2", theorySlots = listOf(theorySlot))
+        val targets = listOf(SelectedSubject(s1, "General"), SelectedSubject(s2, "General"))
+
+        val viewModel =
+            ImportViewModel(
+                repository = mockRepository,
+                parser = JsonScheduleParser(),
+                context = null,
+                settingsRepository = fakeSettingsRepository,
+                defaultDispatcher = queuedDispatcher,
+            )
+        val stateFlow = getUiStateFlow(viewModel)
+        stateFlow.value =
+            ImportUiState.Selection(
+                schema = ScheduleJsonSchema(subjects = listOf(s1, s2)),
+                selectedSubjects = targets.toSet(),
+                selectedFile = ImportFile("test_file", "Test"),
+                conflictStatus = ConflictStatus.Valid,
+            )
+
+        // Start a pending conflict calculation job via empty-target no-op or toggle, then bulk-deselect to empty
+        viewModel.toggleAllSubjects(emptyList())
+        assertEquals(targets.toSet(), (viewModel.uiState.value as ImportUiState.Selection).selectedSubjects)
+        val activeJob = getConflictJob(viewModel)
+        assertTrue(activeJob?.isActive == true)
+
+        viewModel.toggleAllSubjects(targets)
+        assertTrue(activeJob?.isCancelled == true)
+        val afterBulkClear = viewModel.uiState.value as ImportUiState.Selection
+        assertTrue(afterBulkClear.selectedSubjects.isEmpty())
+        assertEquals(ConflictStatus.None, afterBulkClear.conflictStatus)
+
+        queuedDispatcher.runAll()
+        assertEquals(ConflictStatus.None, (viewModel.uiState.value as ImportUiState.Selection).conflictStatus)
+    }
+
+    @Test
     fun confirmImport_cancelsActiveConflictCalculationJob() =
         runTest(testDispatcher) {
             val queuedDispatcher = QueueingDispatcher()

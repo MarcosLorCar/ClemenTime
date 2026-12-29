@@ -6,7 +6,7 @@ import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
-import com.marcoslorcar.clementime.data.api.GitHubScheduleApiService
+import com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.ImportSourceType
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
@@ -15,6 +15,9 @@ import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
+import com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry
+import com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry
+import com.marcoslorcar.clementime.testing.FakeGitHubScheduleApiService
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
@@ -339,24 +342,20 @@ class ImportRepositoryTest {
         val term = RemoteScheduleSummary(id = "2C", title = "Second period", path = "2C.json", hash = "hash")
         val requestedUrls = mutableListOf<String>()
         val api =
-            object : GitHubScheduleApiService {
-                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> {
+            FakeGitHubScheduleApiService(
+                onCatalog = { url ->
                     requestedUrls.add(url)
-                    return Response.error(404, "".toResponseBody())
-                }
-
-                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> {
+                    Response.error(404, "".toResponseBody())
+                },
+                onIndex = { url ->
                     requestedUrls.add(url)
-                    return if (url == "$fallbackBase/schedules_index.json") {
+                    if (url == "$fallbackBase/schedules_index.json") {
                         Response.success(listOf(term))
                     } else {
                         Response.error(404, "".toResponseBody())
                     }
-                }
-
-                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> =
-                    error("The catalog should not download a schedule")
-            }
+                },
+            )
         val repository = ImportRepository(dao = FakeScheduleDao(), apiService = api)
 
         val (effectiveBaseUrl, catalog) = repository.fetchRemoteCatalog(customBase).getOrThrow()
@@ -392,29 +391,28 @@ class ImportRepositoryTest {
         val fakeDao = FakeScheduleDao(initialSubjects = listOf(SubjectWithSlots(subject, emptyList())))
         var rawFetchCount = 0
         val fakeApi =
-            object : com.marcoslorcar.clementime.data.api.GitHubScheduleApiService {
-                override suspend fun getScheduleCatalog(url: String) =
-                    retrofit2.Response.success(
-                        com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog(
+            FakeGitHubScheduleApiService(
+                onCatalog = {
+                    Response.success(
+                        ScheduleCatalog(
                             universities =
                                 listOf(
-                                    com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry(
+                                    UniversityCatalogEntry(
                                         id = "uclm",
                                         name = "UCLM",
                                         faculties =
                                             listOf(
-                                                com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry(
+                                                FacultyCatalogEntry(
                                                     id = "esi",
                                                     name = "ESI",
                                                     terms =
                                                         listOf(
-                                                            com.marcoslorcar.clementime.data.importing.model
-                                                                .TermCatalogEntry(
-                                                                    id = "1C",
-                                                                    name = "1C",
-                                                                    path = "1C.json",
-                                                                    hash = "h1",
-                                                                )
+                                                            TermCatalogEntry(
+                                                                id = "1C",
+                                                                name = "1C",
+                                                                path = "1C.json",
+                                                                hash = "h1",
+                                                            )
                                                         ),
                                                 )
                                             ),
@@ -422,19 +420,13 @@ class ImportRepositoryTest {
                                 )
                         )
                     )
-
-                override suspend fun getScheduleIndex(url: String) =
-                    retrofit2.Response.success(
-                        emptyList<com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary>()
-                    )
-
-                override suspend fun getRawScheduleSchema(url: String): retrofit2.Response<okhttp3.ResponseBody> {
+                },
+                onIndex = { Response.success(emptyList()) },
+                onRaw = {
                     rawFetchCount++
-                    return retrofit2.Response.success(
-                        with(okhttp3.ResponseBody.Companion) { "[]".toResponseBody(null) }
-                    )
-                }
-            }
+                    Response.success("[]".toResponseBody())
+                },
+            )
         val repository = ImportRepository(dao = fakeDao, apiService = fakeApi)
         val diffs =
             listOf(
@@ -741,19 +733,13 @@ class ImportRepositoryTest {
         val requestedUrls = mutableListOf<String>()
 
         val fakeApi =
-            object : GitHubScheduleApiService {
-                override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> =
-                    error("Unused in direct download test")
-
-                override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-                    error("Unused in direct download test")
-
-                override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+            FakeGitHubScheduleApiService(
+                onRaw = { url ->
                     requestedUrls.add(url)
                     val body = if (requestedUrls.size == 1) staleJson else freshJson
-                    return Response.success(body.toResponseBody())
+                    Response.success(body.toResponseBody())
                 }
-            }
+            )
 
         val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
         val summary =
@@ -809,29 +795,28 @@ class ImportRepositoryTest {
         }
 
         val fakeApi =
-            object : GitHubScheduleApiService {
-                override suspend fun getScheduleCatalog(url: String) =
+            FakeGitHubScheduleApiService(
+                onCatalog = {
                     Response.success(
                         ScheduleCatalog(
                             universities =
                                 listOf(
-                                    com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry(
+                                    UniversityCatalogEntry(
                                         id = "uclm",
                                         name = "UCLM",
                                         faculties =
                                             listOf(
-                                                com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry(
+                                                FacultyCatalogEntry(
                                                     id = "esii",
                                                     name = "ESII",
                                                     terms =
                                                         listOf(
-                                                            com.marcoslorcar.clementime.data.importing.model
-                                                                .TermCatalogEntry(
-                                                                    id = "1C",
-                                                                    name = "1C",
-                                                                    path = "uclm/esii/1C.json",
-                                                                    hash = expectedHash,
-                                                                )
+                                                            TermCatalogEntry(
+                                                                id = "1C",
+                                                                name = "1C",
+                                                                path = "uclm/esii/1C.json",
+                                                                hash = expectedHash,
+                                                            )
                                                         ),
                                                 )
                                             ),
@@ -839,12 +824,10 @@ class ImportRepositoryTest {
                                 )
                         )
                     )
-
-                override suspend fun getScheduleIndex(url: String) =
-                    Response.error<List<RemoteScheduleSummary>>(404, "".toResponseBody())
-
-                override suspend fun getRawScheduleSchema(url: String) = Response.success(staleJson.toResponseBody())
-            }
+                },
+                onIndex = { Response.error(404, "".toResponseBody()) },
+                onRaw = { Response.success(staleJson.toResponseBody()) },
+            )
 
         val repository = ImportRepository(dao = fakeDao, apiService = fakeApi)
         val syncResult =
@@ -862,7 +845,6 @@ class ImportRepositoryTest {
             "old-hash",
             fakeSettings.getLastKnownScheduleHashFlow(1).first(),
         )
-        assertEquals(0L, fakeSettings.lastScheduleSyncTimestampFlow.first())
     }
 
     @Test
@@ -1054,8 +1036,9 @@ class ImportRepositoryTest {
         assertEquals(22, settings.dayEndHourFlow.first())
         assertEquals(0, settings.dayEndMinuteFlow.first())
         assertEquals(2, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
-        // Only the 2 matching reads in importTimetableSubjects; zero calls for hour fitting.
-        assertEquals(2, fakeDao.getAllSubjectsWithSlotsCalls)
+        // Timetable import uses the one-shot getAllSubjects query instead of loading slots via Flow.
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(2, fakeDao.getAllSubjectsCalls)
     }
 
     @Test
@@ -1852,17 +1835,12 @@ class ImportRepositoryTest {
 
             var rawCallCount = 0
             val fakeApi =
-                object : GitHubScheduleApiService {
-                    override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> = error("Unused")
-
-                    override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-                        error("Unused")
-
-                    override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                FakeGitHubScheduleApiService(
+                    onRaw = {
                         rawCallCount++
-                        return Response.success(rawJson.toResponseBody())
+                        Response.success(rawJson.toResponseBody())
                     }
-                }
+                )
             val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
             val file =
                 ImportFile(
@@ -1917,17 +1895,12 @@ class ImportRepositoryTest {
 
             var rawCallCount = 0
             val fakeApi =
-                object : GitHubScheduleApiService {
-                    override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> = error("Unused")
-
-                    override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-                        error("Unused")
-
-                    override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                FakeGitHubScheduleApiService(
+                    onRaw = {
                         rawCallCount++
-                        return Response.success(rawJson.toResponseBody())
+                        Response.success(rawJson.toResponseBody())
                     }
-                }
+                )
             val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
             val scopedFile =
                 ImportFile(
@@ -1976,17 +1949,12 @@ class ImportRepositoryTest {
 
             var rawCallCount = 0
             val fakeApi =
-                object : GitHubScheduleApiService {
-                    override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> = error("Unused")
-
-                    override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-                        error("Unused")
-
-                    override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                FakeGitHubScheduleApiService(
+                    onRaw = {
                         rawCallCount++
-                        return Response.success(validJson.toResponseBody())
+                        Response.success(validJson.toResponseBody())
                     }
-                }
+                )
             val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
             val file =
                 ImportFile(
@@ -2037,18 +2005,13 @@ class ImportRepositoryTest {
             var rawCallCount = 0
             var shouldFailNetwork = true
             val fakeApi =
-                object : GitHubScheduleApiService {
-                    override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> = error("Unused")
-
-                    override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-                        error("Unused")
-
-                    override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                FakeGitHubScheduleApiService(
+                    onRaw = {
                         rawCallCount++
                         if (shouldFailNetwork) throw IOException("Offline")
-                        return Response.success(freshJson.toResponseBody())
+                        Response.success(freshJson.toResponseBody())
                     }
-                }
+                )
             val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
 
             // 1) Null remoteHash with network error: queries network first, then recovers cache
@@ -2105,17 +2068,12 @@ class ImportRepositoryTest {
 
             var rawCallCount = 0
             val fakeApi =
-                object : GitHubScheduleApiService {
-                    override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> = error("Unused")
-
-                    override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-                        error("Unused")
-
-                    override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                FakeGitHubScheduleApiService(
+                    onRaw = {
                         rawCallCount++
-                        return Response.success(freshJson.toResponseBody())
+                        Response.success(freshJson.toResponseBody())
                     }
-                }
+                )
             val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
             val file =
                 ImportFile(
@@ -2161,18 +2119,13 @@ class ImportRepositoryTest {
             var rawCallCount = 0
             var bytesTransferred = 0L
             val fakeApi =
-                object : GitHubScheduleApiService {
-                    override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> = error("Unused")
-
-                    override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-                        error("Unused")
-
-                    override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                FakeGitHubScheduleApiService(
+                    onRaw = {
                         rawCallCount++
                         bytesTransferred += fixtureBytes.size.toLong()
-                        return Response.success(fixtureBytes.toResponseBody())
+                        Response.success(fixtureBytes.toResponseBody())
                     }
-                }
+                )
             val repository = ImportRepository(dao = FakeScheduleDao(), apiService = fakeApi)
             val file =
                 ImportFile(
@@ -2223,17 +2176,12 @@ class ImportRepositoryTest {
 
             var rawCallCount = 0
             val failingApi =
-                object : GitHubScheduleApiService {
-                    override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> = error("Unused")
-
-                    override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-                        error("Unused")
-
-                    override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                FakeGitHubScheduleApiService(
+                    onRaw = {
                         rawCallCount++
                         throw IOException("Offline")
                     }
-                }
+                )
             val repository = ImportRepository(dao = FakeScheduleDao(), apiService = failingApi)
 
             val otherFacultyWithHash =
@@ -2284,17 +2232,12 @@ class ImportRepositoryTest {
 
             var rawCallCount = 0
             val failingApi =
-                object : GitHubScheduleApiService {
-                    override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> = error("Unused")
-
-                    override suspend fun getScheduleIndex(url: String): Response<List<RemoteScheduleSummary>> =
-                        error("Unused")
-
-                    override suspend fun getRawScheduleSchema(url: String): Response<okhttp3.ResponseBody> {
+                FakeGitHubScheduleApiService(
+                    onRaw = {
                         rawCallCount++
                         throw IOException("Offline")
                     }
-                }
+                )
             val repository = ImportRepository(dao = FakeScheduleDao(), apiService = failingApi)
             val file =
                 ImportFile(
@@ -2314,5 +2257,79 @@ class ImportRepositoryTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun importSubjects_usesOneShotSubjectQueryPreservingUserFieldsAndNameOrder() = runTest {
+        val attached =
+            listOf(
+                com.marcoslorcar.clementime.data.AttachedFileItem(
+                    id = "file-1",
+                    name = "syllabus.pdf",
+                    fileType = "PDF",
+                    uriString = "content://docs/syllabus.pdf",
+                )
+            )
+        val zebraDuplicate =
+            Subject(
+                id = 10L,
+                code = "ALG",
+                name = "Zebra Algebra",
+                color = 0xFF9C27B0.toInt(),
+                isActive = true,
+                defaultDurationMinutes = 60,
+                notes = "Wrong duplicate",
+                semester = 1,
+            )
+        val alphaDuplicate =
+            Subject(
+                id = 20L,
+                code = "ALG",
+                name = "Alpha Algebra",
+                color = 0xFF4CAF50.toInt(),
+                isActive = true,
+                defaultDurationMinutes = 120,
+                notes = "Keep user notes",
+                attachedFiles = attached,
+                selectedLabGroup = "L2",
+                semester = 1,
+            )
+        val fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(zebraDuplicate, emptyList()),
+                        SubjectWithSlots(alphaDuplicate, emptyList()),
+                    )
+            )
+        val repository = ImportRepository(dao = fakeDao)
+
+        repository.importSubjects(
+            listOf(
+                SelectedSubject(
+                    JsonSubject(
+                        code = "ALG",
+                        name = "Algebra Updated",
+                        semester = 1,
+                        labVariants =
+                            mapOf(
+                                "L1" to emptyList(),
+                                "L2" to emptyList(),
+                            ),
+                    ),
+                    "1º A",
+                )
+            )
+        )
+
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, fakeDao.getAllSubjectsCalls)
+        val upserted = fakeDao.upsertedSubjects.single().first
+        assertEquals(20L, upserted.id)
+        assertEquals(0xFF4CAF50.toInt(), upserted.color)
+        assertEquals(120, upserted.defaultDurationMinutes)
+        assertEquals("Keep user notes", upserted.notes)
+        assertEquals(attached, upserted.attachedFiles)
+        assertEquals("L2", upserted.selectedLabGroup)
     }
 }

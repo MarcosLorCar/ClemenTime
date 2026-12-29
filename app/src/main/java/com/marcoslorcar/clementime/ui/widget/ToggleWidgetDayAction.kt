@@ -1,7 +1,6 @@
 package com.marcoslorcar.clementime.ui.widget
 
 import android.content.Context
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.glance.GlanceId
@@ -11,7 +10,6 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import java.time.LocalDate
 
-val IS_TOMORROW_KEY = booleanPreferencesKey("is_tomorrow_selected")
 val DAY_OFFSET_KEY = intPreferencesKey("day_offset")
 val NAVIGATED_DATE_KEY = stringPreferencesKey("navigated_date")
 val DIRECTION_KEY = ActionParameters.Key<Int>("direction")
@@ -46,7 +44,6 @@ class ResetWidgetDayAction : ActionCallback {
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
             prefs.toMutablePreferences().apply {
                 this[DAY_OFFSET_KEY] = 0
-                this[IS_TOMORROW_KEY] = false
                 this[NAVIGATED_DATE_KEY] = todayStr
             }
         }
@@ -64,7 +61,7 @@ class NavigateWidgetDayAction : ActionCallback {
         val todayStr = LocalDate.now().toString()
         updateAppWidgetState(context, PreferencesGlanceStateDefinition, glanceId) { prefs ->
             val lastDate = prefs[NAVIGATED_DATE_KEY]
-            val currentOffset = prefs[DAY_OFFSET_KEY] ?: (if (prefs[IS_TOMORROW_KEY] == true) 1 else 0)
+            val currentOffset = prefs[DAY_OFFSET_KEY] ?: 0
             val newOffset =
                 calculateNewDayOffset(
                     currentOffset = currentOffset,
@@ -74,7 +71,6 @@ class NavigateWidgetDayAction : ActionCallback {
                 )
             prefs.toMutablePreferences().apply {
                 this[DAY_OFFSET_KEY] = newOffset
-                this[IS_TOMORROW_KEY] = newOffset != 0
                 this[NAVIGATED_DATE_KEY] = todayStr
             }
         }
