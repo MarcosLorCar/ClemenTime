@@ -1,6 +1,5 @@
 package com.marcoslorcar.clementime.ui.screens.scheduleimport
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,16 +13,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -33,7 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -208,21 +202,12 @@ fun ImportContent(
                         }
                     }
 
-                    IconButton(
-                        onClick = {
-                            isSearchVisible = !isSearchVisible
-                            if (!isSearchVisible) {
-                                onUpdateSearchQuery("")
-                            }
-                        }
-                    ) {
-                        Icon(
-                            imageVector = if (isSearchVisible) Icons.Default.Close else Icons.Default.Search,
-                            contentDescription =
-                                if (isSearchVisible) stringResource(R.string.content_description_close_search)
-                                else stringResource(R.string.content_description_search_subjects),
-                        )
-                    }
+                    ImportSearchToggleButton(
+                        isSearchVisible = isSearchVisible,
+                        onVisibleChange = { isSearchVisible = it },
+                        onClearQuery = { onUpdateSearchQuery("") },
+                        searchContentDescriptionRes = R.string.content_description_search_subjects,
+                    )
                 },
             )
         }
@@ -281,27 +266,12 @@ fun ImportContent(
                 )
             }
 
-            AnimatedVisibility(visible = isSearchVisible) {
-                OutlinedTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = onUpdateSearchQuery,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                    placeholder = { Text(stringResource(R.string.search_subjects_placeholder)) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (uiState.searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { onUpdateSearchQuery("") }) {
-                                Icon(
-                                    Icons.Default.Clear,
-                                    contentDescription = stringResource(R.string.content_description_clear_search),
-                                )
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = CircleShape,
-                )
-            }
+            ImportExpandableSearchBar(
+                visible = isSearchVisible,
+                query = uiState.searchQuery,
+                onQueryChange = onUpdateSearchQuery,
+                placeholderRes = R.string.search_subjects_placeholder,
+            )
 
             if (availableYears.size > 1) {
                 val filterRowState = rememberLazyListState()
