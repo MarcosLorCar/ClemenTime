@@ -4,12 +4,15 @@ import android.content.Context
 import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
+import com.marcoslorcar.clementime.data.importing.model.RemoteExamItem
 import java.io.File
 import java.io.IOException
+import java.util.Locale
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 @Serializable
@@ -42,6 +45,11 @@ internal class RemoteScheduleCache(
         private const val CACHE_FILE_PREFIX = "cache_"
         private const val CACHE_FILE_SUFFIX = ".json"
     }
+
+    internal data class CachedFacultyExams(
+        val hash: String,
+        val exams: List<RemoteExamItem>,
+    )
 
     internal suspend fun getCacheDir(context: Context): File =
         withContext(ioDispatcher) {
@@ -466,4 +474,92 @@ internal class RemoteScheduleCache(
             val file = cacheFile(cacheDir, fileId)
             if (file.exists()) file.readText() else null
         }
+
+    internal suspend fun cacheFacultyExamsInDir(
+        cacheDir: File,
+        universityId: String,
+        facultyId: String,
+        rawBytes: ByteArray,
+        expectedHash: String,
+    ) {
+        withContext(ioDispatcher) {
+            val normalizedExpected = expectedHash.trim()
+            if (facultyId.isBlank() || normalizedExpected.isEmpty()) return@withContext
+            val actualHash = rawBytes.sha256()
+            if (!actualHash.equals(normalizedExpected, ignoreCase = true)) return@withContext
+
+            if (!cacheDir.exists()) {
+                cacheDir.mkdirs()
+            }
+            val key = facultyExamCacheKey(universityId, facultyId)
+            try {
+                examPayloadFile(cacheDir, key).writeBytes(rawBytes)
+                examHashFile(cacheDir, key).writeText(actualHash.lowercase(Locale.ROOT))
+            } catch (ignore: IOException) {
+                // Disk cache writes are best-effort; remote exams are still reconciled in memory.
+            }
+        }
+    }
+
+    internal suspend fun readVerifiedFacultyExamsInDir(
+        cacheDir: File,
+        universityId: String,
+        facultyId: String,
+        expectedHash: String? = null,
+    ): CachedFacultyExams? =
+        withContext(ioDispatcher) {
+            if (facultyId.isBlank()) return@withContext null
+            val key = facultyExamCacheKey(universityId, facultyId)
+            val payloadFile = examPayloadFile(cacheDir, key)
+            if (!payloadFile.exists()) return@withContext null
+
+            val targetHash =
+                if (expectedHash != null) {
+                    expectedHash.trim().takeIf { it.isNotEmpty() } ?: return@withContext null
+                } else {
+                    val hashFile = examHashFile(cacheDir, key)
+                    if (!hashFile.exists()) return@withContext null
+                    try {
+                        hashFile.readText().trim().takeIf { it.isNotEmpty() } ?: return@withContext null
+                    } catch (ignore: IOException) {
+                        return@withContext null
+                    }
+                }
+
+            val rawBytes =
+                try {
+                    payloadFile.readBytes()
+                } catch (ignore: IOException) {
+                    return@withContext null
+                }
+            val actualHash = rawBytes.sha256()
+            if (!actualHash.equals(targetHash, ignoreCase = true)) return@withContext null
+
+            val exams =
+                try {
+                    json.decodeFromString<List<RemoteExamItem>>(rawBytes.toString(Charsets.UTF_8))
+                } catch (ignore: SerializationException) {
+                    return@withContext null
+                } catch (ignore: IllegalArgumentException) {
+                    return@withContext null
+                }
+            CachedFacultyExams(hash = actualHash, exams = exams)
+        }
 }
+
+private const val EXAM_CACHE_FILE_PREFIX = "exams_"
+private const val EXAM_CACHE_FILE_SUFFIX = ".json"
+private const val EXAM_HASH_FILE_SUFFIX = ".sha256"
+private val SAFE_EXAM_KEY_SEGMENT_REGEX = Regex("[^a-z0-9_-]")
+
+private fun facultyExamCacheKey(universityId: String, facultyId: String): String {
+    val uniPart = universityId.trim().lowercase(Locale.ROOT).replace(SAFE_EXAM_KEY_SEGMENT_REGEX, "_")
+    val facPart = facultyId.trim().lowercase(Locale.ROOT).replace(SAFE_EXAM_KEY_SEGMENT_REGEX, "_")
+    return if (uniPart.isEmpty()) facPart else "${uniPart}_$facPart"
+}
+
+private fun examPayloadFile(cacheDir: File, key: String): File =
+    File(cacheDir, "$EXAM_CACHE_FILE_PREFIX$key$EXAM_CACHE_FILE_SUFFIX")
+
+private fun examHashFile(cacheDir: File, key: String): File =
+    File(cacheDir, "$EXAM_CACHE_FILE_PREFIX$key$EXAM_HASH_FILE_SUFFIX")

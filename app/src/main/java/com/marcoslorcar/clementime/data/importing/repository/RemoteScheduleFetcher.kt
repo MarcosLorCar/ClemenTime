@@ -19,6 +19,7 @@ import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -29,11 +30,18 @@ class ScheduleHashMismatchException(
     val actualHash: String,
 ) : IllegalStateException("Downloaded schedule SHA-256 ($actualHash) did not match catalog hash ($expectedHash)")
 
+data class RemoteCatalogResult(
+    val baseUrl: String,
+    val catalog: ScheduleCatalog,
+    val isLegacyFallback: Boolean = false,
+)
+
 internal class RemoteScheduleFetcher(
     private val apiService: GitHubScheduleApiService?,
     private val parser: JsonScheduleParser,
     private val json: Json,
     private val cache: RemoteScheduleCache,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private companion object {
         const val CACHE_BUST_WINDOW_MS = 10_000L
@@ -225,7 +233,7 @@ internal class RemoteScheduleFetcher(
         cacheBust: Boolean = false,
         universityId: String? = null,
     ): Result<FacultySchedules> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val service = apiService ?: return@withContext Result.failure(Exception("Network service unavailable"))
             withFallbackHostRetry(
                 rawBaseUrl = rawBaseUrl,
@@ -312,8 +320,8 @@ internal class RemoteScheduleFetcher(
     suspend fun fetchRemoteCatalog(
         rawBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
         cacheBust: Boolean = false,
-    ): Result<Pair<String, ScheduleCatalog>> =
-        withContext(Dispatchers.IO) {
+    ): Result<RemoteCatalogResult> =
+        withContext(ioDispatcher) {
             val service = apiService ?: return@withContext Result.failure(Exception("Network service unavailable"))
             withFallbackHostRetry(rawBaseUrl = rawBaseUrl) { baseUrl ->
                 fetchRemoteCatalogFromBase(
@@ -328,12 +336,12 @@ internal class RemoteScheduleFetcher(
         service: GitHubScheduleApiService,
         baseUrl: String,
         cacheBustToken: String?,
-    ): Result<Pair<String, ScheduleCatalog>> {
+    ): Result<RemoteCatalogResult> {
         val catalogUrl = buildEndpointUrl(baseUrl, CATALOG_FILE_NAME, cacheBustToken)
         val response = fetchOrNull { service.getScheduleCatalog(catalogUrl) }
         val catalogBody = response?.body()
         if (response != null && response.isSuccessful && catalogBody != null) {
-            return Result.success(Pair(baseUrl, catalogBody))
+            return Result.success(RemoteCatalogResult(baseUrl, catalogBody, isLegacyFallback = false))
         }
 
         // Fall back to legacy schedules_index.json wrapped into a synthetic ScheduleCatalog
@@ -372,7 +380,7 @@ internal class RemoteScheduleFetcher(
                             )
                         )
                 )
-            Result.success(Pair(baseUrl, syntheticCatalog))
+            Result.success(RemoteCatalogResult(baseUrl, syntheticCatalog, isLegacyFallback = true))
         } else {
             val code = response?.code() ?: indexResponse?.code() ?: 0
             val msg = response?.message() ?: indexResponse?.message() ?: "Unknown error"
@@ -387,12 +395,17 @@ internal class RemoteScheduleFetcher(
         val slots: List<JsonFlatSlot>,
     )
 
+    class VerifiedExamsDownload(
+        val rawBytes: ByteArray,
+        val exams: List<RemoteExamItem>,
+    )
+
     suspend fun downloadExamsVerified(
         baseUrl: String,
         entry: ExamsCatalogEntry,
         apiServiceOverride: GitHubScheduleApiService? = null,
-    ): Result<List<RemoteExamItem>> =
-        withContext(Dispatchers.IO) {
+    ): Result<VerifiedExamsDownload> =
+        withContext(ioDispatcher) {
             if (entry.hash.isBlank()) {
                 return@withContext Result.failure(IllegalArgumentException("Exam catalog hash is empty"))
             }
@@ -401,7 +414,10 @@ internal class RemoteScheduleFetcher(
                     expectedHash = entry.hash,
                     apiServiceOverride = apiServiceOverride,
                 )
-                .mapCatching { bytes -> json.decodeFromString<List<RemoteExamItem>>(bytes.toString(Charsets.UTF_8)) }
+                .mapCatching { bytes ->
+                    val exams = json.decodeFromString<List<RemoteExamItem>>(bytes.toString(Charsets.UTF_8))
+                    VerifiedExamsDownload(rawBytes = bytes, exams = exams)
+                }
         }
 
     suspend fun downloadFlatScheduleVerified(
@@ -409,7 +425,7 @@ internal class RemoteScheduleFetcher(
         summary: RemoteScheduleSummary,
         apiServiceOverride: GitHubScheduleApiService? = null,
     ): Result<FlatScheduleDownload> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val fullUrl = resolveScheduleUrl(baseUrl, summary.path)
             val rawBytes =
                 downloadVerifiedRawSchedule(
@@ -440,7 +456,7 @@ internal class RemoteScheduleFetcher(
         context: Context,
         file: ImportFile,
     ): Result<ScheduleJsonSchema> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             fetchRemoteScheduleSchemaInDir(cache.getCacheDir(context), file)
         }
 
@@ -448,7 +464,7 @@ internal class RemoteScheduleFetcher(
         cacheDir: File,
         file: ImportFile,
     ): Result<ScheduleJsonSchema> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val metadataList = cache.readCacheMetadataInDir(cacheDir).toMutableList()
             val existingEntry = findExistingCacheEntry(metadataList, file)
             val expectedHash = file.remoteHash?.trim()?.takeIf { it.isNotEmpty() }

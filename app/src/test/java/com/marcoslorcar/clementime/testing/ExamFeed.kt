@@ -32,11 +32,13 @@ class ExamFeed(exams: List<RemoteExamItem> = listOf(catalogExam)) : GitHubSchedu
     var body: String? = file
     var catalogAvailable: Boolean = true
     var includeExamsEntry: Boolean = true
+    val requestedCatalogUrls = mutableListOf<String>()
     val requestedFiles = mutableListOf<String>()
     val entry: ExamsCatalogEntry
         get() = ExamsCatalogEntry("university/faculty/exams.json", file.sha256(), "2099-12-01")
 
     override suspend fun getScheduleCatalog(url: String): Response<ScheduleCatalog> {
+        requestedCatalogUrls.add(url)
         if (!catalogAvailable) return Response.error(503, "Offline".toResponseBody())
         return Response.success(
             ScheduleCatalog(

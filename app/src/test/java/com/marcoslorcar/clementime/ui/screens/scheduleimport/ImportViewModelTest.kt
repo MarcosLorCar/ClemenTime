@@ -3,20 +3,29 @@ package com.marcoslorcar.clementime.ui.screens.scheduleimport
 import com.marcoslorcar.clementime.data.PeriodConfig
 import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.SettingsRepository
+import com.marcoslorcar.clementime.data.importing.model.ExamsCatalogEntry
+import com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.ImportSourceType
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.model.JsonGroup
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
 import com.marcoslorcar.clementime.data.importing.model.JsonYear
+import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
+import com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry
+import com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
+import com.marcoslorcar.clementime.data.importing.repository.CacheMetadata
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
+import com.marcoslorcar.clementime.data.importing.repository.withRemoteFaculty
+import com.marcoslorcar.clementime.testing.ExamFeed
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.QueueingDispatcher
 import com.marcoslorcar.clementime.testing.TrackingDispatcher
+import com.marcoslorcar.clementime.testing.catalogExam
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.ConflictStatus
@@ -1151,6 +1160,212 @@ class ImportViewModelTest {
             defaultDelegate.close()
         }
     }
+
+    @Test
+    fun mapCatalogToImportFiles_preservesExamEntryAndEffectiveBaseUrl() {
+        val viewModel = ImportViewModel(mockRepository, JsonScheduleParser(), null, fakeSettingsRepository)
+        val examsEntry = ExamsCatalogEntry("university/faculty/exams.json", "abc123", "2099-12-01")
+        val catalog =
+            ScheduleCatalog(
+                universities =
+                    listOf(
+                        UniversityCatalogEntry(
+                            id = "university",
+                            name = "University",
+                            faculties =
+                                listOf(
+                                    FacultyCatalogEntry(
+                                        id = "faculty",
+                                        name = "Faculty",
+                                        terms =
+                                            listOf(
+                                                TermCatalogEntry(
+                                                    id = "1C",
+                                                    name = "Semester 1",
+                                                    path = "university/faculty/1C.json",
+                                                    hash = "term-hash",
+                                                )
+                                            ),
+                                        exams = examsEntry,
+                                    )
+                                ),
+                        )
+                    )
+            )
+
+        val mapped =
+            viewModel.mapCatalogToImportFiles(
+                effectiveBaseUrl = "https://example.test/dist",
+                catalog = catalog,
+                cacheMetadata = emptyList(),
+                cachedScheduleIds = emptySet(),
+            )
+
+        val file = mapped.single()
+        assertEquals(examsEntry, file.examsEntry)
+        assertEquals("https://example.test/dist", file.effectiveBaseUrl)
+        assertFalse(file.isOfflineFallback)
+        assertFalse(file.isLegacyFallback)
+
+        val legacyMapped =
+            viewModel.mapCatalogToImportFiles(
+                effectiveBaseUrl = "https://example.test/dist",
+                catalog = catalog,
+                cacheMetadata = emptyList(),
+                cachedScheduleIds = emptySet(),
+                isLegacyFallback = true,
+            )
+        assertTrue(legacyMapped.single().isLegacyFallback)
+    }
+
+    @Test
+    fun mapOfflineCacheToImportFiles_setsOfflineFallbackAndClearsExamMetadata() {
+        val viewModel = ImportViewModel(mockRepository, JsonScheduleParser(), null, fakeSettingsRepository)
+        val metadata =
+            listOf(
+                CacheMetadata(
+                    id = "university_faculty_1C",
+                    title = "Semester 1",
+                    description = null,
+                    remotePath = "https://example.test/dist/university/faculty/1C.json",
+                    lastUsed = 1_000L,
+                    hash = "term-hash",
+                    universityId = "university",
+                    universityName = "University",
+                    facultyId = "faculty",
+                    facultyName = "Faculty",
+                    termId = "1C",
+                )
+            )
+
+        val mapped =
+            viewModel.mapOfflineCacheToImportFiles(
+                cacheMetadata = metadata,
+                cachedScheduleIds = setOf("university_faculty_1C"),
+                activeUniId = "university",
+                activeFacId = "faculty",
+            )
+
+        val file = mapped.single()
+        assertTrue(file.isOfflineFallback)
+        assertEquals(null, file.examsEntry)
+        assertEquals(null, file.effectiveBaseUrl)
+    }
+
+    @Test
+    fun confirmImport_reusesCatalogExamsMetadataAndExamCacheAcrossColdWarmAndOfflineImports() =
+        runTest(testDispatcher) {
+            val cacheDir = Files.createTempDirectory("import_vm_exam_cache").toFile()
+            try {
+                val dao = FakeScheduleDao()
+                val settings = SettingsRepository(InMemoryPreferences())
+                val secondExam =
+                    catalogExam.copy(
+                        id = "ord-1c:CS102",
+                        codigo = "CS102",
+                        codigos = listOf("CS102"),
+                        asignatura = "Algorithms",
+                    )
+                val api = ExamFeed(listOf(catalogExam, secondExam))
+                val repository =
+                    ImportRepository(
+                        dao = dao,
+                        apiService = api,
+                        settingsRepository = settings,
+                        ioDispatcher = testDispatcher,
+                        defaultDispatcher = testDispatcher,
+                        cacheDirOverride = cacheDir,
+                    )
+                val viewModel =
+                    ImportViewModel(
+                        repository = repository,
+                        parser = JsonScheduleParser(),
+                        context = null,
+                        settingsRepository = settings,
+                        ioDispatcher = testDispatcher,
+                        defaultDispatcher = testDispatcher,
+                    )
+                val onlineFile =
+                    ImportFile(
+                        id = "university_faculty_1C",
+                        title = "Semester 1",
+                        sourceType = ImportSourceType.REMOTE,
+                        universityId = "university",
+                        universityName = "University",
+                        facultyId = "faculty",
+                        facultyName = "Faculty",
+                        termId = "1C",
+                        examsEntry = api.entry,
+                        effectiveBaseUrl = "https://example.test/dist",
+                        isOfflineFallback = false,
+                    )
+
+                fun remoteSelection(code: String, name: String): SelectedSubject {
+                    val schema =
+                        ScheduleJsonSchema(
+                                semester = 1,
+                                subjects = listOf(JsonSubject(code = code, name = name, semester = 1)),
+                            )
+                            .withRemoteFaculty(onlineFile)
+                    return SelectedSubject(schema.subjects.single(), "1º A")
+                }
+
+                // 1. Cold online import: 0 catalog requests + 1 exams.json download.
+                val stateFlow = getUiStateFlow(viewModel)
+                stateFlow.value =
+                    ImportUiState.Selection(
+                        schema = ScheduleJsonSchema(semester = 1),
+                        selectedSubjects = setOf(remoteSelection("CS101-ALT", "Programming")),
+                        selectedFile = onlineFile,
+                    )
+                viewModel.confirmImport()
+                advanceUntilIdle()
+                assertTrue(viewModel.uiState.value is ImportUiState.Success)
+                assertEquals(0, api.requestedCatalogUrls.size)
+                assertEquals(1, api.requestedFiles.size)
+                assertEquals(1, dao.getRemoteExams().size)
+
+                // 2. Warm repeat import: 0 catalog requests + 0 exams.json downloads.
+                stateFlow.value =
+                    ImportUiState.Selection(
+                        schema = ScheduleJsonSchema(semester = 1),
+                        selectedSubjects = setOf(remoteSelection("CS102", "Algorithms")),
+                        selectedFile = onlineFile,
+                    )
+                viewModel.confirmImport()
+                advanceUntilIdle()
+                assertTrue(viewModel.uiState.value is ImportUiState.Success)
+                assertEquals(0, api.requestedCatalogUrls.size)
+                assertEquals(1, api.requestedFiles.size)
+                assertEquals(2, dao.getRemoteExams().size)
+
+                // 3. Offline cached import without cached exams: 0 requests and marks needsSync.
+                cacheDir.listFiles()?.forEach { it.delete() }
+                api.catalogAvailable = false
+                api.body = null
+                val offlineFile =
+                    onlineFile.copy(
+                        isCached = true,
+                        examsEntry = null,
+                        effectiveBaseUrl = null,
+                        isOfflineFallback = true,
+                    )
+                stateFlow.value =
+                    ImportUiState.Selection(
+                        schema = ScheduleJsonSchema(semester = 1),
+                        selectedSubjects = setOf(remoteSelection("CS101-ALT", "Programming")),
+                        selectedFile = offlineFile,
+                    )
+                viewModel.confirmImport()
+                advanceUntilIdle()
+                assertTrue(viewModel.uiState.value is ImportUiState.Success)
+                assertEquals(0, api.requestedCatalogUrls.size)
+                assertEquals(1, api.requestedFiles.size)
+                assertTrue(settings.examsImportNeedsSyncFlow.first())
+            } finally {
+                cacheDir.deleteRecursively()
+            }
+        }
 
     @Test
     fun loadExistingActiveSubjects_batchesSingleRoomQueryAndPreservesCandidateOrder() =

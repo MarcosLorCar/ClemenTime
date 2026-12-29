@@ -250,12 +250,13 @@ constructor(
                         fetched.exams?.let { examsEntry ->
                             async {
                                 importRepository.syncRemoteExams(
-                                    settingsRepository,
-                                    faculty,
-                                    fetched.baseUrl,
-                                    examsEntry,
-                                    previousExamHash,
-                                    apiService,
+                                    settings = settingsRepository,
+                                    faculty = faculty,
+                                    baseUrl = fetched.baseUrl,
+                                    entry = examsEntry,
+                                    previousHash = previousExamHash,
+                                    apiServiceOverride = apiService,
+                                    context = context,
                                 )
                             }
                         }
