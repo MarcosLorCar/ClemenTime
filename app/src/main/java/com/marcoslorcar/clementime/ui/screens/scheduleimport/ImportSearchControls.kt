@@ -2,6 +2,10 @@ package com.marcoslorcar.clementime.ui.screens.scheduleimport
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
@@ -57,7 +61,12 @@ internal fun ImportExpandableSearchBar(
     @StringRes placeholderRes: Int,
     modifier: Modifier = Modifier,
 ) {
-    AnimatedVisibility(visible = visible, modifier = modifier) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically(),
+    ) {
         OutlinedTextField(
             value = query,
             onValueChange = onQueryChange,
