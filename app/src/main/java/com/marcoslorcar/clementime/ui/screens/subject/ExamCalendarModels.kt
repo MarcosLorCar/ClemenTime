@@ -158,7 +158,3 @@ private fun buildCalendarDay(
 fun initialSelectedExamDate(exams: List<ExamWithSubject>, today: LocalDate): LocalDate? =
     exams.asSequence().map { it.exam.date }.filter { !it.isBefore(today) }.minOrNull()
         ?: exams.maxOfOrNull { it.exam.date }
-
-/** Distinct sorted [YearMonth]s that have at least one exam in [exams]. */
-fun examMonthsWithExams(exams: List<ExamWithSubject>): List<YearMonth> =
-    exams.map { YearMonth.from(it.exam.date) }.distinct().sorted()

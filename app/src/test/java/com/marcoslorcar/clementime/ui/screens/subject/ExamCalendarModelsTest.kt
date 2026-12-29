@@ -275,24 +275,6 @@ class ExamCalendarModelsTest {
     }
 
     @Test
-    fun examMonthsWithExams_returnsDistinctSortedMonths() {
-        assertEquals(emptyList<YearMonth>(), examMonthsWithExams(emptyList()))
-
-        val exams =
-            listOf(
-                examItem(1L, LocalDate.of(2027, 1, 15)),
-                examItem(2L, LocalDate.of(2026, 12, 18)),
-                examItem(3L, LocalDate.of(2026, 12, 22)),
-                examItem(4L, LocalDate.of(2026, 6, 5)),
-                examItem(5L, LocalDate.of(2027, 1, 20)),
-            )
-        assertEquals(
-            listOf(YearMonth.of(2026, 6), YearMonth.of(2026, 12), YearMonth.of(2027, 1)),
-            examMonthsWithExams(exams),
-        )
-    }
-
-    @Test
     fun buildExamCalendarTimeline_preservesCrossConvocatoriaConflictsAcrossMultipleMonths() {
         val today = LocalDate.of(2026, 12, 1)
         val allExams =
