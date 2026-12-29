@@ -149,6 +149,101 @@ class TestSynthesizeChangelog(unittest.TestCase):
             result["github_markdown"],
         )
 
+    @patch("scripts.generate_release_notes.discover_gemini_models")
+    @patch("scripts.generate_release_notes.call_gemini")
+    def test_fast_model_success_skips_dynamic_discovery_and_enforces_play_limits(self, mock_call_gemini, mock_discover):
+        mock_call_gemini.return_value = {
+            "github_markdown": "### ✨ Features\n- Fast path",
+            "google_play_es": "• " + "a" * 600,
+            "google_play_en": "• " + "b" * 600,
+        }
+
+        result = release_notes.synthesize_changelog(
+            commits=self.sample_commits,
+            from_tag="v1.6.2",
+            to_ref="v1.6.3",
+            api_key="fake-key",
+            api_key_alt=None,
+            model="gemini-flash-latest",
+        )
+
+        mock_discover.assert_not_called()
+        self.assertEqual(mock_call_gemini.call_count, 1)
+        self.assertLessEqual(len(result["google_play_es"]), release_notes.PLAY_STORE_MAX_CHARS)
+        self.assertLessEqual(len(result["google_play_en"]), release_notes.PLAY_STORE_MAX_CHARS)
+
+    @patch(
+        "scripts.generate_release_notes.discover_gemini_models",
+        return_value=["gemini-flash-latest", "gemini-2.5-flash", ""],
+    )
+    @patch("scripts.generate_release_notes.call_gemini")
+    def test_deduplicates_models_per_key_and_resets_seen_models_for_backup_key(self, mock_call_gemini, mock_discover):
+        def fake_call(_prompt, api_key, model_name):
+            if api_key == "backup-key" and model_name == "gemini-flash-latest":
+                return {
+                    "github_markdown": "### ✨ Features\n- Backup key succeeded",
+                    "google_play_es": "• Mejoras generales.",
+                    "google_play_en": "• General improvements.",
+                }
+            return None
+
+        mock_call_gemini.side_effect = fake_call
+
+        result = release_notes.synthesize_changelog(
+            commits=self.sample_commits,
+            from_tag="v1.6.2",
+            to_ref="v1.6.3",
+            api_key="primary-key",
+            api_key_alt="backup-key",
+            model="gemini-flash-latest",
+        )
+
+        attempted = [(call.args[1], call.args[2]) for call in mock_call_gemini.call_args_list]
+        self.assertEqual(
+            attempted,
+            [
+                ("primary-key", "gemini-flash-latest"),
+                ("primary-key", "gemini-flash-lite-latest"),
+                ("primary-key", "gemini-2.5-flash"),
+                ("primary-key", "gemini-3.6-flash"),
+                ("primary-key", "gemini-3.5-flash-lite"),
+                ("backup-key", "gemini-flash-latest"),
+            ],
+        )
+        mock_discover.assert_called_once_with("primary-key")
+        self.assertIn("Backup key succeeded", result["github_markdown"])
+
+    @patch("scripts.generate_release_notes.discover_gemini_models", return_value=["gemini-2.5-flash"])
+    @patch("scripts.generate_release_notes.call_gemini")
+    def test_exhausted_models_falls_back_to_rule_based_notes_with_normalization(self, mock_call_gemini, mock_discover):
+        # Return an incomplete payload first, then None for all remaining attempts
+        mock_call_gemini.side_effect = [{"github_markdown": "incomplete"}] + [None] * 10
+        commits = [
+            {
+                "hash": "abc9999",
+                "subject": "fix: patch https://github.com/ClemenTime/ClemenTime/pull/160",
+                "author": "Marcos",
+                "body": "",
+            }
+        ]
+
+        result = release_notes.synthesize_changelog(
+            commits=commits,
+            from_tag="v1.6.2",
+            to_ref="v1.6.3",
+            api_key="primary-key",
+            api_key_alt=None,
+            model="",
+        )
+
+        mock_discover.assert_called_once_with("primary-key")
+        self.assertIn(f"{release_notes.GITHUB_REPO_URL}/pull/160", result["github_markdown"])
+        self.assertNotIn("ClemenTime/ClemenTime", result["github_markdown"])
+        self.assertIn(
+            f"**Full Changelog**: {release_notes.GITHUB_REPO_URL}/compare/v1.6.2...v1.6.3",
+            result["github_markdown"],
+        )
+
 
 class TestAppendCompareLink(unittest.TestCase):
     def test_appends_compare_link_when_tags_provided(self):

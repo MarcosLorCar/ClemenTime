@@ -56,7 +56,6 @@ data class SubjectsUiState(
     val examConvocatorias: List<String> = emptyList(),
     val examConvocatoriaFilter: String? = null,
     val filteredExams: List<ExamWithSubject> = emptyList(),
-    val savedExamConvocatoria: String? = null,
     val isFacultyLinked: Boolean = false,
     val hasExamFeed: Boolean = false,
     val examViewMode: ExamViewMode = ExamViewMode.CALENDAR,
@@ -103,7 +102,6 @@ private data class SemesterExams(
 private data class FilteredExamsState(
     val semester: Int,
     val exams: List<ExamWithSubject>,
-    val savedExamConvocatoria: String?,
     val examConvocatorias: List<String>,
     val examConvocatoriaFilter: String?,
     val filteredExams: List<ExamWithSubject>,
@@ -152,15 +150,11 @@ sealed interface SubjectsUiEvent {
 
     data class ToggleGroupSelection(val subjectIds: List<Long>) : SubjectsUiEvent
 
-    object DisableSelectedSubjects : SubjectsUiEvent
-
     object ToggleSelectedSubjectsActive : SubjectsUiEvent
 
     data class SemesterChanged(val semester: Int) : SubjectsUiEvent
 
     object ToggleSemesterSwitcher : SubjectsUiEvent
-
-    object CloseSemesterSwitcher : SubjectsUiEvent
 
     object ToggleTools : SubjectsUiEvent
 
@@ -267,7 +261,6 @@ constructor(
             FilteredExamsState(
                 semester = semesterExams.semester,
                 exams = semesterExams.exams,
-                savedExamConvocatoria = savedConvocatoria,
                 examConvocatorias = semesterExams.convocatorias,
                 examConvocatoriaFilter = filter,
                 filteredExams = filterExamsByConvocatoria(semesterExams.exams, filter),
@@ -367,7 +360,6 @@ constructor(
                     examConvocatorias = data.exams.examConvocatorias,
                     examConvocatoriaFilter = data.exams.examConvocatoriaFilter,
                     filteredExams = data.exams.filteredExams,
-                    savedExamConvocatoria = data.exams.savedExamConvocatoria,
                     isFacultyLinked = settings.isFacultyLinked,
                     hasExamFeed = settings.hasExamFeed,
                     examViewMode = controls.examViewMode,
@@ -439,14 +431,6 @@ constructor(
                     state.copy(selectedSubjectIds = updated)
                 }
             }
-            is SubjectsUiEvent.DisableSelectedSubjects -> {
-                viewModelScope.launch {
-                    val idsToDisable = _selectionState.value.selectedSubjectIds.toList()
-                    scheduleDao.updateSubjectsActiveStatus(idsToDisable, false)
-                    ScheduleWidgetUtils.updateWidget(context)
-                    clearSelection()
-                }
-            }
             is SubjectsUiEvent.ToggleSelectedSubjectsActive -> {
                 viewModelScope.launch {
                     val loadedById = uiState.value.subjects.associateBy { it.subject.id }
@@ -477,9 +461,6 @@ constructor(
                         settingsRepository.setWasSemesterAutoChanged(false)
                     }
                 }
-            }
-            is SubjectsUiEvent.CloseSemesterSwitcher -> {
-                _isSemesterSwitcherVisible.value = false
             }
             is SubjectsUiEvent.ToggleTools -> {
                 val nextVisible = !_isToolsVisible.value

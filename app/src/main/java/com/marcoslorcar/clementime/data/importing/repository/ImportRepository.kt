@@ -182,11 +182,12 @@ internal constructor(
                         }
                 is ExamCatalogDecision.Available ->
                     loadOrDownloadFacultyExams(
-                        cacheDir = cacheDir,
-                        faculty = faculty,
-                        baseUrl = decision.baseUrl,
-                        entry = decision.entry,
-                    )
+                            cacheDir = cacheDir,
+                            faculty = faculty,
+                            baseUrl = decision.baseUrl,
+                            entry = decision.entry,
+                        )
+                        .getOrNull()
             }
 
         settings.examSyncMutex.withLock {
@@ -255,7 +256,8 @@ internal constructor(
         faculty: RemoteImportFaculty,
         baseUrl: String,
         entry: ExamsCatalogEntry,
-    ): RemoteScheduleCache.CachedFacultyExams? {
+        apiServiceOverride: GitHubScheduleApiService? = null,
+    ): Result<RemoteScheduleCache.CachedFacultyExams> {
         val cached = cacheDir?.let {
             remoteCache.readVerifiedFacultyExamsInDir(
                 cacheDir = it,
@@ -264,9 +266,12 @@ internal constructor(
                 expectedHash = entry.hash,
             )
         }
-        if (cached != null) return cached
+        if (cached != null) return Result.success(cached)
 
-        val downloaded = remoteFetcher.downloadExamsVerified(baseUrl, entry).getOrNull() ?: return null
+        val downloaded =
+            remoteFetcher.downloadExamsVerified(baseUrl, entry, apiServiceOverride).getOrElse {
+                return Result.failure(it)
+            }
         if (cacheDir != null) {
             remoteCache.cacheFacultyExamsInDir(
                 cacheDir = cacheDir,
@@ -276,7 +281,7 @@ internal constructor(
                 expectedHash = entry.hash,
             )
         }
-        return RemoteScheduleCache.CachedFacultyExams(hash = entry.hash, exams = downloaded.exams)
+        return Result.success(RemoteScheduleCache.CachedFacultyExams(hash = entry.hash, exams = downloaded.exams))
     }
 
     internal suspend fun syncRemoteExams(
@@ -293,33 +298,18 @@ internal constructor(
             return Result.success(emptyList())
         }
         val cacheDir = cacheDirOverride ?: context?.let { remoteCache.getCacheDir(it) }
-        val cached = cacheDir?.let {
-            remoteCache.readVerifiedFacultyExamsInDir(
-                cacheDir = it,
-                universityId = faculty.universityId,
-                facultyId = faculty.facultyId,
-                expectedHash = entry.hash,
-            )
-        }
         val exams =
-            if (cached != null) {
-                cached.exams
-            } else {
-                val download =
-                    remoteFetcher.downloadExamsVerified(baseUrl, entry, apiServiceOverride).getOrElse {
-                        return Result.failure(it)
-                    }
-                if (cacheDir != null) {
-                    remoteCache.cacheFacultyExamsInDir(
-                        cacheDir = cacheDir,
-                        universityId = faculty.universityId,
-                        facultyId = faculty.facultyId,
-                        rawBytes = download.rawBytes,
-                        expectedHash = entry.hash,
-                    )
+            loadOrDownloadFacultyExams(
+                    cacheDir = cacheDir,
+                    faculty = faculty,
+                    baseUrl = baseUrl,
+                    entry = entry,
+                    apiServiceOverride = apiServiceOverride,
+                )
+                .getOrElse {
+                    return Result.failure(it)
                 }
-                download.exams
-            }
+                .exams
         return settings.examSyncMutex.withLock {
             if (
                 !settings.getLinkedExamFaculty().matches(faculty) ||

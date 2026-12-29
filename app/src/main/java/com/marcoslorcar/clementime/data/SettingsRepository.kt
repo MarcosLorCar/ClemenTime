@@ -377,47 +377,48 @@ open class SettingsRepository private constructor(private val settingsStore: () 
 
     val selectedUniversityNameFlow: Flow<String>
         get() =
-            readPreference("") { preferences ->
-                val storedName = preferences[selectedUniversityNameKey]
-                if (!storedName.isNullOrBlank()) {
-                    storedName
-                } else {
-                    val storedId = preferences[selectedUniversityIdKey]
-                    val resolvedId =
-                        resolveSelectedUniversityId(
-                            storedUniversityId = storedId,
-                            legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
-                            legacyHash2 = preferences[lastKnownScheduleHashKey(2)],
-                        )
-                    if (storedId.isNullOrBlank() && resolvedId == LEGACY_FALLBACK_UNIVERSITY_ID) {
-                        "UCLM"
-                    } else {
-                        storedName.orEmpty()
-                    }
-                }
-            }
+            readSelectedLegacyName(
+                nameKey = selectedUniversityNameKey,
+                idKey = selectedUniversityIdKey,
+                fallbackId = LEGACY_FALLBACK_UNIVERSITY_ID,
+                fallbackName = "UCLM",
+            )
 
     val selectedFacultyNameFlow: Flow<String>
         get() =
-            readPreference("") { preferences ->
-                val storedName = preferences[selectedFacultyNameKey]
-                if (!storedName.isNullOrBlank()) {
-                    storedName
+            readSelectedLegacyName(
+                nameKey = selectedFacultyNameKey,
+                idKey = selectedFacultyIdKey,
+                fallbackId = LEGACY_FALLBACK_FACULTY_ID,
+                fallbackName = "Escuela Superior de Informática (ESI)",
+            )
+
+    private fun readSelectedLegacyName(
+        nameKey: Preferences.Key<String>,
+        idKey: Preferences.Key<String>,
+        fallbackId: String,
+        fallbackName: String,
+    ): Flow<String> =
+        readPreference("") { preferences ->
+            val storedName = preferences[nameKey]
+            if (!storedName.isNullOrBlank()) {
+                storedName
+            } else {
+                val storedId = preferences[idKey]
+                val resolvedId =
+                    resolveSelectedLegacyId(
+                        storedId = storedId,
+                        legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
+                        legacyHash2 = preferences[lastKnownScheduleHashKey(2)],
+                        fallbackId = fallbackId,
+                    )
+                if (storedId.isNullOrBlank() && resolvedId == fallbackId) {
+                    fallbackName
                 } else {
-                    val storedId = preferences[selectedFacultyIdKey]
-                    val resolvedId =
-                        resolveSelectedFacultyId(
-                            storedFacultyId = storedId,
-                            legacyHash1 = preferences[lastKnownScheduleHashKey(1)],
-                            legacyHash2 = preferences[lastKnownScheduleHashKey(2)],
-                        )
-                    if (storedId.isNullOrBlank() && resolvedId == LEGACY_FALLBACK_FACULTY_ID) {
-                        "Escuela Superior de Informática (ESI)"
-                    } else {
-                        storedName.orEmpty()
-                    }
+                    storedName.orEmpty()
                 }
             }
+        }
 
     val selectedFcmTopicPrefixFlow: Flow<String>
         get() = readPreference(selectedFcmTopicPrefixKey, "")
@@ -471,20 +472,20 @@ open class SettingsRepository private constructor(private val settingsStore: () 
         }
         preferences[selectedUniversityIdKey] = faculty.universityId
         preferences[selectedFacultyIdKey] = faculty.facultyId
-        if (universityName.isNullOrBlank()) {
-            preferences.remove(selectedUniversityNameKey)
+        setOrRemoveTrimmed(preferences, selectedUniversityNameKey, universityName)
+        setOrRemoveTrimmed(preferences, selectedFacultyNameKey, facultyName)
+        setOrRemoveTrimmed(preferences, selectedFcmTopicPrefixKey, fcmTopicPrefix)
+    }
+
+    private fun setOrRemoveTrimmed(
+        preferences: MutablePreferences,
+        key: Preferences.Key<String>,
+        value: String?,
+    ) {
+        if (value.isNullOrBlank()) {
+            preferences.remove(key)
         } else {
-            preferences[selectedUniversityNameKey] = universityName.trim()
-        }
-        if (facultyName.isNullOrBlank()) {
-            preferences.remove(selectedFacultyNameKey)
-        } else {
-            preferences[selectedFacultyNameKey] = facultyName.trim()
-        }
-        if (fcmTopicPrefix.isNullOrBlank()) {
-            preferences.remove(selectedFcmTopicPrefixKey)
-        } else {
-            preferences[selectedFcmTopicPrefixKey] = fcmTopicPrefix.trim()
+            preferences[key] = value.trim()
         }
     }
 
@@ -571,25 +572,40 @@ open class SettingsRepository private constructor(private val settingsStore: () 
         const val LEGACY_FALLBACK_UNIVERSITY_ID = "uclm"
         const val LEGACY_FALLBACK_FACULTY_ID = "esi"
 
+        private fun resolveSelectedLegacyId(
+            storedId: String?,
+            legacyHash1: String?,
+            legacyHash2: String?,
+            fallbackId: String,
+        ): String {
+            if (!storedId.isNullOrBlank()) return storedId
+            val hasLegacyHashes = !legacyHash1.isNullOrBlank() || !legacyHash2.isNullOrBlank()
+            return if (hasLegacyHashes) fallbackId else ""
+        }
+
         internal fun resolveSelectedUniversityId(
             storedUniversityId: String?,
             legacyHash1: String?,
             legacyHash2: String?,
-        ): String {
-            if (!storedUniversityId.isNullOrBlank()) return storedUniversityId
-            val hasLegacyHashes = !legacyHash1.isNullOrBlank() || !legacyHash2.isNullOrBlank()
-            return if (hasLegacyHashes) LEGACY_FALLBACK_UNIVERSITY_ID else ""
-        }
+        ): String =
+            resolveSelectedLegacyId(
+                storedId = storedUniversityId,
+                legacyHash1 = legacyHash1,
+                legacyHash2 = legacyHash2,
+                fallbackId = LEGACY_FALLBACK_UNIVERSITY_ID,
+            )
 
         internal fun resolveSelectedFacultyId(
             storedFacultyId: String?,
             legacyHash1: String?,
             legacyHash2: String?,
-        ): String {
-            if (!storedFacultyId.isNullOrBlank()) return storedFacultyId
-            val hasLegacyHashes = !legacyHash1.isNullOrBlank() || !legacyHash2.isNullOrBlank()
-            return if (hasLegacyHashes) LEGACY_FALLBACK_FACULTY_ID else ""
-        }
+        ): String =
+            resolveSelectedLegacyId(
+                storedId = storedFacultyId,
+                legacyHash1 = legacyHash1,
+                legacyHash2 = legacyHash2,
+                fallbackId = LEGACY_FALLBACK_FACULTY_ID,
+            )
 
         internal fun resolveLegacySyncMode(
             rawSyncMode: String?,

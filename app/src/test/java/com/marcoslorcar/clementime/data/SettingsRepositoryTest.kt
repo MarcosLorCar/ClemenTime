@@ -139,6 +139,91 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun selectedUniversityAndFacultyNameFlows_resolveLegacyFallbacksAndExplicitNames() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+
+        // Legacy schedule hash 1 triggers UCLM / ESI fallback names when IDs and names are absent.
+        store.edit { it[stringPreferencesKey("last_known_schedule_hash_1")] = "hash-1" }
+        assertEquals(SettingsRepository.LEGACY_FALLBACK_UNIVERSITY_ID, repository.selectedUniversityIdFlow.first())
+        assertEquals(SettingsRepository.LEGACY_FALLBACK_FACULTY_ID, repository.selectedFacultyIdFlow.first())
+        assertEquals("UCLM", repository.selectedUniversityNameFlow.first())
+        assertEquals("Escuela Superior de Informática (ESI)", repository.selectedFacultyNameFlow.first())
+
+        // Legacy schedule hash 2 alone also triggers the fallback names.
+        store.edit {
+            it.remove(stringPreferencesKey("last_known_schedule_hash_1"))
+            it[stringPreferencesKey("last_known_schedule_hash_2")] = "hash-2"
+        }
+        assertEquals("UCLM", repository.selectedUniversityNameFlow.first())
+        assertEquals("Escuela Superior de Informática (ESI)", repository.selectedFacultyNameFlow.first())
+
+        // Explicit stored names take precedence over legacy fallbacks.
+        store.edit {
+            it[stringPreferencesKey("selected_university_name")] = "Universidad Politécnica"
+            it[stringPreferencesKey("selected_faculty_name")] = "ETSIInf"
+        }
+        assertEquals("Universidad Politécnica", repository.selectedUniversityNameFlow.first())
+        assertEquals("ETSIInf", repository.selectedFacultyNameFlow.first())
+
+        // Explicit stored IDs suppress legacy fallback names when stored names are absent.
+        store.edit {
+            it[stringPreferencesKey("selected_university_id")] = "upm"
+            it[stringPreferencesKey("selected_faculty_id")] = "etsiinf"
+            it.remove(stringPreferencesKey("selected_university_name"))
+            it.remove(stringPreferencesKey("selected_faculty_name"))
+        }
+        assertEquals("", repository.selectedUniversityNameFlow.first())
+        assertEquals("", repository.selectedFacultyNameFlow.first())
+    }
+
+    @Test
+    fun selectedNameFlows_preserveBlankStoredNameWhenLegacyFallbackDoesNotTrigger() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        store.edit {
+            it[stringPreferencesKey("selected_university_name")] = "   "
+            it[stringPreferencesKey("selected_faculty_name")] = "  "
+        }
+
+        assertEquals("   ", repository.selectedUniversityNameFlow.first())
+        assertEquals("  ", repository.selectedFacultyNameFlow.first())
+    }
+
+    @Test
+    fun setSelectedFaculty_trimsValuesAndRemovesBlankOptionalFields() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+
+        repository.setSelectedFaculty(
+            universityId = "  upm  ",
+            facultyId = "  etsiinf  ",
+            universityName = "  Universidad Politécnica de Madrid  ",
+            facultyName = "  ETSIInf  ",
+            fcmTopicPrefix = "  upm_etsiinf  ",
+        )
+
+        assertEquals("upm", repository.selectedUniversityIdFlow.first())
+        assertEquals("etsiinf", repository.selectedFacultyIdFlow.first())
+        assertEquals("Universidad Politécnica de Madrid", repository.selectedUniversityNameFlow.first())
+        assertEquals("ETSIInf", repository.selectedFacultyNameFlow.first())
+        assertEquals("upm_etsiinf", repository.selectedFcmTopicPrefixFlow.first())
+
+        // Blank or null optional fields remove previously stored preference keys.
+        repository.setSelectedFaculty(
+            universityId = "upm",
+            facultyId = "etsiinf",
+            universityName = "   ",
+            facultyName = null,
+            fcmTopicPrefix = "",
+        )
+
+        assertEquals("", repository.selectedUniversityNameFlow.first())
+        assertEquals("", repository.selectedFacultyNameFlow.first())
+        assertEquals("", repository.selectedFcmTopicPrefixFlow.first())
+    }
+
+    @Test
     fun fcmTopicManager_topicFor_handlesCustomPrefixAndFallbacks() {
         assertEquals(
             "sched_uclm_esi",

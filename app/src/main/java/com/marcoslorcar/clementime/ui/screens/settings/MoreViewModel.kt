@@ -556,23 +556,7 @@ internal constructor(
     }
 
     fun exportData(context: Context, customUri: Uri, onResult: (ExportStatus) -> Unit) {
-        viewModelScope.launch {
-            onResult(ExportStatus.Exporting)
-            try {
-                val jsonString = serializeExportJson()
-
-                withContext(ioDispatcher) {
-                    context.contentResolver.openOutputStream(customUri)?.use { out ->
-                        out.write(jsonString.toByteArray())
-                    }
-                }
-                onResult(ExportStatus.Success(context.getString(R.string.export_success_local)))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                onResult(ExportStatus.Error(context.getString(R.string.export_error_prefix, e.localizedMessage)))
-            }
-        }
+        exportToUri(context, customUri, onResult) { serializeExportJson() }
     }
 
     internal suspend fun buildIcsExportData(boundaries: List<LocalDate>): List<IcsExporter.SemesterExportData> {
@@ -606,14 +590,23 @@ internal constructor(
         boundaries: List<LocalDate>,
         onResult: (ExportStatus) -> Unit,
     ) {
+        exportToUri(context, customUri, onResult) { generateFullYearIcs(boundaries) }
+    }
+
+    private fun exportToUri(
+        context: Context,
+        customUri: Uri,
+        onResult: (ExportStatus) -> Unit,
+        generateContent: suspend () -> String,
+    ) {
         viewModelScope.launch {
             onResult(ExportStatus.Exporting)
             try {
-                val icsString = generateFullYearIcs(boundaries)
+                val content = generateContent()
 
                 withContext(ioDispatcher) {
                     context.contentResolver.openOutputStream(customUri)?.use { out ->
-                        out.write(icsString.toByteArray())
+                        out.write(content.toByteArray())
                     }
                 }
                 onResult(ExportStatus.Success(context.getString(R.string.export_success_local)))
