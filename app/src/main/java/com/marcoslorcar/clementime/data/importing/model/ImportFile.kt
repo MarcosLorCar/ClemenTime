@@ -26,4 +26,8 @@ data class ImportFile(
     val termId: String? = null,
     val isLinkedFaculty: Boolean = false,
     val facultyPeriodConfig: PeriodConfig? = null,
+    val examsEntry: ExamsCatalogEntry? = null,
+    val effectiveBaseUrl: String? = null,
+    val isOfflineFallback: Boolean = false,
+    val isLegacyFallback: Boolean = false,
 )

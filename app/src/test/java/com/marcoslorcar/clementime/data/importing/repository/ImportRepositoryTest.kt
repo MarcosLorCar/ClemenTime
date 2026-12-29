@@ -358,9 +358,10 @@ class ImportRepositoryTest {
             )
         val repository = ImportRepository(dao = FakeScheduleDao(), apiService = api)
 
-        val (effectiveBaseUrl, catalog) = repository.fetchRemoteCatalog(customBase).getOrThrow()
+        val (effectiveBaseUrl, catalog, isLegacyFallback) = repository.fetchRemoteCatalog(customBase).getOrThrow()
 
         assertEquals(SettingsRepository.FALLBACK_GITHUB_REPO_BASE_URL, effectiveBaseUrl)
+        assertTrue(isLegacyFallback)
         val university = catalog.universities.single()
         assertEquals(SettingsRepository.LEGACY_FALLBACK_UNIVERSITY_ID, university.id)
         val faculty = university.faculties.single()

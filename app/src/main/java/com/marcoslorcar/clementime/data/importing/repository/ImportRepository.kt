@@ -16,7 +16,6 @@ import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
-import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
@@ -56,6 +55,7 @@ internal constructor(
     private val settingsRepository: SettingsRepository? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val cacheDirOverride: File? = null,
 ) {
     @Inject
     constructor(
@@ -75,7 +75,7 @@ internal constructor(
     )
 
     private val remoteCache = RemoteScheduleCache(json, ioDispatcher)
-    private val remoteFetcher = RemoteScheduleFetcher(apiService, parser, json, remoteCache)
+    private val remoteFetcher = RemoteScheduleFetcher(apiService, parser, json, remoteCache, ioDispatcher)
 
     suspend fun parseJsonString(jsonContent: String): Result<ScheduleJsonSchema> =
         withContext(defaultDispatcher) {
@@ -144,35 +144,51 @@ internal constructor(
             }
         }
 
-    suspend fun importSubjects(selectedSubjects: List<SelectedSubject>) {
+    suspend fun importSubjects(
+        selectedSubjects: List<SelectedSubject>,
+        sourceFile: ImportFile? = null,
+        context: Context? = null,
+    ) {
         importTimetableSubjects(selectedSubjects)
         val faculty = selectedSubjects.map { it.subject.remoteFaculty }.distinct().singleOrNull() ?: return
-        importFacultyExams(faculty)
+        importFacultyExams(faculty, sourceFile, context)
     }
 
-    private suspend fun importFacultyExams(faculty: RemoteImportFaculty) {
+    private suspend fun importFacultyExams(
+        faculty: RemoteImportFaculty,
+        sourceFile: ImportFile?,
+        context: Context?,
+    ) {
         val settings = settingsRepository ?: return
         val previousFaculty = settings.getLinkedExamFaculty()
         val previousHash = settings.getLastKnownExamsHash()
-        val fetched =
-            fetchFacultySchedules(
-                    rawBaseUrl = settings.githubRepoBaseUrlFlow.first(),
-                    facultyId = faculty.facultyId,
-                    universityId = faculty.universityId,
-                )
-                .getOrNull()
-        val entry =
-            when {
-                fetched == null || fetched.isLegacyFallback -> null
-                fetched.exams == null -> return
-                else -> fetched.exams
+        val cacheDir = cacheDirOverride ?: context?.let { remoteCache.getCacheDir(it) }
+
+        val resolvedExams =
+            when (val decision = resolveExamCatalogDecision(settings, faculty, sourceFile)) {
+                ExamCatalogDecision.NoExamFeed -> return
+                ExamCatalogDecision.Unavailable -> null
+                ExamCatalogDecision.OfflineCachedImport ->
+                    cacheDir
+                        ?.let {
+                            remoteCache.readVerifiedFacultyExamsInDir(
+                                cacheDir = it,
+                                universityId = faculty.universityId,
+                                facultyId = faculty.facultyId,
+                            )
+                        }
+                        ?.takeUnless { cached ->
+                            previousHash.isNotBlank() && !cached.hash.equals(previousHash, ignoreCase = true)
+                        }
+                is ExamCatalogDecision.Available ->
+                    loadOrDownloadFacultyExams(
+                        cacheDir = cacheDir,
+                        faculty = faculty,
+                        baseUrl = decision.baseUrl,
+                        entry = decision.entry,
+                    )
             }
-        val exams =
-            if (fetched != null && entry != null) {
-                remoteFetcher.downloadExamsVerified(fetched.baseUrl, entry).getOrNull()
-            } else {
-                null
-            }
+
         settings.examSyncMutex.withLock {
             val currentFaculty = settings.getLinkedExamFaculty()
             if (
@@ -184,9 +200,9 @@ internal constructor(
             val importedHash =
                 try {
                     // Reconcile all stored subjects before advancing the faculty-wide hash.
-                    if (entry != null && exams != null) {
-                        dao.reconcileRemoteExams(exams, LocalDate.now())
-                        entry.hash
+                    if (resolvedExams != null) {
+                        dao.reconcileRemoteExams(resolvedExams.exams, LocalDate.now())
+                        resolvedExams.hash
                     } else {
                         null
                     }
@@ -198,6 +214,71 @@ internal constructor(
         }
     }
 
+    private suspend fun resolveExamCatalogDecision(
+        settings: SettingsRepository,
+        faculty: RemoteImportFaculty,
+        sourceFile: ImportFile?,
+    ): ExamCatalogDecision {
+        val matchingFile = sourceFile?.takeIf { file ->
+            !file.facultyId.isNullOrBlank() &&
+                RemoteImportFaculty(file.universityId.orEmpty(), file.facultyId).matches(faculty)
+        }
+        if (matchingFile != null) {
+            if (matchingFile.isOfflineFallback) {
+                return ExamCatalogDecision.OfflineCachedImport
+            }
+            if (matchingFile.isLegacyFallback) {
+                return ExamCatalogDecision.Unavailable
+            }
+            val baseUrl = matchingFile.effectiveBaseUrl?.takeIf { it.isNotBlank() }
+            if (baseUrl != null) {
+                return matchingFile.examsEntry?.let { ExamCatalogDecision.Available(baseUrl, it) }
+                    ?: ExamCatalogDecision.NoExamFeed
+            }
+        }
+        val fetched =
+            fetchFacultySchedules(
+                    rawBaseUrl = settings.githubRepoBaseUrlFlow.first(),
+                    facultyId = faculty.facultyId,
+                    universityId = faculty.universityId,
+                )
+                .getOrNull()
+        return when {
+            fetched == null || fetched.isLegacyFallback -> ExamCatalogDecision.Unavailable
+            fetched.exams == null -> ExamCatalogDecision.NoExamFeed
+            else -> ExamCatalogDecision.Available(fetched.baseUrl, fetched.exams)
+        }
+    }
+
+    private suspend fun loadOrDownloadFacultyExams(
+        cacheDir: File?,
+        faculty: RemoteImportFaculty,
+        baseUrl: String,
+        entry: ExamsCatalogEntry,
+    ): RemoteScheduleCache.CachedFacultyExams? {
+        val cached = cacheDir?.let {
+            remoteCache.readVerifiedFacultyExamsInDir(
+                cacheDir = it,
+                universityId = faculty.universityId,
+                facultyId = faculty.facultyId,
+                expectedHash = entry.hash,
+            )
+        }
+        if (cached != null) return cached
+
+        val downloaded = remoteFetcher.downloadExamsVerified(baseUrl, entry).getOrNull() ?: return null
+        if (cacheDir != null) {
+            remoteCache.cacheFacultyExamsInDir(
+                cacheDir = cacheDir,
+                universityId = faculty.universityId,
+                facultyId = faculty.facultyId,
+                rawBytes = downloaded.rawBytes,
+                expectedHash = entry.hash,
+            )
+        }
+        return RemoteScheduleCache.CachedFacultyExams(hash = entry.hash, exams = downloaded.exams)
+    }
+
     internal suspend fun syncRemoteExams(
         settings: SettingsRepository,
         faculty: RemoteImportFaculty,
@@ -206,13 +287,38 @@ internal constructor(
         previousHash: String,
         apiServiceOverride: GitHubScheduleApiService?,
         today: LocalDate = LocalDate.now(),
+        context: Context? = null,
     ): Result<List<String>> {
         if (previousHash.equals(entry.hash, ignoreCase = true) && !settings.examsImportNeedsSyncFlow.first()) {
             return Result.success(emptyList())
         }
+        val cacheDir = cacheDirOverride ?: context?.let { remoteCache.getCacheDir(it) }
+        val cached = cacheDir?.let {
+            remoteCache.readVerifiedFacultyExamsInDir(
+                cacheDir = it,
+                universityId = faculty.universityId,
+                facultyId = faculty.facultyId,
+                expectedHash = entry.hash,
+            )
+        }
         val exams =
-            remoteFetcher.downloadExamsVerified(baseUrl, entry, apiServiceOverride).getOrElse {
-                return Result.failure(it)
+            if (cached != null) {
+                cached.exams
+            } else {
+                val download =
+                    remoteFetcher.downloadExamsVerified(baseUrl, entry, apiServiceOverride).getOrElse {
+                        return Result.failure(it)
+                    }
+                if (cacheDir != null) {
+                    remoteCache.cacheFacultyExamsInDir(
+                        cacheDir = cacheDir,
+                        universityId = faculty.universityId,
+                        facultyId = faculty.facultyId,
+                        rawBytes = download.rawBytes,
+                        expectedHash = entry.hash,
+                    )
+                }
+                download.exams
             }
         return settings.examSyncMutex.withLock {
             if (
@@ -514,7 +620,7 @@ internal constructor(
     suspend fun fetchRemoteCatalog(
         rawBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
         cacheBust: Boolean = false,
-    ): Result<Pair<String, ScheduleCatalog>> = remoteFetcher.fetchRemoteCatalog(rawBaseUrl, cacheBust)
+    ): Result<RemoteCatalogResult> = remoteFetcher.fetchRemoteCatalog(rawBaseUrl, cacheBust)
 
     suspend fun fetchRemoteScheduleSchema(context: Context, file: ImportFile): Result<ScheduleJsonSchema> =
         remoteFetcher.fetchRemoteScheduleSchema(context, file).map { it.withRemoteFaculty(file) }
@@ -605,6 +711,16 @@ internal fun ByteArray.sha256(): String {
 }
 
 internal fun String.sha256(): String = this.toByteArray(Charsets.UTF_8).sha256()
+
+private sealed interface ExamCatalogDecision {
+    data object NoExamFeed : ExamCatalogDecision
+
+    data object OfflineCachedImport : ExamCatalogDecision
+
+    data object Unavailable : ExamCatalogDecision
+
+    data class Available(val baseUrl: String, val entry: ExamsCatalogEntry) : ExamCatalogDecision
+}
 
 private class IndexedSubject(
     val priorityIndex: Int,

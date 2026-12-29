@@ -299,9 +299,10 @@ class RemoteScheduleFetcherTest {
                 )
 
         assertTrue(result.isSuccess)
-        val (effectiveBase, catalog) = result.getOrThrow()
+        val (effectiveBase, catalog, isLegacyFallback) = result.getOrThrow()
         assertEquals(SettingsRepository.FALLBACK_GITHUB_REPO_BASE_URL, effectiveBase)
         assertEquals(sampleCatalog, catalog)
+        assertFalse(isLegacyFallback)
         assertEquals(3, requestedUrls.size)
         val primaryCatalogToken = requestedUrls[0].substringAfter("$customBase/schedules_catalog.json?t=", "")
         val primaryIndexToken = requestedUrls[1].substringAfter("$customBase/schedules_index.json?t=", "")
