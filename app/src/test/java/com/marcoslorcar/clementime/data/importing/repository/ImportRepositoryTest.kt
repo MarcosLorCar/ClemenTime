@@ -17,13 +17,16 @@ import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry
+import com.marcoslorcar.clementime.testing.ExamFeed
 import com.marcoslorcar.clementime.testing.FakeGitHubScheduleApiService
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.catalogExam
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -32,7 +35,9 @@ import kotlinx.serialization.json.Json
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
@@ -2332,5 +2337,334 @@ class ImportRepositoryTest {
         assertEquals("Keep user notes", upserted.notes)
         assertEquals(attached, upserted.attachedFiles)
         assertEquals("L2", upserted.selectedLabGroup)
+    }
+
+    @Test
+    fun syncRemoteExams_servesVerifiedCachedExamsWithoutNetworkCalls() = runTest {
+        val cacheDir = Files.createTempDirectory("repo_exam_cache_hit").toFile()
+        try {
+            val faculty = RemoteImportFaculty("university", "faculty")
+            val subject =
+                Subject(
+                    id = 1L,
+                    code = "CS101-ALT",
+                    name = "Programming",
+                    color = 0xFF4CAF50.toInt(),
+                    isActive = true,
+                    semester = 1,
+                )
+            val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
+            val settings = inMemorySettingsRepository {
+                setSelectedFaculty(faculty.universityId, faculty.facultyId)
+                setLastKnownExamsHash("old-hash")
+            }
+            val api = ExamFeed()
+            val cache = RemoteScheduleCache(Json)
+            cache.cacheFacultyExamsInDir(
+                cacheDir = cacheDir,
+                universityId = faculty.universityId,
+                facultyId = faculty.facultyId,
+                rawBytes = api.file.toByteArray(Charsets.UTF_8),
+                expectedHash = api.entry.hash,
+            )
+
+            val repository =
+                ImportRepository(
+                    dao = dao,
+                    apiService = api,
+                    settingsRepository = settings,
+                    cacheDirOverride = cacheDir,
+                )
+
+            val result =
+                repository.syncRemoteExams(
+                    settings = settings,
+                    faculty = faculty,
+                    baseUrl = "https://example.test/dist",
+                    entry = api.entry,
+                    previousHash = "old-hash",
+                    apiServiceOverride = null,
+                    today = LocalDate.of(2026, 9, 1),
+                )
+
+            assertTrue(result.isSuccess)
+            assertTrue(api.requestedFiles.isEmpty())
+            assertEquals(catalogExam.id, dao.getRemoteExams().single().remoteKey)
+            assertEquals(api.entry.hash, settings.getLastKnownExamsHash())
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun syncRemoteExams_downloadsAndCachesExamsOnCacheMiss() = runTest {
+        val cacheDir = Files.createTempDirectory("repo_exam_cache_miss").toFile()
+        try {
+            val faculty = RemoteImportFaculty("university", "faculty")
+            val subject =
+                Subject(
+                    id = 1L,
+                    code = "CS101-ALT",
+                    name = "Programming",
+                    color = 0xFF4CAF50.toInt(),
+                    isActive = true,
+                    semester = 1,
+                )
+            val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
+            val settings = inMemorySettingsRepository {
+                setSelectedFaculty(faculty.universityId, faculty.facultyId)
+                setLastKnownExamsHash("old-hash")
+            }
+            val api = ExamFeed()
+            val repository =
+                ImportRepository(
+                    dao = dao,
+                    apiService = api,
+                    settingsRepository = settings,
+                    cacheDirOverride = cacheDir,
+                )
+
+            val result =
+                repository.syncRemoteExams(
+                    settings = settings,
+                    faculty = faculty,
+                    baseUrl = "https://example.test/dist",
+                    entry = api.entry,
+                    previousHash = "old-hash",
+                    apiServiceOverride = null,
+                    today = LocalDate.of(2026, 9, 1),
+                )
+
+            assertTrue(result.isSuccess)
+            assertEquals(1, api.requestedFiles.size)
+            assertEquals(catalogExam.id, dao.getRemoteExams().single().remoteKey)
+            assertEquals(api.entry.hash, settings.getLastKnownExamsHash())
+
+            val cached =
+                RemoteScheduleCache(Json)
+                    .readVerifiedFacultyExamsInDir(
+                        cacheDir = cacheDir,
+                        universityId = faculty.universityId,
+                        facultyId = faculty.facultyId,
+                        expectedHash = api.entry.hash,
+                    )
+            assertNotNull(cached)
+            assertEquals(listOf(catalogExam), cached?.exams)
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun syncRemoteExams_downloadsVerifiedExamsWhenCacheDirIsNull() = runTest {
+        val faculty = RemoteImportFaculty("university", "faculty")
+        val subject =
+            Subject(
+                id = 1L,
+                code = "CS101-ALT",
+                name = "Programming",
+                color = 0xFF4CAF50.toInt(),
+                isActive = true,
+                semester = 1,
+            )
+        val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
+        val settings = inMemorySettingsRepository {
+            setSelectedFaculty(faculty.universityId, faculty.facultyId)
+            setLastKnownExamsHash("old-hash")
+        }
+        val api = ExamFeed()
+        val repository =
+            ImportRepository(
+                dao = dao,
+                apiService = api,
+                settingsRepository = settings,
+                cacheDirOverride = null,
+            )
+
+        val result =
+            repository.syncRemoteExams(
+                settings = settings,
+                faculty = faculty,
+                baseUrl = "https://example.test/dist",
+                entry = api.entry,
+                previousHash = "old-hash",
+                apiServiceOverride = null,
+                today = LocalDate.of(2026, 9, 1),
+                context = null,
+            )
+
+        assertTrue(result.isSuccess)
+        assertEquals(1, api.requestedFiles.size)
+        assertEquals(catalogExam.id, dao.getRemoteExams().single().remoteKey)
+        assertEquals(api.entry.hash, settings.getLastKnownExamsHash())
+    }
+
+    @Test
+    fun syncRemoteExams_forwardsApiServiceOverrideAndCachesResult() = runTest {
+        val cacheDir = Files.createTempDirectory("repo_exam_api_override").toFile()
+        try {
+            val faculty = RemoteImportFaculty("university", "faculty")
+            val subject =
+                Subject(
+                    id = 1L,
+                    code = "CS101-ALT",
+                    name = "Programming",
+                    color = 0xFF4CAF50.toInt(),
+                    isActive = true,
+                    semester = 1,
+                )
+            val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
+            val settings = inMemorySettingsRepository {
+                setSelectedFaculty(faculty.universityId, faculty.facultyId)
+                setLastKnownExamsHash("old-hash")
+            }
+            var defaultApiCalls = 0
+            val defaultApi =
+                FakeGitHubScheduleApiService(
+                    onRaw = {
+                        defaultApiCalls++
+                        error("Default API should not be called when apiServiceOverride is provided")
+                    }
+                )
+            val overrideApi = ExamFeed()
+            val repository =
+                ImportRepository(
+                    dao = dao,
+                    apiService = defaultApi,
+                    settingsRepository = settings,
+                    cacheDirOverride = cacheDir,
+                )
+
+            val result =
+                repository.syncRemoteExams(
+                    settings = settings,
+                    faculty = faculty,
+                    baseUrl = "https://example.test/dist",
+                    entry = overrideApi.entry,
+                    previousHash = "old-hash",
+                    apiServiceOverride = overrideApi,
+                    today = LocalDate.of(2026, 9, 1),
+                )
+
+            assertTrue(result.isSuccess)
+            assertEquals(0, defaultApiCalls)
+            assertEquals(1, overrideApi.requestedFiles.size)
+            assertEquals(catalogExam.id, dao.getRemoteExams().single().remoteKey)
+            assertNotNull(
+                RemoteScheduleCache(Json)
+                    .readVerifiedFacultyExamsInDir(
+                        cacheDir = cacheDir,
+                        universityId = faculty.universityId,
+                        facultyId = faculty.facultyId,
+                        expectedHash = overrideApi.entry.hash,
+                    )
+            )
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun syncRemoteExams_propagatesOriginalDownloadErrorWithoutCachingOrAdvancingHash() = runTest {
+        val cacheDir = Files.createTempDirectory("repo_exam_download_error").toFile()
+        try {
+            val faculty = RemoteImportFaculty("university", "faculty")
+            val subject =
+                Subject(
+                    id = 1L,
+                    code = "CS101-ALT",
+                    name = "Programming",
+                    color = 0xFF4CAF50.toInt(),
+                    isActive = true,
+                    semester = 1,
+                )
+            val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
+            val settings = inMemorySettingsRepository {
+                setSelectedFaculty(faculty.universityId, faculty.facultyId)
+                setLastKnownExamsHash("old-hash")
+            }
+            val expectedError = IOException("Exam feed unreachable")
+            val failingOverrideApi = FakeGitHubScheduleApiService(onRaw = { throw expectedError })
+            val entry = ExamFeed().entry
+            val repository =
+                ImportRepository(
+                    dao = dao,
+                    apiService = FakeGitHubScheduleApiService(),
+                    settingsRepository = settings,
+                    cacheDirOverride = cacheDir,
+                )
+
+            val result =
+                repository.syncRemoteExams(
+                    settings = settings,
+                    faculty = faculty,
+                    baseUrl = "https://example.test/dist",
+                    entry = entry,
+                    previousHash = "old-hash",
+                    apiServiceOverride = failingOverrideApi,
+                    today = LocalDate.of(2026, 9, 1),
+                )
+
+            assertTrue(result.isFailure)
+            assertSame(expectedError, result.exceptionOrNull())
+            assertTrue(dao.getRemoteExams().isEmpty())
+            assertEquals("old-hash", settings.getLastKnownExamsHash())
+            assertTrue(cacheDir.listFiles().orEmpty().isEmpty())
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun importSubjects_recordsNullExamHashAndMarksSyncNeededOnDownloadFailure() = runTest {
+        val cacheDir = Files.createTempDirectory("repo_exam_import_error").toFile()
+        try {
+            val faculty = RemoteImportFaculty("university", "faculty")
+            val dao = FakeScheduleDao()
+            val settings = inMemorySettingsRepository {
+                setSelectedFaculty(faculty.universityId, faculty.facultyId)
+                setLastKnownExamsHash("previous-hash")
+            }
+            val api = ExamFeed().apply { body = null }
+            val repository =
+                ImportRepository(
+                    dao = dao,
+                    apiService = api,
+                    settingsRepository = settings,
+                    cacheDirOverride = cacheDir,
+                )
+            val sourceFile =
+                ImportFile(
+                    id = "university_faculty_1C",
+                    title = "1C",
+                    sourceType = ImportSourceType.REMOTE,
+                    remotePath = "https://example.test/dist/university/faculty/1C.json",
+                    universityId = faculty.universityId,
+                    facultyId = faculty.facultyId,
+                    effectiveBaseUrl = "https://example.test/dist",
+                    examsEntry = api.entry,
+                )
+            val selected =
+                SelectedSubject(
+                    subject =
+                        JsonSubject(
+                            code = "CS101-ALT",
+                            name = "Programming",
+                            semester = 1,
+                            remoteFaculty = faculty,
+                        ),
+                    courseGroup = "1A",
+                )
+
+            repository.importSubjects(listOf(selected), sourceFile = sourceFile)
+
+            assertEquals("CS101-ALT", dao.subjects.single().code)
+            assertTrue(dao.getRemoteExams().isEmpty())
+            assertEquals("previous-hash", settings.getLastKnownExamsHash())
+            assertTrue(settings.examsImportNeedsSyncFlow.first())
+            assertTrue(cacheDir.listFiles().orEmpty().isEmpty())
+        } finally {
+            cacheDir.deleteRecursively()
+        }
     }
 }
