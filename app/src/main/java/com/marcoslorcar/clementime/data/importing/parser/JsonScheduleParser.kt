@@ -230,14 +230,13 @@ class JsonScheduleParser @Inject constructor() {
             return Pair(null, null)
         }
 
-        val regex1 = Regex("""^(\d+)([A-Z])$""", RegexOption.IGNORE_CASE)
-        val match1 = regex1.matchEntire(trimmed)
+        val match1 = COMPACT_YEAR_GROUP_REGEX.matchEntire(trimmed)
         if (match1 != null) {
             val (yearNum, groupChar) = match1.destructured
             return Pair("${yearNum}º", groupChar.uppercase())
         }
 
-        val parts = trimmed.split(Regex("""\s+"""))
+        val parts = trimmed.split(WHITESPACE_REGEX)
         if (parts.size > 1) {
             val rawYear = parts[0]
             val yearName = if (rawYear.all { it.isDigit() }) "${rawYear}º" else rawYear
@@ -297,5 +296,10 @@ class JsonScheduleParser @Inject constructor() {
             }
         }
         return theory + labs
+    }
+
+    private companion object {
+        val COMPACT_YEAR_GROUP_REGEX = Regex("""^(\d+)([A-Z])$""", RegexOption.IGNORE_CASE)
+        val WHITESPACE_REGEX = Regex("""\s+""")
     }
 }
