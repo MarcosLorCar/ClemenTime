@@ -6,16 +6,14 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.QueueingDispatcher
 import com.marcoslorcar.clementime.utils.AttachmentInspector
 import com.marcoslorcar.clementime.utils.openFileWithSteps
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -190,20 +188,6 @@ class AttachmentPerformanceBenchmarkTest {
             assertNotEquals("Preparation must run off the caller thread", callerThreadId, prepareThreadId.get())
         } finally {
             ioExecutor.shutdownNow()
-        }
-    }
-
-    private class QueueingDispatcher : CoroutineDispatcher() {
-        private val queue = ArrayDeque<Runnable>()
-
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            queue.addLast(block)
-        }
-
-        fun runPending() {
-            while (queue.isNotEmpty()) {
-                queue.removeFirst().run()
-            }
         }
     }
 }

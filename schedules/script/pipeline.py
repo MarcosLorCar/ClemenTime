@@ -1,5 +1,6 @@
 """Validate faculty results and publish the existing flat schedule format."""
 
+import concurrent.futures
 import re
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -9,6 +10,7 @@ from typing import Any
 
 from .contract import (
     BatchResult,
+    Candidate,
     ExamAdapter,
     FacultyAdapter,
     FacultyKey,
@@ -25,6 +27,7 @@ from .publication import INDEX_FILES, json_bytes, publish_batch, safe_dist_targe
 
 DAY_NAMES = ("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
 PERIOD_COUNTS = {"ANNUAL": 1, "SEMESTERS": 2, "TRIMESTERS": 3, "QUARTERS": 4, "CUSTOM": 2}
+DEFAULT_MAX_WORKERS = 4
 
 
 def term_index(term_id: str) -> int | None:
@@ -186,11 +189,20 @@ class _StagedFaculty:
 
 
 def _stage_exams(
-    spec: FacultySpec, adapter: ExamAdapter, schedule: FacultySchedule, *, remote: bool, force: bool
+    spec: FacultySpec,
+    adapter: ExamAdapter,
+    schedule: FacultySchedule,
+    *,
+    remote: bool,
+    force: bool,
+    prefetched_source: Candidate[bytes] | Unchanged | SourceFailure | None = None,
 ) -> tuple[bytes | None, Callable[[], None] | None, tuple[str, ...]]:
     """Stage optional exams without ever blocking the timetable; failures retain the published exams."""
     retained = "retained previously published exams"
-    source = adapter.acquire_exams(force=force) if remote else adapter.read_local_exams()
+    if prefetched_source is not None:
+        source = prefetched_source
+    else:
+        source = adapter.acquire_exams(force=force) if remote else adapter.read_local_exams()
     deferred_commit: Callable[[], None] | None = None
     if isinstance(source, Unchanged):
         deferred_commit = source.commit_cache
@@ -218,8 +230,13 @@ def stage_faculty(
     remote: bool = False,
     force: bool = False,
     strict: bool = False,
+    prefetched_source: Candidate[Payload] | Unchanged | SourceFailure | None = None,
+    prefetched_exams_source: Candidate[bytes] | Unchanged | SourceFailure | None = None,
 ) -> _StagedFaculty | SourceFailure | ParseFailure:
-    source = adapter.acquire(force=force) if remote else adapter.read_local(fixture)
+    if prefetched_source is not None:
+        source = prefetched_source
+    else:
+        source = adapter.acquire(force=force) if remote else adapter.read_local(fixture)
     deferred_commit: Callable[[], None] | None = None
     if isinstance(source, Unchanged):
         deferred_commit = source.commit_cache
@@ -238,7 +255,14 @@ def stage_faculty(
     exam_commit = None
     warnings: tuple[str, ...] = ()
     if spec.exams_path and fixture is None and getattr(adapter, "exams_enabled", False):
-        exams, exam_commit, warnings = _stage_exams(spec, adapter, schedule, remote=remote, force=force)
+        exams, exam_commit, warnings = _stage_exams(
+            spec,
+            adapter,
+            schedule,
+            remote=remote,
+            force=force,
+            prefetched_source=prefetched_exams_source,
+        )
         if exams is not None:
             serialized[spec.exams_path] = exams
     return _StagedFaculty(
@@ -247,6 +271,51 @@ def stage_faculty(
         exam_commit_cache=exam_commit,
         warnings=warnings,
     )
+
+
+def _acquire_remote_sources(
+    entries: Sequence[tuple[FacultySpec, FacultyAdapter[Any]]],
+    *,
+    fixture_by_faculty: Mapping[FacultyKey, Path] | None,
+    remote_by_faculty: Mapping[FacultyKey, bool] | None,
+    remote: bool,
+    force: bool,
+    max_workers: int,
+) -> tuple[
+    dict[FacultyKey, Candidate[Any] | Unchanged | SourceFailure],
+    dict[FacultyKey, Candidate[bytes] | Unchanged | SourceFailure],
+]:
+    """Fetch all independent remote schedule and exam feeds concurrently in a bounded thread pool."""
+    schedule_tasks: list[tuple[FacultyKey, FacultyAdapter[Any]]] = []
+    exam_tasks: list[tuple[FacultyKey, ExamAdapter]] = []
+
+    for spec, adapter in entries:
+        fixture = fixture_by_faculty.get(spec.key) if fixture_by_faculty else None
+        use_remote = remote_by_faculty.get(spec.key, remote) if remote_by_faculty else remote
+        if not use_remote:
+            continue
+        schedule_tasks.append((spec.key, adapter))
+        if spec.exams_path and fixture is None and getattr(adapter, "exams_enabled", False):
+            exam_tasks.append((spec.key, adapter))
+
+    total_tasks = len(schedule_tasks) + len(exam_tasks)
+    if total_tasks == 0:
+        return {}, {}
+
+    worker_count = min(max_workers, total_tasks)
+    schedule_futures: dict[FacultyKey, concurrent.futures.Future[Candidate[Any] | Unchanged | SourceFailure]] = {}
+    exam_futures: dict[FacultyKey, concurrent.futures.Future[Candidate[bytes] | Unchanged | SourceFailure]] = {}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=worker_count) as executor:
+        for key, adapter in schedule_tasks:
+            schedule_futures[key] = executor.submit(adapter.acquire, force=force)
+        for key, exam_adapter in exam_tasks:
+            exam_futures[key] = executor.submit(exam_adapter.acquire_exams, force=force)
+
+        schedules = {key: future.result() for key, future in schedule_futures.items()}
+        exams = {key: future.result() for key, future in exam_futures.items()}
+
+    return schedules, exams
 
 
 def run_batch_pipeline(
@@ -261,11 +330,23 @@ def run_batch_pipeline(
     force: bool = False,
     strict: bool = False,
     remove_periods: Mapping[FacultyKey, Collection[str]] | None = None,
+    max_workers: int = DEFAULT_MAX_WORKERS,
 ) -> BatchResult:
-    """Stage every selected faculty independently, then publish all valid faculties in one coherent batch."""
+    """Acquire remote feeds concurrently, then stage and publish all valid faculties sequentially in one batch."""
+    if max_workers < 1:
+        raise ValueError("max_workers must be at least 1")
     dist_resolved = dist.resolve()
     specs_to_validate = tuple(all_specs) if all_specs is not None else tuple(spec for spec, _ in entries)
     validate_specs(specs_to_validate, dist_resolved)
+
+    prefetched_schedules, prefetched_exams = _acquire_remote_sources(
+        entries,
+        fixture_by_faculty=fixture_by_faculty,
+        remote_by_faculty=remote_by_faculty,
+        remote=remote,
+        force=force,
+        max_workers=max_workers,
+    )
 
     staged_specs: list[FacultySpec] = []
     schedules_by_faculty: dict[FacultyKey, dict[str, bytes]] = {}
@@ -277,7 +358,16 @@ def run_batch_pipeline(
     for spec, adapter in entries:
         fixture = fixture_by_faculty.get(spec.key) if fixture_by_faculty else None
         use_remote = remote_by_faculty.get(spec.key, remote) if remote_by_faculty else remote
-        staged = stage_faculty(spec, adapter, fixture=fixture, remote=use_remote, force=force, strict=strict)
+        staged = stage_faculty(
+            spec,
+            adapter,
+            fixture=fixture,
+            remote=use_remote,
+            force=force,
+            strict=strict,
+            prefetched_source=prefetched_schedules.get(spec.key),
+            prefetched_exams_source=prefetched_exams.get(spec.key),
+        )
         if isinstance(staged, SourceFailure):
             pre_failures[spec.key] = FacultyOutcome(
                 key=spec.key,

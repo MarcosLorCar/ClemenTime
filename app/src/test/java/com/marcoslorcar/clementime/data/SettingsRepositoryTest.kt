@@ -194,4 +194,50 @@ class SettingsRepositoryTest {
             SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = null, explicitHours = 0),
         )
     }
+
+    @Test
+    fun saveRemoteImportHashes_persistsScheduleAndMergesSubjectHashesInSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        repository.setLastRemoteSubjectHashes(1, mapOf("OLD1" to "old-h1", "SO" to "so-v1"))
+        repository.setLastRemoteSubjectHashes(2, mapOf("OLD2" to "old-h2"))
+        val updatesBefore = store.updateCount
+
+        repository.saveRemoteImportHashes(
+            scheduleHashesBySemester = mapOf(1 to "sched-h1", 2 to "sched-h2", 3 to "   "),
+            subjectHashesBySemester =
+                mapOf(
+                    1 to mapOf("SO" to "so-v2", "RED" to "red-v1"),
+                    2 to mapOf("BD" to "bd-v1"),
+                    3 to emptyMap(),
+                ),
+        )
+
+        assertEquals(1, store.updateCount - updatesBefore)
+        assertEquals("sched-h1", repository.getLastKnownScheduleHashFlow(1).first())
+        assertEquals("sched-h2", repository.getLastKnownScheduleHashFlow(2).first())
+        assertEquals("", repository.getLastKnownScheduleHashFlow(3).first())
+        assertEquals(
+            mapOf("OLD1" to "old-h1", "SO" to "so-v2", "RED" to "red-v1"),
+            repository.getLastRemoteSubjectHashesFlow(1).first(),
+        )
+        assertEquals(
+            mapOf("OLD2" to "old-h2", "BD" to "bd-v1"),
+            repository.getLastRemoteSubjectHashesFlow(2).first(),
+        )
+        assertTrue(repository.getLastRemoteSubjectHashesFlow(3).first().isEmpty())
+    }
+
+    @Test
+    fun saveRemoteImportHashes_skipsEditWhenNoValidUpdatesExist() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+
+        repository.saveRemoteImportHashes(
+            scheduleHashesBySemester = mapOf(1 to "", 2 to "   "),
+            subjectHashesBySemester = mapOf(1 to emptyMap(), 2 to emptyMap()),
+        )
+
+        assertEquals(0, store.updateCount)
+    }
 }

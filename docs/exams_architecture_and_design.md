@@ -141,7 +141,7 @@ Add optional exam source configuration to an adapter's `config.json` (e.g., [`sc
 }
 ```
 
-- Raw exam input and HEAD/ETag metadata are cached under `schedules/input/` (e.g., `schedules/input/esi_exams.json` and `schedules/input/esi_exams_meta.json`, or `schedules/input/<uni>/<fac>/` for new faculties) and written only after normalization and publication succeed.
+- Raw exam input and conditional GET (`ETag`/`Last-Modified`) metadata are cached under `schedules/input/` (e.g., `schedules/input/esi_exams.json` and `schedules/input/esi_exams_meta.json`, or `schedules/input/<uni>/<fac>/` for new faculties) and written only after normalization and publication succeed.
 - **Failure isolation**: If the exam endpoint fails transiently while timetable sync succeeds, the pipeline retains the previously published `exams.json`, its catalog hash/timestamp, and prior cache instead of wiping exams or blocking timetable updates.
 - Legacy `schedules_index.json` stays untouched (exams are catalog v2 only).
 

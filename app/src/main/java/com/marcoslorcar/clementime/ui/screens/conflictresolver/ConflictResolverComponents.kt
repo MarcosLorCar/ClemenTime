@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.EntryType
+import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.uiColor
 import com.marcoslorcar.clementime.ui.components.OnboardingTooltip
@@ -371,6 +372,9 @@ fun SolutionsSheetContent(
         return
     }
 
+    val firstRecommendedSolution = remember(solutions) { solutions.firstOrNull { !it.isCurrent } }
+    val subjectsById = remember(subjects) { subjects.associate { it.subject.id to it.subject } }
+
     LazyColumn(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
@@ -386,19 +390,14 @@ fun SolutionsSheetContent(
 
         items(
             items = solutions,
-            key = { solution ->
-                "solution_${solution.labSelections.entries.sortedBy { it.key }.joinToString { "${it.key}:${it.value.joinToString(",")}" }}_${solution.totalSlots.size}"
-            },
+            key = { solution -> solution.stableKey },
         ) { solution ->
             // Show tooltip only for the first non-current solution
-            val isFirstNonCurrent =
-                remember(solutions, solution) {
-                    solutions.firstOrNull { !it.isCurrent } == solution
-                }
+            val isFirstNonCurrent = firstRecommendedSolution === solution
 
             SolutionCard(
                 solution = solution,
-                allSubjects = subjects,
+                subjectsById = subjectsById,
                 ambiguousSubjectIds = ambiguousSubjectIds,
                 onApply = { onSelectSolution(solution) },
                 showOnboardingTooltip = isFirstNonCurrent && onboardingTooltipsEnabled && !hasSeenApplyTooltip,
@@ -411,7 +410,7 @@ fun SolutionsSheetContent(
 @Composable
 fun SolutionCard(
     solution: ScheduleSolution,
-    allSubjects: List<SubjectWithSlots>,
+    subjectsById: Map<Long, Subject>,
     ambiguousSubjectIds: Set<Long> = emptySet(),
     onApply: () -> Unit,
     showOnboardingTooltip: Boolean = false,
@@ -548,7 +547,7 @@ fun SolutionCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     filteredSelections.forEach { (subjectId, labGroupNames) ->
-                        val subject = allSubjects.find { it.subject.id == subjectId }?.subject
+                        val subject = subjectsById[subjectId]
                         val codeStr = subject?.code ?: "SUB"
                         val groupText = labGroupNames.joinToString("/")
                         val subjectColor = subject?.uiColor ?: MaterialTheme.colorScheme.primary
@@ -602,13 +601,16 @@ fun ConfirmationSheetContent(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val subjectsById = remember(subjects) { subjects.associate { it.subject.id to it.subject } }
     val summaryList =
-        solution.labSelections
-            .map { (subjectId, groups) ->
-                val sub = subjects.find { it.subject.id == subjectId }?.subject
-                "• ${sub?.name ?: "Subject"} (${sub?.code}): ${groups.joinToString("/")}"
-            }
-            .joinToString("\n")
+        remember(solution.labSelections, subjectsById) {
+            solution.labSelections
+                .map { (subjectId, groups) ->
+                    val sub = subjectsById[subjectId]
+                    "• ${sub?.name ?: "Subject"} (${sub?.code}): ${groups.joinToString("/")}"
+                }
+                .joinToString("\n")
+        }
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(24.dp),

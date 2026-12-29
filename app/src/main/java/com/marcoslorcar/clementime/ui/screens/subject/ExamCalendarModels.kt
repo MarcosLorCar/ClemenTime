@@ -60,10 +60,19 @@ fun buildCalendarMonthWeeks(
     today: LocalDate,
     conflictScope: List<ExamWithSubject> = exams,
 ): List<List<ExamCalendarDay>> {
+    val byDate = exams.groupBy { it.exam.date }
+    val scopeByDate = if (conflictScope === exams) byDate else conflictScope.groupBy { it.exam.date }
+    return buildCalendarMonthWeeks(month, byDate, today, scopeByDate)
+}
+
+private fun buildCalendarMonthWeeks(
+    month: YearMonth,
+    examsByDate: Map<LocalDate, List<ExamWithSubject>>,
+    today: LocalDate,
+    conflictScopeByDate: Map<LocalDate, List<ExamWithSubject>>,
+): List<List<ExamCalendarDay>> {
     val gridStart = month.atDay(FIRST_DAY_OF_MONTH).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val gridEnd = month.atEndOfMonth().with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
-    val byDate = exams.groupBy { it.exam.date }
-    val scopeByDate = conflictScope.groupBy { it.exam.date }
     val totalDays = ChronoUnit.DAYS.between(gridStart, gridEnd).toInt() + 1
 
     val days =
@@ -73,8 +82,8 @@ fun buildCalendarMonthWeeks(
                 date = date,
                 month = month,
                 today = today,
-                dayExams = byDate[date].orEmpty(),
-                scopeDayExams = scopeByDate[date].orEmpty(),
+                dayExams = examsByDate[date].orEmpty(),
+                scopeDayExams = conflictScopeByDate[date].orEmpty(),
             )
         }
     return days.chunked(DAYS_PER_WEEK)
@@ -91,19 +100,20 @@ fun buildExamCalendarTimeline(
     today: LocalDate,
     conflictScope: List<ExamWithSubject> = exams,
 ): List<ExamCalendarMonthItem> {
-    val examMonths = examMonthsWithExams(exams)
-    if (examMonths.isEmpty()) {
+    if (exams.isEmpty()) {
         val fallback = YearMonth.from(today)
         return listOf(
             ExamCalendarMonthItem.ActiveMonth(
                 month = fallback,
-                weeks = buildCalendarMonthWeeks(fallback, exams, today, conflictScope),
+                weeks = buildCalendarMonthWeeks(fallback, emptyMap(), today, emptyMap()),
             )
         )
     }
-    val activeMonthSet = examMonths.toSet()
-    val firstMonth = examMonths.first()
-    val lastMonth = examMonths.last()
+    val byDate = exams.groupBy { it.exam.date }
+    val scopeByDate = if (conflictScope === exams) byDate else conflictScope.groupBy { it.exam.date }
+    val activeMonthSet = byDate.keys.mapTo(HashSet()) { YearMonth.from(it) }
+    val firstMonth = activeMonthSet.min()
+    val lastMonth = activeMonthSet.max()
     val items = mutableListOf<ExamCalendarMonthItem>()
     var cursor = firstMonth
     while (!cursor.isAfter(lastMonth)) {
@@ -111,7 +121,7 @@ fun buildExamCalendarTimeline(
             items +=
                 ExamCalendarMonthItem.ActiveMonth(
                     month = cursor,
-                    weeks = buildCalendarMonthWeeks(cursor, exams, today, conflictScope),
+                    weeks = buildCalendarMonthWeeks(cursor, byDate, today, scopeByDate),
                 )
         } else {
             items += ExamCalendarMonthItem.EmptyGapMonth(month = cursor)
@@ -148,7 +158,3 @@ private fun buildCalendarDay(
 fun initialSelectedExamDate(exams: List<ExamWithSubject>, today: LocalDate): LocalDate? =
     exams.asSequence().map { it.exam.date }.filter { !it.isBefore(today) }.minOrNull()
         ?: exams.maxOfOrNull { it.exam.date }
-
-/** Distinct sorted [YearMonth]s that have at least one exam in [exams]. */
-fun examMonthsWithExams(exams: List<ExamWithSubject>): List<YearMonth> =
-    exams.map { YearMonth.from(it.exam.date) }.distinct().sorted()

@@ -10,8 +10,11 @@ import kotlinx.coroutines.sync.withLock
 class InMemoryPreferences : DataStore<Preferences> {
     override val data = MutableStateFlow(emptyPreferences())
     private val lock = Mutex()
+    var updateCount: Int = 0
+        private set
 
     override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences = lock.withLock {
+        updateCount++
         transform(data.value).also { data.value = it }
     }
 }

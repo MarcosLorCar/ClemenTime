@@ -194,11 +194,10 @@ class EsiExamConfigAndSourceTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp) / "esi_exams.json"
             meta = Path(tmp) / "esi_exams_meta.json"
-            head = MagicMock()
-            head.__enter__.return_value.headers = {"ETag": '"abc"', "Last-Modified": "Mon"}
             get = MagicMock()
+            get.__enter__.return_value.headers = {"ETag": '"abc"', "Last-Modified": "Mon"}
             get.__enter__.return_value.read.return_value = EXAMS_FIXTURE.read_bytes()
-            with patch.object(source.urllib.request, "urlopen", side_effect=[head, get]):
+            with patch.object(source.urllib.request, "urlopen", side_effect=[get]):
                 result = source.acquire(
                     "https://example.test/examenes.json", cache, meta, force=False, validate=source.require_exam_feed
                 )
@@ -209,7 +208,7 @@ class EsiExamConfigAndSourceTest(unittest.TestCase):
             self.assertEqual('"abc"', json.loads(meta.read_text(encoding="utf-8"))["etag"])
 
             get.__enter__.return_value.read.return_value = b"[1]"
-            with patch.object(source.urllib.request, "urlopen", side_effect=[head, get]):
+            with patch.object(source.urllib.request, "urlopen", side_effect=[get]):
                 bad = source.acquire(
                     "https://example.test/examenes.json", cache, meta, force=True, validate=source.require_exam_feed
                 )
@@ -393,8 +392,8 @@ class EsiExamPublicationTest(unittest.TestCase):
             def __exit__(self, *_args):
                 return False
 
-        def fake_fetch(_url: str, method: str, timeout: int = 10):
-            return _Resp(b"" if method == "HEAD" else payload, etag="v2")
+        def fake_fetch(_url: str, _method: str, timeout: int = 30, extra_headers=None):
+            return _Resp(payload, etag="v2")
 
         with patch.object(source, "fetch", side_effect=fake_fetch):
             result = source.acquire(

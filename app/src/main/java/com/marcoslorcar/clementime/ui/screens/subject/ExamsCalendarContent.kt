@@ -63,7 +63,6 @@ import com.marcoslorcar.clementime.utils.fadingEdges
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -477,9 +476,6 @@ private fun Modifier.examBackground(cell: ExamCellColors): Modifier {
     val second = cell.second ?: return background(cell.first)
     return background(Brush.linearGradient(0f to cell.first, 0.5f to cell.first, 0.5f to second, 1f to second))
 }
-
-private fun formatCalendarMonthTitle(month: YearMonth, locale: Locale): String =
-    DateTimeFormatter.ofPattern("LLLL yyyy", locale).format(month).replaceFirstChar { it.titlecase(locale) }
 
 /** Returns the LazyColumn item index of [targetMonth]'s header so initial focus lands cleanly on it. */
 private fun findMonthHeaderItemIndex(
