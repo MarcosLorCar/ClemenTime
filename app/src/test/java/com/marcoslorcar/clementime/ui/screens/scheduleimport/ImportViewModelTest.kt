@@ -15,17 +15,15 @@ import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
+import com.marcoslorcar.clementime.testing.QueueingDispatcher
 import com.marcoslorcar.clementime.testing.TrackingDispatcher
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.ConflictStatus
 import java.nio.file.Files
-import kotlin.coroutines.CoroutineContext
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -556,7 +554,7 @@ class ImportViewModelTest {
 
     @Test
     fun conflictCheck_runsOffMainThreadOnComputationDispatcher() {
-        val queuedDispatcher = QueuedTestDispatcher()
+        val queuedDispatcher = QueueingDispatcher()
         val theorySlot =
             com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
                 dayOfWeek = "MONDAY",
@@ -591,14 +589,14 @@ class ImportViewModelTest {
         assertEquals(1, queuedDispatcher.pendingCount)
 
         // Running computationDispatcher publishes the result.
-        queuedDispatcher.runAll()
+        queuedDispatcher.runPending()
         val afterCompute = viewModel.uiState.value as ImportUiState.Selection
         assertEquals(ConflictStatus.Valid, afterCompute.conflictStatus)
     }
 
     @Test
     fun rapidConsecutiveToggles_cancelsSupersededJobsAndDiscardsStaleResults() {
-        val queuedDispatcher = QueuedTestDispatcher()
+        val queuedDispatcher = QueueingDispatcher()
         val mondaySlot =
             com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
                 dayOfWeek = "MONDAY",
@@ -667,14 +665,14 @@ class ImportViewModelTest {
                 selectedSubjects = setOf(SelectedSubject(s1, "General")),
                 conflictStatus = ConflictStatus.Valid,
             )
-        queuedDispatcher.runAll()
+        queuedDispatcher.runPending()
         val afterStaleAttempt = viewModel.uiState.value as ImportUiState.Selection
         assertEquals(ConflictStatus.Valid, afterStaleAttempt.conflictStatus)
     }
 
     @Test
     fun emptySelectionAndDeselectAll_clearConflictStatusImmediatelyAndCancelActiveJob() {
-        val queuedDispatcher = QueuedTestDispatcher()
+        val queuedDispatcher = QueueingDispatcher()
         val theorySlot =
             com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
                 dayOfWeek = "MONDAY",
@@ -704,7 +702,7 @@ class ImportViewModelTest {
 
         // Select s1 + s2 -> Conflict
         viewModel.toggleAllSubjects(listOf(SelectedSubject(s1, "General"), SelectedSubject(s2, "General")))
-        queuedDispatcher.runAll()
+        queuedDispatcher.runPending()
         assertTrue((viewModel.uiState.value as ImportUiState.Selection).conflictStatus is ConflictStatus.Conflict)
 
         // Toggle s1 off (non-empty {s2} queued), then toggle s2 off (empty) -> immediate ConflictStatus.None and job
@@ -716,7 +714,7 @@ class ImportViewModelTest {
         viewModel.toggleSubjectSelection(s2, "General")
         assertTrue(pendingJob?.isCancelled == true)
         assertEquals(ConflictStatus.None, (viewModel.uiState.value as ImportUiState.Selection).conflictStatus)
-        queuedDispatcher.runAll()
+        queuedDispatcher.runPending()
         assertEquals(ConflictStatus.None, (viewModel.uiState.value as ImportUiState.Selection).conflictStatus)
 
         // Select s1 -> pending job, then deselectAll -> immediate ConflictStatus.None and job cancelled
@@ -729,13 +727,13 @@ class ImportViewModelTest {
         val afterDeselect = viewModel.uiState.value as ImportUiState.Selection
         assertTrue(afterDeselect.selectedSubjects.isEmpty())
         assertEquals(ConflictStatus.None, afterDeselect.conflictStatus)
-        queuedDispatcher.runAll()
+        queuedDispatcher.runPending()
         assertEquals(ConflictStatus.None, (viewModel.uiState.value as ImportUiState.Selection).conflictStatus)
     }
 
     @Test
     fun toggleSelection_inNonSelectionState_isNoOpAndDoesNotScheduleConflictJob() {
-        val queuedDispatcher = QueuedTestDispatcher()
+        val queuedDispatcher = QueueingDispatcher()
         val viewModel =
             ImportViewModel(
                 repository = mockRepository,
@@ -761,7 +759,7 @@ class ImportViewModelTest {
 
     @Test
     fun toggleAllSubjects_toEmpty_clearsConflictStatusImmediatelyAndCancelsActiveJob() {
-        val queuedDispatcher = QueuedTestDispatcher()
+        val queuedDispatcher = QueueingDispatcher()
         val theorySlot =
             com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
                 dayOfWeek = "MONDAY",
@@ -802,14 +800,14 @@ class ImportViewModelTest {
         assertTrue(afterBulkClear.selectedSubjects.isEmpty())
         assertEquals(ConflictStatus.None, afterBulkClear.conflictStatus)
 
-        queuedDispatcher.runAll()
+        queuedDispatcher.runPending()
         assertEquals(ConflictStatus.None, (viewModel.uiState.value as ImportUiState.Selection).conflictStatus)
     }
 
     @Test
     fun confirmImport_cancelsActiveConflictCalculationJob() =
         runTest(testDispatcher) {
-            val queuedDispatcher = QueuedTestDispatcher()
+            val queuedDispatcher = QueueingDispatcher()
             val recordingSettings = RecordingSettingsRepositoryForImport()
             val viewModel =
                 ImportViewModel(
@@ -840,7 +838,7 @@ class ImportViewModelTest {
             assertTrue(pendingJob?.isCancelled == true)
 
             advanceUntilIdle()
-            queuedDispatcher.runAll()
+            queuedDispatcher.runPending()
             assertTrue(viewModel.uiState.value is ImportUiState.Success)
         }
 
@@ -1162,29 +1160,6 @@ class ImportViewModelTest {
         val jobField = ImportViewModel::class.java.getDeclaredField("conflictCalculationJob")
         jobField.isAccessible = true
         return jobField.get(viewModel) as Job?
-    }
-}
-
-private class QueuedTestDispatcher : CoroutineDispatcher() {
-    private val queue = ArrayDeque<Runnable>()
-
-    val pendingCount: Int
-        get() = queue.size
-
-    override fun dispatch(context: CoroutineContext, block: Runnable) {
-        queue.addLast(block)
-    }
-
-    fun runAll() {
-        while (queue.isNotEmpty()) {
-            queue.removeFirst().run()
-        }
-    }
-
-    fun runAllReversed() {
-        val snapshot = queue.toList()
-        queue.clear()
-        snapshot.asReversed().forEach { it.run() }
     }
 }
 

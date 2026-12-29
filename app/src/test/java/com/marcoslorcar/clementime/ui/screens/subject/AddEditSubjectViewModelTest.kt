@@ -12,16 +12,15 @@ import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
+import com.marcoslorcar.clementime.testing.QueueingDispatcher
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.utils.AttachmentInspector
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
-import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -858,20 +857,6 @@ class AddEditSubjectViewModelTest {
         ioDispatcher.runPending()
         testDispatcher.scheduler.advanceUntilIdle()
         assertFalse(viewModel.uiState.value.attachmentMetadata["doc-1"]?.isAccessible == true)
-    }
-
-    private class QueueingDispatcher : CoroutineDispatcher() {
-        private val queue = ArrayDeque<Runnable>()
-
-        override fun dispatch(context: CoroutineContext, block: Runnable) {
-            queue.addLast(block)
-        }
-
-        fun runPending() {
-            while (queue.isNotEmpty()) {
-                queue.removeFirst().run()
-            }
-        }
     }
 
     private class RecordingAttachmentInspector(
