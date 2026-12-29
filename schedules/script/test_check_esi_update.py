@@ -33,8 +33,8 @@ class TestEsiAcquisition(unittest.TestCase):
         }
         self.cache.write_bytes(self.body)
         self.meta.write_text(json.dumps(self.initial_meta), encoding="utf-8")
-        self.enterContext(patch.object(esi_source.time, "sleep"))
-        self.urlopen = self.enterContext(patch.object(esi_source.urllib.request, "urlopen"))
+        self.enterContext(patch("time.sleep"))
+        self.urlopen = self.enterContext(patch("urllib.request.urlopen"))
 
     def get_response(self, headers, body):
         response = MagicMock()

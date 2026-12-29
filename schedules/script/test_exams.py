@@ -197,7 +197,7 @@ class EsiExamConfigAndSourceTest(unittest.TestCase):
             get = MagicMock()
             get.__enter__.return_value.headers = {"ETag": '"abc"', "Last-Modified": "Mon"}
             get.__enter__.return_value.read.return_value = EXAMS_FIXTURE.read_bytes()
-            with patch.object(source.urllib.request, "urlopen", side_effect=[get]):
+            with patch("urllib.request.urlopen", side_effect=[get]):
                 result = source.acquire(
                     "https://example.test/examenes.json", cache, meta, force=False, validate=source.require_exam_feed
                 )
@@ -208,7 +208,7 @@ class EsiExamConfigAndSourceTest(unittest.TestCase):
             self.assertEqual('"abc"', json.loads(meta.read_text(encoding="utf-8"))["etag"])
 
             get.__enter__.return_value.read.return_value = b"[1]"
-            with patch.object(source.urllib.request, "urlopen", side_effect=[get]):
+            with patch("urllib.request.urlopen", side_effect=[get]):
                 bad = source.acquire(
                     "https://example.test/examenes.json", cache, meta, force=True, validate=source.require_exam_feed
                 )
