@@ -38,6 +38,8 @@ import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.uiColor
 import com.marcoslorcar.clementime.ui.model.ScheduleHours
 import com.marcoslorcar.clementime.ui.theme.contrastingTextColor
+import com.marcoslorcar.clementime.utils.DAY_END_TIME
+import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.utils.getNarrowLabel
 import com.marcoslorcar.clementime.utils.groupSlotsIntoClusters
 import java.time.DayOfWeek
@@ -51,8 +53,8 @@ fun ScheduleMiniPreview(
     overlappingSlotIds: Set<Long> = emptySet(),
     highlightedSlotIds: Set<Long> = emptySet(),
     highlightedSlots: Set<Pair<Subject, ClassSlot>> = emptySet(),
-    startTime: LocalTime = LocalTime.of(8, 30),
-    endTime: LocalTime = LocalTime.of(21, 30),
+    startTime: LocalTime = DAY_START_TIME,
+    endTime: LocalTime = DAY_END_TIME,
     containerColor: Color = MaterialTheme.colorScheme.surfaceVariant,
 ) {
     val days = listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
