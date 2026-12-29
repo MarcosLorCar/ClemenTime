@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
-import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.marcoslorcar.clementime.BuildConfig
@@ -66,7 +65,6 @@ open class SettingsRepository private constructor(private val settingsStore: () 
     // Legacy v1.3.3 keys retained read-only for one-time SyncMode migration in syncModeFlow.
     private val legacyAutoUpdateIntervalHoursKey = intPreferencesKey("auto_update_interval_hours")
     private val legacyAutoUpdateIntervalMinutesKey = intPreferencesKey("auto_update_interval_minutes")
-    private val lastScheduleSyncTimestampKey = longPreferencesKey("last_schedule_sync_timestamp")
     private val selectedUniversityIdKey = stringPreferencesKey("selected_university_id")
     private val selectedFacultyIdKey = stringPreferencesKey("selected_faculty_id")
     private val selectedUniversityNameKey = stringPreferencesKey("selected_university_name")
@@ -205,9 +203,6 @@ open class SettingsRepository private constructor(private val settingsStore: () 
     fun getLastNotifiedScheduleHashFlow(semester: Int): Flow<String> =
         readPreference(lastNotifiedScheduleHashKey(semester), "")
 
-    val lastScheduleSyncTimestampFlow: Flow<Long>
-        get() = readPreference(lastScheduleSyncTimestampKey, 0L)
-
     suspend fun setThemeMode(theme: String) = writePreference(themeKey, theme)
 
     suspend fun setGithubRepoBaseUrl(baseUrl: String) = writePreference(githubRepoBaseUrlKey, baseUrl)
@@ -300,7 +295,6 @@ open class SettingsRepository private constructor(private val settingsStore: () 
                 preferences.remove(lastNotifiedScheduleHashKey(semester))
                 preferences.remove(lastRemoteSubjectHashesKey(semester))
             }
-            preferences.remove(lastScheduleSyncTimestampKey)
             preferences.remove(lastKnownExamsHashKey)
             preferences.remove(examsImportNeedsSyncKey)
         }
@@ -358,8 +352,6 @@ open class SettingsRepository private constructor(private val settingsStore: () 
 
     suspend fun setLastNotifiedScheduleHash(semester: Int, hash: String) =
         writePreference(lastNotifiedScheduleHashKey(semester), hash)
-
-    suspend fun setLastScheduleSyncTimestamp(timestamp: Long) = writePreference(lastScheduleSyncTimestampKey, timestamp)
 
     val selectedUniversityIdFlow: Flow<String>
         get() =

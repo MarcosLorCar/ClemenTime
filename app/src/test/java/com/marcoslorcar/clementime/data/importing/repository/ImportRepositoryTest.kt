@@ -862,7 +862,6 @@ class ImportRepositoryTest {
             "old-hash",
             fakeSettings.getLastKnownScheduleHashFlow(1).first(),
         )
-        assertEquals(0L, fakeSettings.lastScheduleSyncTimestampFlow.first())
     }
 
     @Test
