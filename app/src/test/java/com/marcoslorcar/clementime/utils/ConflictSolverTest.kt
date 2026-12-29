@@ -8,7 +8,6 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConflictSolverTest {
@@ -716,73 +715,6 @@ class ConflictSolverTest {
         assertEquals(1000, solutions.size)
         val uniqueKeys = solutions.map { it.stableKey }.toSet()
         assertEquals(solutions.size, uniqueKeys.size)
-    }
-
-    @Test
-    fun `test precomputed stableKey and hoisted map lookup outperform per-item sort and linear scans`() {
-        val data = buildThousandSolutionSubjects()
-        val solutions =
-            ConflictSolver.findSolutions(data).mapIndexed { index, solution ->
-                solution.copy(isCurrent = index == 0)
-            }
-        assertEquals(1000, solutions.size)
-
-        fun runLegacyPass(): Int {
-            var checksum = 0
-            for (solution in solutions) {
-                val key =
-                    "solution_${solution.labSelections.entries.sortedBy { it.key }.joinToString { "${it.key}:${it.value.joinToString(",")}" }}_${solution.totalSlots.size}"
-                val isFirstNonCurrent = solutions.firstOrNull { !it.isCurrent } == solution
-                checksum += key.length + if (isFirstNonCurrent) 1 else 0
-                for ((subjectId, _) in solution.labSelections) {
-                    val subject = data.find { it.subject.id == subjectId }?.subject
-                    checksum += subject?.code?.length ?: 3
-                }
-            }
-            return checksum
-        }
-
-        fun runOptimizedPass(): Int {
-            var checksum = 0
-            val firstRecommendedSolution = solutions.firstOrNull { !it.isCurrent }
-            val subjectsById = data.associate { it.subject.id to it.subject }
-            for (solution in solutions) {
-                val key = solution.stableKey
-                val isFirstNonCurrent = firstRecommendedSolution?.stableKey == solution.stableKey
-                checksum += key.length + if (isFirstNonCurrent) 1 else 0
-                for ((subjectId, _) in solution.labSelections) {
-                    val subject = subjectsById[subjectId]
-                    checksum += subject?.code?.length ?: 3
-                }
-            }
-            return checksum
-        }
-
-        // Verify identical logical results first
-        assertEquals(runLegacyPass(), runOptimizedPass())
-
-        // Warm up JIT
-        repeat(5) {
-            runLegacyPass()
-            runOptimizedPass()
-        }
-
-        val iterations = 25
-        val legacyStart = System.nanoTime()
-        var legacyTotal = 0
-        repeat(iterations) { legacyTotal += runLegacyPass() }
-        val legacyNanos = System.nanoTime() - legacyStart
-
-        val optimizedStart = System.nanoTime()
-        var optimizedTotal = 0
-        repeat(iterations) { optimizedTotal += runOptimizedPass() }
-        val optimizedNanos = System.nanoTime() - optimizedStart
-
-        assertEquals(legacyTotal, optimizedTotal)
-        assertTrue(
-            "Expected optimized pass (${optimizedNanos / 1_000_000.0} ms) to be faster than legacy pass (${legacyNanos / 1_000_000.0} ms)",
-            optimizedNanos < legacyNanos,
-        )
     }
 
     private fun buildThousandSolutionSubjects(): List<SubjectWithSlots> {

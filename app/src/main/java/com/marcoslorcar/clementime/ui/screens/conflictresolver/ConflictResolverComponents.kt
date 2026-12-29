@@ -393,7 +393,7 @@ fun SolutionsSheetContent(
             key = { solution -> solution.stableKey },
         ) { solution ->
             // Show tooltip only for the first non-current solution
-            val isFirstNonCurrent = firstRecommendedSolution?.stableKey == solution.stableKey
+            val isFirstNonCurrent = firstRecommendedSolution === solution
 
             SolutionCard(
                 solution = solution,
