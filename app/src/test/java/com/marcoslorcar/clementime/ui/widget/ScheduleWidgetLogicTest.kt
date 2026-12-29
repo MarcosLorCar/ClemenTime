@@ -128,6 +128,31 @@ class ScheduleWidgetLogicTest {
     }
 
     @Test
+    fun testCalculateNewDayOffset_nullDateResetsBaseToZero() {
+        val today = "2026-09-13"
+
+        // Null lastNavigatedDate ignores currentOffset and starts from base 0 -> 1
+        val forwardWithNullDate =
+            calculateNewDayOffset(
+                currentOffset = 2,
+                lastNavigatedDate = null,
+                todayDate = today,
+                direction = 1,
+            )
+        assertEquals(1, forwardWithNullDate)
+
+        // Null lastNavigatedDate ignores currentOffset and starts from base 0 -> 4
+        val backwardWithNullDate =
+            calculateNewDayOffset(
+                currentOffset = 2,
+                lastNavigatedDate = null,
+                todayDate = today,
+                direction = -1,
+            )
+        assertEquals(4, backwardWithNullDate)
+    }
+
+    @Test
     fun testResolveWidgetDayPillText_onSaturday_displaysDayNameWithoutTomorrow() {
         // On Saturday, offset 0 shows Monday (baseDate is Monday).
         // Monday is NOT tomorrow on Saturday; it should display "Mon".

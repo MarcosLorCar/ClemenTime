@@ -54,7 +54,7 @@ class ScheduleWidget : GlanceAppWidget() {
         provideContent {
             val prefs = currentState<Preferences>()
             val todayStr = java.time.LocalDate.now().toString()
-            val savedOffset = prefs[DAY_OFFSET_KEY] ?: (if (prefs[IS_TOMORROW_KEY] == true) 1 else 0)
+            val savedOffset = prefs[DAY_OFFSET_KEY] ?: 0
             val dayOffset =
                 resolveEffectiveDayOffset(
                     savedOffset = savedOffset,
@@ -144,7 +144,6 @@ class ScheduleWidget : GlanceAppWidget() {
                     val current = this[REFRESH_KEY] ?: 0
                     this[REFRESH_KEY] = current + 1
                     this[DAY_OFFSET_KEY] = 0
-                    this[IS_TOMORROW_KEY] = false
                     this[NAVIGATED_DATE_KEY] = todayStr
                 }
             }
