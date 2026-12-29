@@ -56,11 +56,6 @@ internal class RemoteScheduleCache(
         return dir
     }
 
-    suspend fun hasCachedSchedule(context: Context, fileId: String): Boolean =
-        withContext(ioDispatcher) {
-            cacheFile(getCacheDirSync(context), fileId).exists()
-        }
-
     suspend fun getCachedScheduleIds(context: Context): Set<String> =
         withContext(ioDispatcher) {
             getCachedScheduleIdsInDirSync(getCacheDirSync(context))

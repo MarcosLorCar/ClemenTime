@@ -525,9 +525,6 @@ internal constructor(
 
     suspend fun getCachedRemoteSchedules(context: Context): List<CacheMetadata> = remoteCache.readCacheMetadata(context)
 
-    suspend fun hasCachedRemoteSchedule(context: Context, fileId: String): Boolean =
-        remoteCache.hasCachedSchedule(context, fileId)
-
     suspend fun getCachedRemoteScheduleIds(context: Context): Set<String> = remoteCache.getCachedScheduleIds(context)
 
     suspend fun getCachedRemoteSlotsById(context: Context, fileId: String): List<JsonFlatSlot> =
