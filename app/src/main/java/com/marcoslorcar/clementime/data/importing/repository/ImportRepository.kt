@@ -234,8 +234,8 @@ internal constructor(
     }
 
     private suspend fun importTimetableSubjects(selectedSubjects: List<SelectedSubject>) {
-        val existingSubjects = dao.getAllSubjectsWithSlots().first()
-        val usedColors = existingSubjects.map { it.subject.color }.toMutableSet()
+        val existingSubjects = dao.getAllSubjects()
+        val usedColors = existingSubjects.map { it.color }.toMutableSet()
 
         val availableColors = Subject.PRESET_COLORS.filter { it !in usedColors }.toMutableList()
         availableColors.shuffle()
@@ -245,16 +245,11 @@ internal constructor(
 
             // Find existing subject with same code (or name) AND semester to replace it
             val targetSemester = jsonSubject.semester ?: 1
-            val existing =
-                existingSubjects
-                    .find {
-                        it.subject.semester == targetSemester &&
-                            ((it.subject.code.isNotBlank() &&
-                                it.subject.code.equals(jsonSubject.code, ignoreCase = true)) ||
-                                (it.subject.code.isBlank() &&
-                                    it.subject.name.equals(jsonSubject.name, ignoreCase = true)))
-                    }
-                    ?.subject
+            val existing = existingSubjects.find {
+                it.semester == targetSemester &&
+                    ((it.code.isNotBlank() && it.code.equals(jsonSubject.code, ignoreCase = true)) ||
+                        (it.code.isBlank() && it.name.equals(jsonSubject.name, ignoreCase = true)))
+            }
 
             // Auto-select lab group if only one variant exists
             val labGroups = jsonSubject.labVariants.keys

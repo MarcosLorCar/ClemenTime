@@ -1036,8 +1036,9 @@ class ImportRepositoryTest {
         assertEquals(22, settings.dayEndHourFlow.first())
         assertEquals(0, settings.dayEndMinuteFlow.first())
         assertEquals(2, fakeDao.getActiveVisibleSlotTimeBoundsCalls)
-        // Only the 2 matching reads in importTimetableSubjects; zero calls for hour fitting.
-        assertEquals(2, fakeDao.getAllSubjectsWithSlotsCalls)
+        // Timetable import uses the one-shot getAllSubjects query instead of loading slots via Flow.
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(2, fakeDao.getAllSubjectsCalls)
     }
 
     @Test
@@ -2256,5 +2257,79 @@ class ImportRepositoryTest {
         } finally {
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun importSubjects_usesOneShotSubjectQueryPreservingUserFieldsAndNameOrder() = runTest {
+        val attached =
+            listOf(
+                com.marcoslorcar.clementime.data.AttachedFileItem(
+                    id = "file-1",
+                    name = "syllabus.pdf",
+                    fileType = "PDF",
+                    uriString = "content://docs/syllabus.pdf",
+                )
+            )
+        val zebraDuplicate =
+            Subject(
+                id = 10L,
+                code = "ALG",
+                name = "Zebra Algebra",
+                color = 0xFF9C27B0.toInt(),
+                isActive = true,
+                defaultDurationMinutes = 60,
+                notes = "Wrong duplicate",
+                semester = 1,
+            )
+        val alphaDuplicate =
+            Subject(
+                id = 20L,
+                code = "ALG",
+                name = "Alpha Algebra",
+                color = 0xFF4CAF50.toInt(),
+                isActive = true,
+                defaultDurationMinutes = 120,
+                notes = "Keep user notes",
+                attachedFiles = attached,
+                selectedLabGroup = "L2",
+                semester = 1,
+            )
+        val fakeDao =
+            FakeScheduleDao(
+                initialSubjects =
+                    listOf(
+                        SubjectWithSlots(zebraDuplicate, emptyList()),
+                        SubjectWithSlots(alphaDuplicate, emptyList()),
+                    )
+            )
+        val repository = ImportRepository(dao = fakeDao)
+
+        repository.importSubjects(
+            listOf(
+                SelectedSubject(
+                    JsonSubject(
+                        code = "ALG",
+                        name = "Algebra Updated",
+                        semester = 1,
+                        labVariants =
+                            mapOf(
+                                "L1" to emptyList(),
+                                "L2" to emptyList(),
+                            ),
+                    ),
+                    "1º A",
+                )
+            )
+        )
+
+        assertEquals(0, fakeDao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, fakeDao.getAllSubjectsCalls)
+        val upserted = fakeDao.upsertedSubjects.single().first
+        assertEquals(20L, upserted.id)
+        assertEquals(0xFF4CAF50.toInt(), upserted.color)
+        assertEquals(120, upserted.defaultDurationMinutes)
+        assertEquals("Keep user notes", upserted.notes)
+        assertEquals(attached, upserted.attachedFiles)
+        assertEquals("L2", upserted.selectedLabGroup)
     }
 }

@@ -52,6 +52,8 @@ interface ScheduleDao : ExamDao, ScheduleProjectionDao {
     @Query("SELECT * FROM subjects ORDER BY name ASC")
     fun getAllSubjectsWithSlots(): Flow<List<SubjectWithSlots>>
 
+    @Query("SELECT * FROM subjects ORDER BY name ASC") suspend fun getAllSubjects(): List<Subject>
+
     @Transaction
     @Query("SELECT * FROM subjects WHERE id = :subjectId")
     fun getSubjectWithSlotsById(subjectId: Long): Flow<SubjectWithSlots?>
