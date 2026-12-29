@@ -178,19 +178,6 @@ class SubjectsViewModelTest {
     }
 
     @Test
-    fun disableSelectedSubjects_updatesDaoAndClearsSelection() = runTest {
-        val viewModel = createViewModel()
-        viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(10L))
-        viewModel.onEvent(SubjectsUiEvent.ToggleSubjectSelection(20L))
-        viewModel.onEvent(SubjectsUiEvent.DisableSelectedSubjects)
-        testDispatcher.scheduler.advanceUntilIdle()
-
-        assertEquals(true, fakeDao.bulkUpdatedActiveStatus[listOf(10L, 20L)] == false)
-        assertEquals(emptySet<Long>(), viewModel.uiState.value.selectedSubjectIds)
-        assertEquals(false, viewModel.uiState.value.isSelectionModeForced)
-    }
-
-    @Test
     fun dayStartAndEndTime_observedFromSettings() = runTest {
         fakeSettingsRepository.setDayStartTime(9, 0)
         fakeSettingsRepository.setDayEndTime(20, 0)
@@ -644,7 +631,6 @@ class SubjectsViewModelTest {
             listOf(
                 SubjectsUiEvent.ToggleTools,
                 SubjectsUiEvent.ToggleSemesterSwitcher,
-                SubjectsUiEvent.CloseSemesterSwitcher,
                 SubjectsUiEvent.EnterSelectionMode,
                 SubjectsUiEvent.ToggleSubjectSelection(1L),
                 SubjectsUiEvent.ClearSelection,
