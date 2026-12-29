@@ -30,128 +30,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  python-checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-
-      - name: Lint Python Scripts (ruff)
-        id: python_lint
-        run: |
-          python3 -m pip install --quiet ruff==0.17.8
-          ruff check .
-          ruff format --check .
-
-      - name: Validate Schedule Pipeline
-        id: schedule_pipeline
-        run: |
-          python3 process_schedules.py --all --strict --dist-dir "$RUNNER_TEMP/dist-check"
-          python3 -m unittest discover -s schedules/script -p "test_*.py"
-          python3 -m unittest discover -s scripts -p "test_*.py"
-
-      - name: Summarize Python failure
-        if: failure()
-        run: |
-          {
-            echo "## Python checks failed"
-            echo "- Ruff: ${{ steps.python_lint.outcome }}"
-            echo "- Schedule pipeline: ${{ steps.schedule_pipeline.outcome }}"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  android:
-    name: ${{ matrix.job }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - job: android-unit-tests
-            tasks: testDebugUnitTest
-          - job: android-static-analysis
-            tasks: spotlessCheck lintDebug detektDebug detektTest detektDebugScreenshotTestSourceSet --continue
-          - job: android-build-debug
-            tasks: assembleDebug :app:compileDebugScreenshotTestKotlin :app:compileDebugAndroidTestKotlin
-          - job: release-build
-            tasks: assembleRelease
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Configure google-services.json
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            echo "$GOOGLE_SERVICES_JSON" > app/google-services.json
-            git update-index --assume-unchanged app/google-services.json
-          fi
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-        with:
-          cache-cleanup: on-success
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Run Gradle tasks
-        id: gradle
-        run: ./gradlew ${{ matrix.tasks }}
-
-      - name: Upload failure reports
-        id: reports
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ci-failure-reports-${{ matrix.job }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            app/build/reports/tests/
-            app/build/reports/lint-results-*
-            app/build/reports/detekt/
-          retention-days: 14
-          if-no-files-found: ignore
-
-      - name: Summarize Android failure
-        if: failure()
-        env:
-          REPORT_URL: ${{ steps.reports.outputs.artifact-url }}
-        run: |
-          {
-            echo "## ${{ matrix.job }} failed"
-            echo "- Gradle: ${{ steps.gradle.outcome }}"
-            if [ -n "$REPORT_URL" ]; then
-              echo "- [Download reports]($REPORT_URL) (retained for 14 days)"
-            else
-              echo "- No reports were uploaded. See the job log for details."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+  verify:
+    uses: ./.github/workflows/verify.yml
+    with:
+      gradle_cache_read_only: false
+      gradle_cache_cleanup: on-success
+      artifact_prefix: ci-failure-reports
+      include_build_jobs: true
+    secrets:
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
   test-and-build:
-    needs: [python-checks, android]
+    needs: [verify]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Verify all CI jobs succeeded
         env:
-          PYTHON_RESULT: ${{ needs.python-checks.result }}
-          ANDROID_RESULT: ${{ needs.android.result }}
+          VERIFY_RESULT: ${{ needs.verify.result }}
         run: |
-          echo "Python: $PYTHON_RESULT"
-          echo "Android: $ANDROID_RESULT"
-          if [ "$PYTHON_RESULT" != success ] || [ "$ANDROID_RESULT" != success ]; then
+          echo "Verify: $VERIFY_RESULT"
+          if [ "$VERIFY_RESULT" != success ]; then
             echo "::error::One or more CI jobs did not succeed."
             exit 1
           fi
