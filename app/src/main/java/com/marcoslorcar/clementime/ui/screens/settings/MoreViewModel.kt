@@ -61,8 +61,6 @@ data class MoreUiState(
     val isCheckingUpdates: Boolean = false,
     val pendingDiffs: List<SlotDiff> = emptyList(),
     val showDiffBottomSheet: Boolean = false,
-    val selectedUniversityId: String = "",
-    val selectedFacultyId: String = "",
     val linkedFacultyLabel: String = "",
     val periodConfig: PeriodConfig = PeriodConfig.DEFAULT,
     val subjectCountsBySemester: Map<Int, Int> = emptyMap(),
@@ -108,12 +106,6 @@ internal constructor(
         defaultDispatcher = Dispatchers.Default,
     )
 
-    private data class LinkedFacultyInfo(
-        val universityId: String = "",
-        val facultyId: String = "",
-        val label: String = "",
-    )
-
     private data class AppearanceSettings(
         val themeMode: String,
         val selectedTheme: String,
@@ -130,7 +122,7 @@ internal constructor(
     private data class SyncSettings(
         val repositoryUrl: String,
         val mode: SyncMode,
-        val faculty: LinkedFacultyInfo,
+        val linkedFacultyLabel: String,
     )
 
     private data class ScheduleUpdateState(
@@ -154,22 +146,16 @@ internal constructor(
             settingsRepository.selectedUniversityNameFlow,
             settingsRepository.selectedFacultyNameFlow,
         ) { uniId, facId, uniName, facName ->
-            val label =
-                if (facId.isBlank()) {
-                    ""
-                } else {
-                    listOf(
-                            uniName.ifBlank { uniId.uppercase() },
-                            facName.ifBlank { facId.uppercase() },
-                        )
-                        .filter { it.isNotBlank() }
-                        .joinToString(" · ")
-                }
-            LinkedFacultyInfo(
-                universityId = uniId,
-                facultyId = facId,
-                label = label,
-            )
+            if (facId.isBlank()) {
+                ""
+            } else {
+                listOf(
+                        uniName.ifBlank { uniId.uppercase() },
+                        facName.ifBlank { facId.uppercase() },
+                    )
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · ")
+            }
         }
 
     internal val subjectCountsBySemesterFlow =
@@ -234,9 +220,7 @@ internal constructor(
                     isCheckingUpdates = update.isChecking,
                     pendingDiffs = update.diffs,
                     showDiffBottomSheet = update.showDiffBottomSheet,
-                    selectedUniversityId = sync.faculty.universityId,
-                    selectedFacultyId = sync.faculty.facultyId,
-                    linkedFacultyLabel = sync.faculty.label,
+                    linkedFacultyLabel = sync.linkedFacultyLabel,
                     periodConfig = academics.periodConfig,
                     subjectCountsBySemester = academics.subjectCounts,
                 )

@@ -20,6 +20,7 @@ import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
+import com.marcoslorcar.clementime.data.importing.parser.RemoteSlotIndex
 import com.marcoslorcar.clementime.data.importing.parser.isLab
 import com.marcoslorcar.clementime.data.importing.parser.normalizeGroup
 import com.marcoslorcar.clementime.data.importing.parser.parseDayOfWeek
@@ -233,8 +234,8 @@ internal constructor(
     }
 
     private suspend fun importTimetableSubjects(selectedSubjects: List<SelectedSubject>) {
-        val existingSubjects = dao.getAllSubjectsWithSlots().first()
-        val usedColors = existingSubjects.map { it.subject.color }.toMutableSet()
+        val existingSubjects = dao.getAllSubjects()
+        val usedColors = existingSubjects.map { it.color }.toMutableSet()
 
         val availableColors = Subject.PRESET_COLORS.filter { it !in usedColors }.toMutableList()
         availableColors.shuffle()
@@ -244,16 +245,11 @@ internal constructor(
 
             // Find existing subject with same code (or name) AND semester to replace it
             val targetSemester = jsonSubject.semester ?: 1
-            val existing =
-                existingSubjects
-                    .find {
-                        it.subject.semester == targetSemester &&
-                            ((it.subject.code.isNotBlank() &&
-                                it.subject.code.equals(jsonSubject.code, ignoreCase = true)) ||
-                                (it.subject.code.isBlank() &&
-                                    it.subject.name.equals(jsonSubject.name, ignoreCase = true)))
-                    }
-                    ?.subject
+            val existing = existingSubjects.find {
+                it.semester == targetSemester &&
+                    ((it.code.isNotBlank() && it.code.equals(jsonSubject.code, ignoreCase = true)) ||
+                        (it.code.isBlank() && it.name.equals(jsonSubject.name, ignoreCase = true)))
+            }
 
             // Auto-select lab group if only one variant exists
             val labGroups = jsonSubject.labVariants.keys
@@ -368,7 +364,13 @@ internal constructor(
             }
             val existingSubjects = dao.getAllSubjectsWithSlotsBySemester(semester).first()
             val subjectIndex = SubjectLookupIndex.from(existingSubjects)
-            val remoteSlotIndex = RemoteSlotIndex.from(slotsToUse, semester)
+            val remoteSlotIndex =
+                RemoteSlotIndex.from(
+                    slots = slotsToUse,
+                    semester = semester,
+                    normalizeKey = { it?.trim()?.lowercase(Locale.ROOT).orEmpty() },
+                    isValidKey = String::isNotEmpty,
+                )
 
             for ((_, subjectDiffs) in diffsBySubject) {
                 val representative = subjectDiffs.first()
@@ -525,9 +527,6 @@ internal constructor(
 
     suspend fun getCachedRemoteSchedules(context: Context): List<CacheMetadata> = remoteCache.readCacheMetadata(context)
 
-    suspend fun hasCachedRemoteSchedule(context: Context, fileId: String): Boolean =
-        remoteCache.hasCachedSchedule(context, fileId)
-
     suspend fun getCachedRemoteScheduleIds(context: Context): Set<String> = remoteCache.getCachedScheduleIds(context)
 
     suspend fun getCachedRemoteSlotsById(context: Context, fileId: String): List<JsonFlatSlot> =
@@ -657,89 +656,6 @@ private class SubjectLookupIndex(
             }
 
             return SubjectLookupIndex(byKey = byKey, byCode = byCode, byName = byName)
-        }
-    }
-}
-
-private class IndexedRemoteSlot(
-    val originalIndex: Int,
-    val slot: JsonFlatSlot,
-) {
-    private var cachedNormalizedGroup: String? = null
-
-    fun normalizedGroup(): String =
-        cachedNormalizedGroup ?: normalizeGroup(slot.grupo).also { cachedNormalizedGroup = it }
-}
-
-private class RemoteSlotIndex(
-    private val byCode: Map<String, List<IndexedRemoteSlot>>,
-    private val byAsignatura: Map<String, List<IndexedRemoteSlot>>,
-    val hasSemesterSlots: Boolean,
-) {
-    fun candidatesFor(codeKey: String, nameKey: String): List<IndexedRemoteSlot> {
-        val codeMatches = if (codeKey.isNotEmpty()) byCode[codeKey] else null
-        val asignaturaByCodeMatches = if (codeKey.isNotEmpty()) byAsignatura[codeKey] else null
-        val asignaturaByNameMatches =
-            if (nameKey.isNotEmpty() && nameKey != codeKey) {
-                byAsignatura[nameKey]
-            } else {
-                null
-            }
-
-        val nonEmptyCount =
-            (if (codeMatches != null) 1 else 0) +
-                (if (asignaturaByCodeMatches != null) 1 else 0) +
-                (if (asignaturaByNameMatches != null) 1 else 0)
-
-        if (nonEmptyCount <= 1) {
-            return codeMatches ?: asignaturaByCodeMatches ?: asignaturaByNameMatches.orEmpty()
-        }
-
-        val totalSize =
-            (codeMatches?.size ?: 0) + (asignaturaByCodeMatches?.size ?: 0) + (asignaturaByNameMatches?.size ?: 0)
-        val seenIndices = HashSet<Int>(totalSize)
-        val merged = ArrayList<IndexedRemoteSlot>(totalSize)
-
-        fun addBucket(bucket: List<IndexedRemoteSlot>?) {
-            if (bucket == null) return
-            for (entry in bucket) {
-                if (seenIndices.add(entry.originalIndex)) {
-                    merged.add(entry)
-                }
-            }
-        }
-
-        addBucket(codeMatches)
-        addBucket(asignaturaByCodeMatches)
-        addBucket(asignaturaByNameMatches)
-        merged.sortBy { it.originalIndex }
-        return merged
-    }
-
-    companion object {
-        fun from(slots: List<JsonFlatSlot>, semester: Int): RemoteSlotIndex {
-            val byCode = HashMap<String, MutableList<IndexedRemoteSlot>>()
-            val byAsignatura = HashMap<String, MutableList<IndexedRemoteSlot>>()
-            var semesterIndex = 0
-
-            for (slot in slots) {
-                if (!TermCodeParser.matchesSemester(slot.cuatrimestre, semester)) continue
-                val entry = IndexedRemoteSlot(originalIndex = semesterIndex++, slot = slot)
-                val codeKey = slot.codigo?.trim()?.lowercase(Locale.ROOT).orEmpty()
-                val asignaturaKey = slot.asignatura.trim().lowercase(Locale.ROOT)
-                if (codeKey.isNotEmpty()) {
-                    byCode.getOrPut(codeKey) { mutableListOf() }.add(entry)
-                }
-                if (asignaturaKey.isNotEmpty()) {
-                    byAsignatura.getOrPut(asignaturaKey) { mutableListOf() }.add(entry)
-                }
-            }
-
-            return RemoteSlotIndex(
-                byCode = byCode,
-                byAsignatura = byAsignatura,
-                hasSemesterSlots = semesterIndex > 0,
-            )
         }
     }
 }

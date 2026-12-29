@@ -74,8 +74,6 @@ class MoreViewModelTest {
             }
 
         advanceUntilIdle()
-        assertEquals("", viewModel.uiState.value.selectedUniversityId)
-        assertEquals("", viewModel.uiState.value.selectedFacultyId)
         assertEquals("", viewModel.uiState.value.linkedFacultyLabel)
 
         fakeSettings.setSelectedFaculty(
@@ -86,8 +84,6 @@ class MoreViewModelTest {
         )
 
         advanceUntilIdle()
-        assertEquals("uclm", viewModel.uiState.value.selectedUniversityId)
-        assertEquals("esi", viewModel.uiState.value.selectedFacultyId)
         assertEquals(
             "UCLM · Escuela Superior de Informática (ESI)",
             viewModel.uiState.value.linkedFacultyLabel,

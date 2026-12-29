@@ -485,54 +485,35 @@ internal constructor(
     }
 
     fun toggleSubjectSelection(subject: JsonSubject, groupName: String) {
-        var selectionToEvaluate: Set<SelectedSubject>? = null
-        var existingToEvaluate: List<SubjectWithSlots> = emptyList()
-
-        _uiState.update { currentState ->
-            if (currentState is ImportUiState.Selection) {
-                val selectedSubject = SelectedSubject(subject, groupName)
-                val updatedSelection = currentState.selectedSubjects.toMutableSet()
-                if (updatedSelection.contains(selectedSubject)) {
-                    updatedSelection.remove(selectedSubject)
-                } else {
-                    updatedSelection.add(selectedSubject)
-                }
-                val immutableSelection = updatedSelection.toSet()
-                selectionToEvaluate = immutableSelection
-                existingToEvaluate = currentState.existingSubjects
-                currentState.copy(
-                    selectedSubjects = immutableSelection,
-                    conflictStatus =
-                        if (immutableSelection.isEmpty()) {
-                            ConflictStatus.None
-                        } else {
-                            currentState.conflictStatus
-                        },
-                )
+        val selectedSubject = SelectedSubject(subject, groupName)
+        updateSelection { updatedSelection ->
+            if (updatedSelection.contains(selectedSubject)) {
+                updatedSelection.remove(selectedSubject)
             } else {
-                selectionToEvaluate = null
-                currentState
+                updatedSelection.add(selectedSubject)
             }
-        }
-
-        selectionToEvaluate?.let { selected ->
-            scheduleConflictCalculation(selected, existingToEvaluate)
         }
     }
 
     fun toggleAllSubjects(targetSubjects: Collection<SelectedSubject>) {
+        updateSelection { updatedSelection ->
+            val allSelected = targetSubjects.isNotEmpty() && targetSubjects.all { updatedSelection.contains(it) }
+            if (allSelected) {
+                updatedSelection.removeAll(targetSubjects.toSet())
+            } else {
+                updatedSelection.addAll(targetSubjects)
+            }
+        }
+    }
+
+    private fun updateSelection(mutate: (MutableSet<SelectedSubject>) -> Unit) {
         var selectionToEvaluate: Set<SelectedSubject>? = null
         var existingToEvaluate: List<SubjectWithSlots> = emptyList()
 
         _uiState.update { currentState ->
             if (currentState is ImportUiState.Selection) {
                 val updatedSelection = currentState.selectedSubjects.toMutableSet()
-                val allSelected = targetSubjects.isNotEmpty() && targetSubjects.all { updatedSelection.contains(it) }
-                if (allSelected) {
-                    updatedSelection.removeAll(targetSubjects.toSet())
-                } else {
-                    updatedSelection.addAll(targetSubjects)
-                }
+                mutate(updatedSelection)
                 val immutableSelection = updatedSelection.toSet()
                 selectionToEvaluate = immutableSelection
                 existingToEvaluate = currentState.existingSubjects
