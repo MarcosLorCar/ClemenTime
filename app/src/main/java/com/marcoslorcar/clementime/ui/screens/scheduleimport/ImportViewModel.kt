@@ -388,16 +388,6 @@ internal constructor(
     internal suspend fun computeRemoteSubjectHashesForSemester(
         semester: Int,
         cachedSlots: List<JsonFlatSlot>,
-    ): Map<String, String> =
-        computeRemoteSubjectHashesForSemester(
-            semester = semester,
-            cachedSlots = cachedSlots,
-            activeSubjects = repository.getExistingActiveSubjects(semester),
-        )
-
-    internal suspend fun computeRemoteSubjectHashesForSemester(
-        semester: Int,
-        cachedSlots: List<JsonFlatSlot>,
         activeSubjects: List<SubjectWithSlots>,
     ): Map<String, String> =
         withContext(defaultDispatcher) {

@@ -1102,11 +1102,9 @@ class ImportViewModelTest {
                         isActive = true,
                         semester = 1,
                     )
-                val dao =
-                    FakeScheduleDao(
-                        initialSubjects =
-                            listOf(com.marcoslorcar.clementime.data.SubjectWithSlots(activeSubject, emptyList()))
-                    )
+                val activeSubjects =
+                    listOf(com.marcoslorcar.clementime.data.SubjectWithSlots(activeSubject, emptyList()))
+                val dao = FakeScheduleDao(initialSubjects = activeSubjects)
                 val repo =
                     ImportRepository(
                         dao = dao,
@@ -1136,10 +1134,15 @@ class ImportViewModelTest {
                         )
                     )
 
-                val hashes = viewModel.computeRemoteSubjectHashesForSemester(1, cachedSlots)
+                val hashes =
+                    viewModel.computeRemoteSubjectHashesForSemester(
+                        semester = 1,
+                        cachedSlots = cachedSlots,
+                        activeSubjects = activeSubjects,
+                    )
 
                 assertTrue(hashes.isNotEmpty())
-                assertEquals(1, ioTracker.dispatchCount.get())
+                assertEquals(0, ioTracker.dispatchCount.get())
                 assertEquals(1, defaultTracker.dispatchCount.get())
                 assertEquals(listOf("test-default-hash"), defaultTracker.executedThreadNames)
                 assertTrue(Thread.currentThread().name.startsWith("test-main-hash"))
