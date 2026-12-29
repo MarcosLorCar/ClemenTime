@@ -26,7 +26,8 @@ interface ExamDao {
     @Query("SELECT * FROM exams WHERE subjectId = :subjectId ORDER BY date, startTime, id")
     fun observeExamsForSubject(subjectId: Long): Flow<List<Exam>>
 
-    @Query("SELECT * FROM subjects") suspend fun getSubjectsForExamSync(): List<Subject>
+    @Query("SELECT id, code, name, semester, isActive FROM subjects")
+    suspend fun getSubjectsForExamSync(): List<ExamSyncSubject>
 
     @Query("SELECT * FROM exams WHERE isFromRemote = 1") suspend fun getRemoteExams(): List<Exam>
 
@@ -74,3 +75,11 @@ interface ExamDao {
         return reconciliation.changedSubjectNames
     }
 }
+
+data class ExamSyncSubject(
+    val id: Long,
+    val code: String,
+    val name: String,
+    val semester: Int,
+    val isActive: Boolean,
+)
