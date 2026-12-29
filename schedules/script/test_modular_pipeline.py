@@ -5,6 +5,8 @@ import hashlib
 import io
 import json
 import tempfile
+import threading
+import time as time_module
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
@@ -19,6 +21,7 @@ from schedules.script.adapters.esi import specification as esi_specification
 from schedules.script.config import load_faculty_config
 from schedules.script.contract import (
     Candidate,
+    FacultyExams,
     FacultyKey,
     FacultySchedule,
     FacultySpec,
@@ -28,7 +31,7 @@ from schedules.script.contract import (
     SourceFailure,
     default_period_path,
 )
-from schedules.script.pipeline import format_batch_summary, run_batch_pipeline, validate_specs
+from schedules.script.pipeline import format_batch_summary, run_batch_pipeline, stage_faculty, validate_specs
 from schedules.script.publication import publish_batch, safe_dist_target
 from schedules.script.registry import registered_faculties
 
@@ -620,13 +623,12 @@ class TestModularPipeline(unittest.TestCase):
         bad_entries[0]["asignatura"] = "UNKNOWN_SUBJECT_999"
         bad_payload = json.dumps(bad_entries).encode("utf-8")
 
-        head_resp = MagicMock()
-        head_resp.__enter__.return_value.headers = {"ETag": '"broken-update"'}
         get_resp = MagicMock()
+        get_resp.__enter__.return_value.headers = {"ETag": '"broken-update"'}
         get_resp.__enter__.return_value.read.return_value = bad_payload
 
         esi_adapter = EsiAdapter(esi_input, FIXTURES / "mappings.json", "https://example.invalid/schedules.json")
-        with patch.object(esi_source.urllib.request, "urlopen", side_effect=[head_resp, get_resp]):
+        with patch.object(esi_source.urllib.request, "urlopen", side_effect=[get_resp]):
             batch = run_batch_pipeline(
                 entries=((esi_spec, esi_adapter), (SPEC, CsvAdapter(self.fixture))),
                 dist=self.dist,
@@ -764,3 +766,415 @@ class TestModularPipeline(unittest.TestCase):
         self.assertIn("read-only cache", partial.outcomes[0].diagnostic or "")
         self.assertEqual(partial.outcomes[1].status, "published")
         self.assertEqual(committed, ["second"])
+
+    def _make_concurrent_faculty(self, faculty_id: str, subject_code: str, subject_name: str):
+        key = FacultyKey("mock-university", faculty_id)
+        period = PeriodSpec("1C", 1, "First", None, default_period_path(key, "1C"))
+        spec = FacultySpec(
+            key,
+            "Mock University",
+            f"Faculty {faculty_id}",
+            (period,),
+            period_type="SEMESTERS",
+            period_count=2,
+            exams_path=f"mock-university/{faculty_id}/exams.json",
+        )
+        payload = self.header + f"1C,{subject_code},{subject_name},A,1,09:00,10:30\n"
+        exams_payload = (
+            json.dumps([{"id": f"ord-1c:{subject_code}", "asignatura": subject_name}]).encode("utf-8") + b"\n"
+        )
+        return key, spec, payload, exams_payload
+
+    def test_concurrent_remote_acquisition_and_main_thread_sequential_normalization(self):
+        barrier = threading.Barrier(4, timeout=5.0)
+        main_thread = threading.main_thread()
+        normalize_events: list[tuple[str, bool]] = []
+        commit_events: list[tuple[str, bool]] = []
+
+        class BarrierExamAdapter:
+            exams_enabled = True
+
+            def __init__(self, key: FacultyKey, payload: str, exams_payload: bytes):
+                self.key = key
+                self.payload = payload
+                self.exams_payload = exams_payload
+
+            def acquire(self, *, force: bool):
+                barrier.wait()
+
+                def _commit():
+                    commit_events.append((f"{self.key}:schedule", threading.current_thread() is main_thread))
+
+                return Candidate(self.payload, commit_cache=_commit)
+
+            def read_local(self, fixture: Path | None):
+                return Candidate(self.payload)
+
+            def normalize(self, payload: str, *, strict: bool):
+                normalize_events.append((f"{self.key}:schedule", threading.current_thread() is main_thread))
+                sessions = tuple(
+                    Session(
+                        row["course"],
+                        row["title"],
+                        row["class"],
+                        int(row["weekday"]),
+                        time.fromisoformat(row["from"]),
+                        time.fromisoformat(row["to"]),
+                        "lecture",
+                        "",
+                        "",
+                        False,
+                        "",
+                    )
+                    for row in csv.DictReader(payload.splitlines())
+                )
+                return FacultySchedule(self.key, {"1C": sessions})
+
+            def acquire_exams(self, *, force: bool):
+                barrier.wait()
+
+                def _commit():
+                    commit_events.append((f"{self.key}:exams", threading.current_thread() is main_thread))
+
+                return Candidate(self.exams_payload, commit_cache=_commit)
+
+            def read_local_exams(self):
+                return Candidate(self.exams_payload)
+
+            def normalize_exams(self, payload: bytes, spec: FacultySpec, schedule: FacultySchedule):
+                normalize_events.append((f"{self.key}:exams", threading.current_thread() is main_thread))
+                return FacultyExams(content=payload)
+
+        key_a, spec_a, payload_a, exams_a = self._make_concurrent_faculty("alpha", "101", "Algorithms")
+        key_b, spec_b, payload_b, exams_b = self._make_concurrent_faculty("beta", "202", "Databases")
+        entries = (
+            (spec_a, BarrierExamAdapter(key_a, payload_a, exams_a)),
+            (spec_b, BarrierExamAdapter(key_b, payload_b, exams_b)),
+        )
+
+        result = run_batch_pipeline(
+            entries=entries, dist=self.dist, today=TODAY, remote=True, strict=True, max_workers=4
+        )
+
+        self.assertEqual(result.status, "ok")
+        self.assertEqual([outcome.key for outcome in result.outcomes], [key_a, key_b])
+        self.assertEqual(
+            normalize_events,
+            [
+                (f"{key_a}:schedule", True),
+                (f"{key_a}:exams", True),
+                (f"{key_b}:schedule", True),
+                (f"{key_b}:exams", True),
+            ],
+        )
+        self.assertEqual(
+            commit_events,
+            [
+                (f"{key_a}:schedule", True),
+                (f"{key_b}:schedule", True),
+                (f"{key_a}:exams", True),
+                (f"{key_b}:exams", True),
+            ],
+        )
+
+    def test_max_workers_bounds_concurrency_and_rejects_invalid_values(self):
+        with self.assertRaises(ValueError):
+            run_batch_pipeline(entries=(), dist=self.dist, today=TODAY, max_workers=0)
+
+        lock = threading.Lock()
+        active = 0
+        peak = 0
+        two_active = threading.Barrier(2, timeout=5.0)
+        first_wave_done = threading.Event()
+
+        class CappedAdapter:
+            exams_enabled = True
+
+            def __init__(self, key: FacultyKey, payload: str, exams_payload: bytes):
+                self.key = key
+                self.payload = payload
+                self.exams_payload = exams_payload
+
+            def _track(self):
+                nonlocal active, peak
+                with lock:
+                    active += 1
+                    peak = max(peak, active)
+                try:
+                    if not first_wave_done.is_set():
+                        try:
+                            two_active.wait()
+                            first_wave_done.set()
+                        except threading.BrokenBarrierError:
+                            pass
+                    time_module.sleep(0.05)
+                finally:
+                    with lock:
+                        active -= 1
+
+            def acquire(self, *, force: bool):
+                self._track()
+                return Candidate(self.payload)
+
+            def read_local(self, fixture: Path | None):
+                return Candidate(self.payload)
+
+            def normalize(self, payload: str, *, strict: bool):
+                row = next(csv.DictReader(payload.splitlines()))
+                return FacultySchedule(
+                    self.key,
+                    {
+                        "1C": (
+                            Session(
+                                row["course"],
+                                row["title"],
+                                row["class"],
+                                int(row["weekday"]),
+                                time.fromisoformat(row["from"]),
+                                time.fromisoformat(row["to"]),
+                                "lecture",
+                                "",
+                                "",
+                                False,
+                                "",
+                            ),
+                        )
+                    },
+                )
+
+            def acquire_exams(self, *, force: bool):
+                self._track()
+                return Candidate(self.exams_payload)
+
+            def read_local_exams(self):
+                return Candidate(self.exams_payload)
+
+            def normalize_exams(self, payload: bytes, spec: FacultySpec, schedule: FacultySchedule):
+                return FacultyExams(content=payload)
+
+        key_a, spec_a, payload_a, exams_a = self._make_concurrent_faculty("alpha", "101", "Algorithms")
+        key_b, spec_b, payload_b, exams_b = self._make_concurrent_faculty("beta", "202", "Databases")
+        entries = (
+            (spec_a, CappedAdapter(key_a, payload_a, exams_a)),
+            (spec_b, CappedAdapter(key_b, payload_b, exams_b)),
+        )
+
+        result = run_batch_pipeline(
+            entries=entries, dist=self.dist, today=TODAY, remote=True, strict=True, max_workers=2
+        )
+        self.assertEqual(result.status, "ok")
+        self.assertEqual(peak, 2)
+
+    def test_concurrent_and_sequential_acquisition_produce_identical_outputs(self):
+        class DeterministicExamAdapter:
+            exams_enabled = True
+
+            def __init__(self, key: FacultyKey, payload: str, exams_payload: bytes):
+                self.key = key
+                self.payload = payload
+                self.exams_payload = exams_payload
+
+            def acquire(self, *, force: bool):
+                return Candidate(self.payload)
+
+            def read_local(self, fixture: Path | None):
+                return Candidate(self.payload)
+
+            def normalize(self, payload: str, *, strict: bool):
+                row = next(csv.DictReader(payload.splitlines()))
+                return FacultySchedule(
+                    self.key,
+                    {
+                        "1C": (
+                            Session(
+                                row["course"],
+                                row["title"],
+                                row["class"],
+                                int(row["weekday"]),
+                                time.fromisoformat(row["from"]),
+                                time.fromisoformat(row["to"]),
+                                "lecture",
+                                "",
+                                "",
+                                False,
+                                "",
+                            ),
+                        )
+                    },
+                )
+
+            def acquire_exams(self, *, force: bool):
+                return Candidate(self.exams_payload)
+
+            def read_local_exams(self):
+                return Candidate(self.exams_payload)
+
+            def normalize_exams(self, payload: bytes, spec: FacultySpec, schedule: FacultySchedule):
+                return FacultyExams(content=payload)
+
+        key_a, spec_a, payload_a, exams_a = self._make_concurrent_faculty("alpha", "101", "Algorithms")
+        key_b, spec_b, payload_b, exams_b = self._make_concurrent_faculty("beta", "202", "Databases")
+        entries = (
+            (spec_a, DeterministicExamAdapter(key_a, payload_a, exams_a)),
+            (spec_b, DeterministicExamAdapter(key_b, payload_b, exams_b)),
+        )
+
+        seq_dist = self.root / "dist-seq"
+        seq_result = run_batch_pipeline(
+            entries=entries, dist=seq_dist, today=TODAY, remote=True, strict=True, max_workers=1
+        )
+
+        par_dist = self.root / "dist-par"
+        par_result = run_batch_pipeline(
+            entries=entries, dist=par_dist, today=TODAY, remote=True, strict=True, max_workers=4
+        )
+
+        self.assertEqual(par_result, seq_result)
+        seq_files = {p.relative_to(seq_dist).as_posix(): p.read_bytes() for p in seq_dist.rglob("*.json")}
+        par_files = {p.relative_to(par_dist).as_posix(): p.read_bytes() for p in par_dist.rglob("*.json")}
+        self.assertEqual(par_files, seq_files)
+
+    def test_stage_faculty_supports_direct_and_prefetched_callers(self):
+        key, spec, payload, exams_payload = self._make_concurrent_faculty("alpha", "101", "Algorithms")
+        calls: list[str] = []
+
+        class RecordingAdapter:
+            exams_enabled = True
+
+            def acquire(self, *, force: bool):
+                calls.append("acquire")
+                return Candidate(payload)
+
+            def read_local(self, fixture: Path | None):
+                calls.append("read_local")
+                return Candidate(payload)
+
+            def normalize(self, raw: str, *, strict: bool):
+                row = next(csv.DictReader(raw.splitlines()))
+                return FacultySchedule(
+                    key,
+                    {
+                        "1C": (
+                            Session(
+                                row["course"],
+                                row["title"],
+                                row["class"],
+                                int(row["weekday"]),
+                                time.fromisoformat(row["from"]),
+                                time.fromisoformat(row["to"]),
+                                "lecture",
+                                "",
+                                "",
+                                False,
+                                "",
+                            ),
+                        )
+                    },
+                )
+
+            def acquire_exams(self, *, force: bool):
+                calls.append("acquire_exams")
+                return Candidate(exams_payload)
+
+            def read_local_exams(self):
+                calls.append("read_local_exams")
+                return Candidate(exams_payload)
+
+            def normalize_exams(self, raw: bytes, spec: FacultySpec, schedule: FacultySchedule):
+                return FacultyExams(content=raw)
+
+        adapter = RecordingAdapter()
+        direct = stage_faculty(spec, adapter, remote=True, strict=True)
+        self.assertEqual(calls, ["acquire", "acquire_exams"])
+
+        calls.clear()
+        prefetched = stage_faculty(
+            spec,
+            adapter,
+            remote=True,
+            strict=True,
+            prefetched_source=Candidate(payload),
+            prefetched_exams_source=Candidate(exams_payload),
+        )
+        self.assertEqual(calls, [])
+        self.assertEqual(prefetched.schedules, direct.schedules)
+
+    def test_hanging_endpoint_does_not_delay_other_faculties_or_exam_feeds(self):
+        key_a, spec_a, payload_a, exams_a = self._make_concurrent_faculty("alpha", "101", "Algorithms")
+        key_b, spec_b, payload_b, exams_b = self._make_concurrent_faculty("beta", "202", "Databases")
+        lock = threading.Lock()
+        completed_fast: set[str] = set()
+        all_fast_done = threading.Event()
+
+        def mark_fast_done(name: str) -> None:
+            with lock:
+                completed_fast.add(name)
+                if len(completed_fast) == 3:
+                    all_fast_done.set()
+
+        class HangingScheduleAdapter:
+            exams_enabled = True
+
+            def __init__(self, key: FacultyKey, payload: str, exams_payload: bytes, *, hang_schedule: bool):
+                self.key = key
+                self.payload = payload
+                self.exams_payload = exams_payload
+                self.hang_schedule = hang_schedule
+
+            def acquire(self, *, force: bool):
+                if self.hang_schedule:
+                    if not all_fast_done.wait(timeout=5.0):
+                        raise AssertionError("Hanging endpoint blocked other remote acquisitions")
+                    return SourceFailure("Simulated slow timeout")
+                mark_fast_done(f"{self.key}:schedule")
+                return Candidate(self.payload)
+
+            def read_local(self, fixture: Path | None):
+                return Candidate(self.payload)
+
+            def normalize(self, payload: str, *, strict: bool):
+                row = next(csv.DictReader(payload.splitlines()))
+                return FacultySchedule(
+                    self.key,
+                    {
+                        "1C": (
+                            Session(
+                                row["course"],
+                                row["title"],
+                                row["class"],
+                                int(row["weekday"]),
+                                time.fromisoformat(row["from"]),
+                                time.fromisoformat(row["to"]),
+                                "lecture",
+                                "",
+                                "",
+                                False,
+                                "",
+                            ),
+                        )
+                    },
+                )
+
+            def acquire_exams(self, *, force: bool):
+                mark_fast_done(f"{self.key}:exams")
+                return Candidate(self.exams_payload)
+
+            def read_local_exams(self):
+                return Candidate(self.exams_payload)
+
+            def normalize_exams(self, payload: bytes, spec: FacultySpec, schedule: FacultySchedule):
+                return FacultyExams(content=payload)
+
+        entries = (
+            (spec_a, HangingScheduleAdapter(key_a, payload_a, exams_a, hang_schedule=True)),
+            (spec_b, HangingScheduleAdapter(key_b, payload_b, exams_b, hang_schedule=False)),
+        )
+        result = run_batch_pipeline(
+            entries=entries, dist=self.dist, today=TODAY, remote=True, strict=True, max_workers=4
+        )
+        self.assertEqual(result.status, "partial")
+        self.assertEqual([outcome.key for outcome in result.outcomes], [key_a, key_b])
+        self.assertEqual(result.outcomes[0].status, "failed")
+        self.assertEqual(result.outcomes[0].stage, "source")
+        self.assertEqual(result.outcomes[1].status, "published")
+        self.assertTrue(all_fast_done.is_set())
