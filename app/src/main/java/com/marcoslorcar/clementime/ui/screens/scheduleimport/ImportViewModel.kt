@@ -327,12 +327,7 @@ internal constructor(
                     } else {
                         null
                     }
-                val existing =
-                    if (isSwitchingFaculty) {
-                        emptyList()
-                    } else {
-                        candidateSemesters.flatMap { repository.getExistingActiveSubjects(it) }
-                    }
+                val existing = loadExistingActiveSubjects(candidateSemesters, isSwitchingFaculty)
                 val onboardingEnabled = settingsRepository.onboardingTooltipsEnabledFlow.first()
                 val hasSeenConflictTooltip = settingsRepository.hasSeenImportConflictTooltipFlow.first()
                 val hasSeenPreviewTooltip = settingsRepository.hasSeenImportPreviewTooltipFlow.first()
@@ -381,18 +376,70 @@ internal constructor(
         return repository.parseJsonString(jsonString)
     }
 
+    internal suspend fun loadExistingActiveSubjects(
+        candidateSemesters: List<Int>,
+        isSwitchingFaculty: Boolean,
+    ): List<SubjectWithSlots> {
+        if (isSwitchingFaculty || candidateSemesters.isEmpty()) return emptyList()
+        val subjectsBySemester = repository.getAllExistingActiveSubjectsBySemester()
+        return candidateSemesters.flatMap { subjectsBySemester[it].orEmpty() }
+    }
+
     internal suspend fun computeRemoteSubjectHashesForSemester(
         semester: Int,
         cachedSlots: List<JsonFlatSlot>,
-    ): Map<String, String> {
-        val activeInSem = repository.getExistingActiveSubjects(semester)
-        return withContext(defaultDispatcher) {
+        activeSubjects: List<SubjectWithSlots>,
+    ): Map<String, String> =
+        withContext(defaultDispatcher) {
             ScheduleDiffChecker.computeRemoteSubjectHashes(
-                existingSubjects = activeInSem,
+                existingSubjects = activeSubjects,
                 remoteSlots = cachedSlots,
                 currentSemester = semester,
             )
         }
+
+    internal suspend fun persistRemoteImportHashes(
+        targetSemesters: List<Int>,
+        remoteHash: String?,
+        includeSubjectHashes: Boolean,
+        loadCachedSlotsById: suspend () -> List<JsonFlatSlot>,
+        loadCachedSlotsForSemester: suspend (Int) -> List<JsonFlatSlot>,
+    ) {
+        if (targetSemesters.isEmpty()) return
+
+        val scheduleHashesBySemester = LinkedHashMap<Int, String>(targetSemesters.size)
+        val subjectHashesBySemester = LinkedHashMap<Int, Map<String, String>>()
+
+        val cachedSlotsById = if (includeSubjectHashes) loadCachedSlotsById() else emptyList()
+        var activeBySemester: Map<Int, List<SubjectWithSlots>>? = null
+
+        for (sem in targetSemesters) {
+            if (!remoteHash.isNullOrBlank()) {
+                scheduleHashesBySemester[sem] = remoteHash
+            }
+            if (includeSubjectHashes) {
+                val cachedSlots = cachedSlotsById.ifEmpty { loadCachedSlotsForSemester(sem) }
+                if (cachedSlots.isNotEmpty()) {
+                    val activeMap =
+                        activeBySemester
+                            ?: repository.getAllExistingActiveSubjectsBySemester().also { activeBySemester = it }
+                    val subjectHashes =
+                        computeRemoteSubjectHashesForSemester(
+                            semester = sem,
+                            cachedSlots = cachedSlots,
+                            activeSubjects = activeMap[sem].orEmpty(),
+                        )
+                    if (subjectHashes.isNotEmpty()) {
+                        subjectHashesBySemester[sem] = subjectHashes
+                    }
+                }
+            }
+        }
+
+        settingsRepository.saveRemoteImportHashes(
+            scheduleHashesBySemester = scheduleHashesBySemester,
+            subjectHashesBySemester = subjectHashesBySemester,
+        )
     }
 
     fun selectAndSaveNewFile(context: Context, uri: Uri) {
@@ -741,32 +788,27 @@ internal constructor(
                                         ?.hash
                                 }
 
-                        for (sem in targetSemesters) {
-                            if (!remoteHash.isNullOrBlank()) {
-                                settingsRepository.setLastKnownScheduleHash(sem, remoteHash)
-                            }
-                            if (context != null) {
-                                val cachedSlots =
-                                    repository
-                                        .getCachedRemoteSlotsById(
-                                            context,
-                                            selectedFile.id,
-                                        )
-                                        .ifEmpty {
-                                            repository.getCachedRemoteSlotsForSemester(
-                                                context = context,
-                                                semester = sem,
-                                                universityId = selectedFile.universityId,
-                                                facultyId = selectedFile.facultyId,
-                                                periodType = effectivePeriodConfig.type,
-                                            )
-                                        }
-                                if (cachedSlots.isNotEmpty()) {
-                                    val subjectHashes = computeRemoteSubjectHashesForSemester(sem, cachedSlots)
-                                    settingsRepository.setLastRemoteSubjectHashes(sem, subjectHashes)
+                        persistRemoteImportHashes(
+                            targetSemesters = targetSemesters,
+                            remoteHash = remoteHash,
+                            includeSubjectHashes = context != null,
+                            loadCachedSlotsById = {
+                                context?.let { repository.getCachedRemoteSlotsById(it, selectedFile.id) }.orEmpty()
+                            },
+                            loadCachedSlotsForSemester = { sem ->
+                                if (context != null) {
+                                    repository.getCachedRemoteSlotsForSemester(
+                                        context = context,
+                                        semester = sem,
+                                        universityId = selectedFile.universityId,
+                                        facultyId = selectedFile.facultyId,
+                                        periodType = effectivePeriodConfig.type,
+                                    )
+                                } else {
+                                    emptyList()
                                 }
-                            }
-                        }
+                            },
+                        )
                     }
 
                     ScheduleWidgetUtils.updateWidget(context)

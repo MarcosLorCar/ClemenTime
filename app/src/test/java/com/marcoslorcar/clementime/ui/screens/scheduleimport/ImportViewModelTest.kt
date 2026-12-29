@@ -1100,11 +1100,9 @@ class ImportViewModelTest {
                         isActive = true,
                         semester = 1,
                     )
-                val dao =
-                    FakeScheduleDao(
-                        initialSubjects =
-                            listOf(com.marcoslorcar.clementime.data.SubjectWithSlots(activeSubject, emptyList()))
-                    )
+                val activeSubjects =
+                    listOf(com.marcoslorcar.clementime.data.SubjectWithSlots(activeSubject, emptyList()))
+                val dao = FakeScheduleDao(initialSubjects = activeSubjects)
                 val repo =
                     ImportRepository(
                         dao = dao,
@@ -1134,10 +1132,15 @@ class ImportViewModelTest {
                         )
                     )
 
-                val hashes = viewModel.computeRemoteSubjectHashesForSemester(1, cachedSlots)
+                val hashes =
+                    viewModel.computeRemoteSubjectHashesForSemester(
+                        semester = 1,
+                        cachedSlots = cachedSlots,
+                        activeSubjects = activeSubjects,
+                    )
 
                 assertTrue(hashes.isNotEmpty())
-                assertEquals(1, ioTracker.dispatchCount.get())
+                assertEquals(0, ioTracker.dispatchCount.get())
                 assertEquals(1, defaultTracker.dispatchCount.get())
                 assertEquals(listOf("test-default-hash"), defaultTracker.executedThreadNames)
                 assertTrue(Thread.currentThread().name.startsWith("test-main-hash"))
@@ -1148,6 +1151,346 @@ class ImportViewModelTest {
             defaultDelegate.close()
         }
     }
+
+    @Test
+    fun loadExistingActiveSubjects_batchesSingleRoomQueryAndPreservesCandidateOrder() =
+        runTest(testDispatcher) {
+            val s1B = com.marcoslorcar.clementime.data.Subject(1L, "Z1", "Zeta", 0, isActive = true, semester = 1)
+            val s1A = com.marcoslorcar.clementime.data.Subject(2L, "A1", "Alpha", 0, isActive = true, semester = 1)
+            val s1Off = com.marcoslorcar.clementime.data.Subject(3L, "O1", "Off", 0, isActive = false, semester = 1)
+            val s2 = com.marcoslorcar.clementime.data.Subject(4L, "S2", "Sub 2", 0, isActive = true, semester = 2)
+            val s3 = com.marcoslorcar.clementime.data.Subject(5L, "S3", "Sub 3", 0, isActive = true, semester = 3)
+            val dao =
+                FakeScheduleDao(
+                    initialSubjects =
+                        listOf(s1B, s1A, s1Off, s2, s3).map {
+                            com.marcoslorcar.clementime.data.SubjectWithSlots(it, emptyList())
+                        }
+                )
+            val viewModel =
+                ImportViewModel(
+                    repository = ImportRepository(dao = dao, ioDispatcher = testDispatcher),
+                    parser = JsonScheduleParser(),
+                    context = null,
+                    settingsRepository = fakeSettingsRepository,
+                    ioDispatcher = testDispatcher,
+                    defaultDispatcher = testDispatcher,
+                )
+
+            val loaded =
+                viewModel.loadExistingActiveSubjects(candidateSemesters = listOf(3, 1), isSwitchingFaculty = false)
+
+            assertEquals(1, dao.getAllActiveSubjectsWithSlotsCallCount)
+            assertEquals(0, dao.getActiveSubjectsWithSlotsBySemesterCallCount)
+            assertEquals(listOf("Sub 3", "Alpha", "Zeta"), loaded.map { it.subject.name })
+
+            assertTrue(
+                viewModel
+                    .loadExistingActiveSubjects(candidateSemesters = listOf(1, 2), isSwitchingFaculty = true)
+                    .isEmpty()
+            )
+            assertTrue(
+                viewModel
+                    .loadExistingActiveSubjects(candidateSemesters = emptyList(), isSwitchingFaculty = false)
+                    .isEmpty()
+            )
+            assertEquals(1, dao.getAllActiveSubjectsWithSlotsCallCount)
+            assertEquals(0, dao.getActiveSubjectsWithSlotsBySemesterCallCount)
+        }
+
+    @Test
+    fun persistRemoteImportHashes_hoistsCacheReadBatchesRoomAndWritesOnce() =
+        runTest(testDispatcher) {
+            val s1 =
+                com.marcoslorcar.clementime.data.Subject(
+                    1L,
+                    "SO",
+                    "Sistemas Operativos",
+                    0,
+                    courseGroup = "1A",
+                    isActive = true,
+                    semester = 1,
+                )
+            val s2 =
+                com.marcoslorcar.clementime.data.Subject(
+                    2L,
+                    "RED",
+                    "Redes",
+                    0,
+                    courseGroup = "1A",
+                    isActive = true,
+                    semester = 2,
+                )
+            val dao =
+                FakeScheduleDao(
+                    initialSubjects =
+                        listOf(
+                            com.marcoslorcar.clementime.data.SubjectWithSlots(s1, emptyList()),
+                            com.marcoslorcar.clementime.data.SubjectWithSlots(s2, emptyList()),
+                        )
+                )
+            val store = InMemoryPreferences()
+            val settings = SettingsRepository(store)
+            settings.setLastRemoteSubjectHashes(1, mapOf("EXISTING" to "keep-me"))
+            val updatesBefore = store.updateCount
+
+            val viewModel =
+                ImportViewModel(
+                    repository = ImportRepository(dao = dao, ioDispatcher = testDispatcher),
+                    parser = JsonScheduleParser(),
+                    context = null,
+                    settingsRepository = settings,
+                    ioDispatcher = testDispatcher,
+                    defaultDispatcher = testDispatcher,
+                )
+            val sharedSlots =
+                listOf(
+                    JsonFlatSlot(
+                        grupo = "1A",
+                        cuatrimestre = "1C",
+                        dia = "Lunes",
+                        horaInicio = "09:00",
+                        horaFin = "11:00",
+                        asignatura = "Sistemas Operativos",
+                        codigo = "SO",
+                        tipo = "teoría",
+                    ),
+                    JsonFlatSlot(
+                        grupo = "1A",
+                        cuatrimestre = "2C",
+                        dia = "Martes",
+                        horaInicio = "10:00",
+                        horaFin = "12:00",
+                        asignatura = "Redes",
+                        codigo = "RED",
+                        tipo = "teoría",
+                    ),
+                )
+
+            var byIdCalls = 0
+            var fallbackCalls = 0
+            viewModel.persistRemoteImportHashes(
+                targetSemesters = listOf(1, 2, 3),
+                remoteHash = "remote-hash-multi",
+                includeSubjectHashes = true,
+                loadCachedSlotsById = {
+                    byIdCalls++
+                    sharedSlots
+                },
+                loadCachedSlotsForSemester = {
+                    fallbackCalls++
+                    emptyList()
+                },
+            )
+
+            assertEquals(1, byIdCalls)
+            assertEquals(0, fallbackCalls)
+            assertEquals(1, dao.getAllActiveSubjectsWithSlotsCallCount)
+            assertEquals(0, dao.getActiveSubjectsWithSlotsBySemesterCallCount)
+            assertEquals(1, store.updateCount - updatesBefore)
+
+            assertEquals("remote-hash-multi", settings.getLastKnownScheduleHashFlow(1).first())
+            assertEquals("remote-hash-multi", settings.getLastKnownScheduleHashFlow(2).first())
+            assertEquals("remote-hash-multi", settings.getLastKnownScheduleHashFlow(3).first())
+            val sem1Hashes = settings.getLastRemoteSubjectHashesFlow(1).first()
+            assertEquals("keep-me", sem1Hashes["EXISTING"])
+            assertTrue(sem1Hashes.size > 1)
+            assertTrue(settings.getLastRemoteSubjectHashesFlow(2).first().isNotEmpty())
+            assertTrue(settings.getLastRemoteSubjectHashesFlow(3).first().isEmpty())
+        }
+
+    @Test
+    fun persistRemoteImportHashes_fallsBackPerSemesterWhenByIdEmptyAndStillBatchesRoomAndDataStore() =
+        runTest(testDispatcher) {
+            val s1 =
+                com.marcoslorcar.clementime.data.Subject(
+                    1L,
+                    "SO",
+                    "Sistemas Operativos",
+                    0,
+                    courseGroup = "1A",
+                    isActive = true,
+                    semester = 1,
+                )
+            val s2 =
+                com.marcoslorcar.clementime.data.Subject(
+                    2L,
+                    "RED",
+                    "Redes",
+                    0,
+                    courseGroup = "1A",
+                    isActive = true,
+                    semester = 2,
+                )
+            val dao =
+                FakeScheduleDao(
+                    initialSubjects =
+                        listOf(
+                            com.marcoslorcar.clementime.data.SubjectWithSlots(s1, emptyList()),
+                            com.marcoslorcar.clementime.data.SubjectWithSlots(s2, emptyList()),
+                        )
+                )
+            val store = InMemoryPreferences()
+            val settings = SettingsRepository(store)
+            val viewModel =
+                ImportViewModel(
+                    repository = ImportRepository(dao = dao, ioDispatcher = testDispatcher),
+                    parser = JsonScheduleParser(),
+                    context = null,
+                    settingsRepository = settings,
+                    ioDispatcher = testDispatcher,
+                    defaultDispatcher = testDispatcher,
+                )
+
+            var byIdCalls = 0
+            val fallbackSemesters = mutableListOf<Int>()
+            viewModel.persistRemoteImportHashes(
+                targetSemesters = listOf(1, 2),
+                remoteHash = "hash-fallback",
+                includeSubjectHashes = true,
+                loadCachedSlotsById = {
+                    byIdCalls++
+                    emptyList()
+                },
+                loadCachedSlotsForSemester = { sem ->
+                    fallbackSemesters.add(sem)
+                    if (sem == 1) {
+                        listOf(
+                            JsonFlatSlot(
+                                grupo = "1A",
+                                cuatrimestre = "1C",
+                                dia = "Lunes",
+                                horaInicio = "09:00",
+                                horaFin = "11:00",
+                                asignatura = "Sistemas Operativos",
+                                codigo = "SO",
+                                tipo = "teoría",
+                            )
+                        )
+                    } else {
+                        listOf(
+                            JsonFlatSlot(
+                                grupo = "1A",
+                                cuatrimestre = "2C",
+                                dia = "Martes",
+                                horaInicio = "10:00",
+                                horaFin = "12:00",
+                                asignatura = "Redes",
+                                codigo = "RED",
+                                tipo = "teoría",
+                            )
+                        )
+                    }
+                },
+            )
+
+            assertEquals(1, byIdCalls)
+            assertEquals(listOf(1, 2), fallbackSemesters)
+            assertEquals(1, dao.getAllActiveSubjectsWithSlotsCallCount)
+            assertEquals(0, dao.getActiveSubjectsWithSlotsBySemesterCallCount)
+            assertEquals(1, store.updateCount)
+            assertTrue(settings.getLastRemoteSubjectHashesFlow(1).first().isNotEmpty())
+            assertTrue(settings.getLastRemoteSubjectHashesFlow(2).first().isNotEmpty())
+        }
+
+    @Test
+    fun persistRemoteImportHashes_skipsCacheRoomAndDataStoreWhenContextNullOrNoUpdates() =
+        runTest(testDispatcher) {
+            val dao = FakeScheduleDao()
+            val store = InMemoryPreferences()
+            val settings = SettingsRepository(store)
+            val viewModel =
+                ImportViewModel(
+                    repository = ImportRepository(dao = dao, ioDispatcher = testDispatcher),
+                    parser = JsonScheduleParser(),
+                    context = null,
+                    settingsRepository = settings,
+                    ioDispatcher = testDispatcher,
+                    defaultDispatcher = testDispatcher,
+                )
+
+            var cacheCalls = 0
+            viewModel.persistRemoteImportHashes(
+                targetSemesters = listOf(1, 2),
+                remoteHash = "   ",
+                includeSubjectHashes = false,
+                loadCachedSlotsById = {
+                    cacheCalls++
+                    emptyList()
+                },
+                loadCachedSlotsForSemester = {
+                    cacheCalls++
+                    emptyList()
+                },
+            )
+
+            assertEquals(0, cacheCalls)
+            assertEquals(0, dao.getAllActiveSubjectsWithSlotsCallCount)
+            assertEquals(0, store.updateCount)
+
+            viewModel.persistRemoteImportHashes(
+                targetSemesters = listOf(1, 2),
+                remoteHash = "hash-only",
+                includeSubjectHashes = false,
+                loadCachedSlotsById = {
+                    cacheCalls++
+                    emptyList()
+                },
+                loadCachedSlotsForSemester = {
+                    cacheCalls++
+                    emptyList()
+                },
+            )
+
+            assertEquals(0, cacheCalls)
+            assertEquals(0, dao.getAllActiveSubjectsWithSlotsCallCount)
+            assertEquals(1, store.updateCount)
+            assertEquals("hash-only", settings.getLastKnownScheduleHashFlow(1).first())
+            assertEquals("hash-only", settings.getLastKnownScheduleHashFlow(2).first())
+        }
+
+    @Test
+    fun confirmImport_multiSemesterRemoteImportPersistsAllScheduleHashesInSingleEdit() =
+        runTest(testDispatcher) {
+            val store = InMemoryPreferences()
+            val recordingSettings = RecordingSettingsRepositoryForImport(store)
+            val viewModel = ImportViewModel(mockRepository, JsonScheduleParser(), null, recordingSettings)
+
+            val sub1 = JsonSubject(code = "P1", name = "Period 1", semester = 1)
+            val sub2 = JsonSubject(code = "P2", name = "Period 2", semester = 2)
+            val sub3 = JsonSubject(code = "P3", name = "Period 3", semester = 3)
+            val stateFlow = getUiStateFlow(viewModel)
+            stateFlow.value =
+                ImportUiState.Selection(
+                    schema = ScheduleJsonSchema(title = "Full Year", subjects = listOf(sub1, sub2, sub3)),
+                    selectedSubjects =
+                        setOf(
+                            SelectedSubject(sub1, "General"),
+                            SelectedSubject(sub2, "General"),
+                            SelectedSubject(sub3, "General"),
+                        ),
+                    selectedFile =
+                        ImportFile(
+                            id = "uni_fac_all",
+                            title = "Full Year",
+                            sourceType = ImportSourceType.REMOTE,
+                            remotePath = "https://example.com/fac/all.json",
+                            remoteHash = "hash_all",
+                            universityId = "uni",
+                            facultyId = "fac",
+                            facultyPeriodConfig = PeriodConfig(PeriodType.TRIMESTERS, 3),
+                        ),
+                )
+
+            viewModel.confirmImport()
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value is ImportUiState.Success)
+            assertEquals(1, recordingSettings.saveRemoteImportHashesCount)
+            assertEquals("hash_all", recordingSettings.getLastKnownScheduleHashFlow(1).first())
+            assertEquals("hash_all", recordingSettings.getLastKnownScheduleHashFlow(2).first())
+            assertEquals("hash_all", recordingSettings.getLastKnownScheduleHashFlow(3).first())
+        }
 
     private fun getUiStateFlow(viewModel: ImportViewModel): MutableStateFlow<ImportUiState> {
         val stateField = ImportViewModel::class.java.getDeclaredField("_uiState")
@@ -1187,6 +1530,7 @@ private class RecordingSettingsRepositoryForImport(store: InMemoryPreferences = 
     val events = mutableListOf<String>()
     val setFacultyCalls = mutableListOf<FacultyCall>()
     var resetHashesCount = 0
+    var saveRemoteImportHashesCount = 0
 
     override suspend fun setPeriodConfig(config: PeriodConfig) {
         super.setPeriodConfig(config)
@@ -1220,5 +1564,18 @@ private class RecordingSettingsRepositoryForImport(store: InMemoryPreferences = 
     override suspend fun setLastKnownScheduleHash(semester: Int, hash: String) {
         super.setLastKnownScheduleHash(semester, hash)
         events.add("setHash:$semester:$hash")
+    }
+
+    override suspend fun saveRemoteImportHashes(
+        scheduleHashesBySemester: Map<Int, String>,
+        subjectHashesBySemester: Map<Int, Map<String, String>>,
+    ) {
+        super.saveRemoteImportHashes(scheduleHashesBySemester, subjectHashesBySemester)
+        saveRemoteImportHashesCount++
+        scheduleHashesBySemester.forEach { (semester, hash) ->
+            if (hash.isNotBlank()) {
+                events.add("setHash:$semester:$hash")
+            }
+        }
     }
 }
