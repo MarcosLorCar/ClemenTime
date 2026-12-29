@@ -147,8 +147,6 @@ internal object StoreScreenshotFixtures {
                 dayStartTime = LocalTime.of(8, 30),
                 dayEndTime = LocalTime.of(15, 30),
                 syncMode = SyncMode.ONLINE,
-                selectedUniversityId = "uclm",
-                selectedFacultyId = "esi",
                 linkedFacultyLabel = "UCLM · Escuela Superior de Informática (Ciudad Real)",
                 periodConfig = PeriodConfig.DEFAULT,
                 subjectCountsBySemester = mapOf(1 to 5, 2 to 5),
