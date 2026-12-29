@@ -17,7 +17,18 @@ data class ScheduleSolution(
     val compactnessScore: Double, // Higher is better (lower gaps)
     val totalSlots: List<Pair<Subject, ClassSlot>>,
     val isCurrent: Boolean = false,
-)
+    val stableKey: String = buildStableKey(labSelections, totalSlots.size),
+) {
+    companion object {
+        fun buildStableKey(labSelections: Map<Long, List<String>>, totalSlotsSize: Int): String {
+            val serializedSelections =
+                labSelections.entries
+                    .sortedBy { it.key }
+                    .joinToString { (subjectId, groups) -> "$subjectId:${groups.joinToString(",")}" }
+            return "solution_${serializedSelections}_$totalSlotsSize"
+        }
+    }
+}
 
 object ConflictSolver {
 

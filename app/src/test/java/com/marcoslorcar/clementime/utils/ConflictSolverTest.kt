@@ -7,6 +7,7 @@ import com.marcoslorcar.clementime.data.SubjectWithSlots
 import java.time.DayOfWeek
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class ConflictSolverTest {
@@ -607,5 +608,138 @@ class ConflictSolverTest {
         assertEquals(0, solutions.first().overlapsCount)
         assertEquals(emptySet<Long>(), solutions.first().overlappingSlotIds)
         assertEquals(listOf("L1"), solutions.first().labSelections[1L])
+    }
+
+    @Test
+    fun `test stableKey is deterministic and independent of map insertion order`() {
+        val mapOrderA =
+            linkedMapOf(
+                3L to listOf("L3A", "L3B"),
+                1L to listOf("L1"),
+                2L to listOf("L2"),
+            )
+        val mapOrderB =
+            linkedMapOf(
+                2L to listOf("L2"),
+                1L to listOf("L1"),
+                3L to listOf("L3A", "L3B"),
+            )
+
+        val keyA = ScheduleSolution.buildStableKey(mapOrderA, totalSlotsSize = 5)
+        val keyB = ScheduleSolution.buildStableKey(mapOrderB, totalSlotsSize = 5)
+
+        assertEquals("solution_1:L1, 2:L2, 3:L3A,L3B_5", keyA)
+        assertEquals(keyA, keyB)
+
+        val solutionA =
+            ScheduleSolution(
+                labSelections = mapOrderA,
+                overlapsCount = 0,
+                theoryOverlapsCount = 0,
+                overlappingSlotIds = emptySet(),
+                freeDaysCount = 2,
+                compactnessScore = 100.0,
+                totalSlots = emptyList(),
+            )
+        val solutionB =
+            ScheduleSolution(
+                labSelections = mapOrderB,
+                overlapsCount = 0,
+                theoryOverlapsCount = 0,
+                overlappingSlotIds = emptySet(),
+                freeDaysCount = 2,
+                compactnessScore = 100.0,
+                totalSlots = emptyList(),
+            )
+
+        assertEquals("solution_1:L1, 2:L2, 3:L3A,L3B_0", solutionA.stableKey)
+        assertEquals(solutionA.stableKey, solutionB.stableKey)
+    }
+
+    @Test
+    fun `test stableKey is valid for lab-free schedules`() {
+        val subject = Subject(id = 1L, code = "TH1", name = "Theory Only", color = 0, isActive = true)
+        val theorySlot =
+            ClassSlot(
+                id = 10L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.THEORY,
+            )
+
+        val solutions = ConflictSolver.findSolutions(listOf(SubjectWithSlots(subject, listOf(theorySlot))))
+
+        assertEquals(1, solutions.size)
+        assertEquals(emptyMap<Long, List<String>>(), solutions.first().labSelections)
+        assertEquals("solution__1", solutions.first().stableKey)
+    }
+
+    @Test
+    fun `test stableKey is preserved when copying with isCurrent`() {
+        val subject = Subject(id = 1L, code = "S1", name = "Subject 1", color = 0, isActive = true)
+        val lab1 =
+            ClassSlot(
+                id = 10L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1",
+            )
+        val lab2 =
+            ClassSlot(
+                id = 11L,
+                subjectId = 1L,
+                dayOfWeek = DayOfWeek.TUESDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L2",
+            )
+
+        val original = ConflictSolver.findSolutions(listOf(SubjectWithSlots(subject, listOf(lab1, lab2)))).first()
+        val copied = original.copy(isCurrent = true)
+
+        assertEquals(original.stableKey, copied.stableKey)
+        assertSame(original.stableKey, copied.stableKey)
+    }
+
+    @Test
+    fun `test stableKey is unique across 1000 generated solutions`() {
+        val data = buildThousandSolutionSubjects()
+        val solutions = ConflictSolver.findSolutions(data)
+
+        assertEquals(1000, solutions.size)
+        val uniqueKeys = solutions.map { it.stableKey }.toSet()
+        assertEquals(solutions.size, uniqueKeys.size)
+    }
+
+    private fun buildThousandSolutionSubjects(): List<SubjectWithSlots> {
+        return (1..8).map { subIdx ->
+            val subject =
+                Subject(
+                    id = subIdx.toLong(),
+                    code = "SUB$subIdx",
+                    name = "Subject $subIdx",
+                    color = 0,
+                    isActive = true,
+                )
+            val slots =
+                (0..4).map { v ->
+                    ClassSlot(
+                        id = subIdx * 100L + v,
+                        subjectId = subject.id,
+                        dayOfWeek = DayOfWeek.MONDAY,
+                        startTime = LocalTime.of(9, v * 5),
+                        endTime = LocalTime.of(10, 30 + v * 5),
+                        entryType = EntryType.LAB,
+                        labGroupName = "G$v",
+                    )
+                }
+            SubjectWithSlots(subject, slots)
+        }
     }
 }
