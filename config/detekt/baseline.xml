@@ -3,7 +3,6 @@
   <ManuallySuppressedIssues/>
   <CurrentIssues>
     <ID>ComplexCondition:AcademicPeriod.kt:TermCodeParser$token == "ANUAL" || token == "ANNUAL" || token == "YEAR" || token == "1A" || token == "A1"</ID>
-    <ID>ComplexCondition:ConflictSolver.kt:ConflictSolver$!s1.isIgnored &amp;&amp; !s2.isIgnored &amp;&amp; pair1.first.semester == pair2.first.semester &amp;&amp; s1.startTime &lt; s2.endTime &amp;&amp; s2.startTime &lt; s1.endTime</ID>
     <ID>ComplexCondition:ScheduleViewModelTest.kt:ScheduleViewModelTest$!sub1.isDummy &amp;&amp; !sub2.isDummy &amp;&amp; !s1.isIgnored &amp;&amp; !s2.isIgnored &amp;&amp; s1.startTime &lt; s2.endTime &amp;&amp; s2.startTime &lt; s1.endTime</ID>
     <ID>CyclomaticComplexMethod:AcademicPeriod.kt:PeriodConfig.Companion$fun inferFromCatalog: PeriodConfig?</ID>
     <ID>CyclomaticComplexMethod:ImportRepository.kt:ImportRepository$suspend fun applySlotDiffs: Int</ID>
@@ -13,16 +12,9 @@
     <ID>InjectDispatcher:AddEditSubjectViewModel.kt:AddEditSubjectViewModel$IO</ID>
     <ID>InjectDispatcher:ClemenTimeFirebaseMessagingService.kt:ClemenTimeFirebaseMessagingService$IO</ID>
     <ID>InjectDispatcher:FcmTopicManager.kt:FcmTopicManager$IO</ID>
-    <ID>InjectDispatcher:ImportRepository.kt:ImportRepository$IO</ID>
-    <ID>InjectDispatcher:ImportViewModel.kt:ImportViewModel$IO</ID>
-    <ID>InjectDispatcher:MoreViewModel.kt:MoreViewModel$IO</ID>
-    <ID>InjectDispatcher:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$IO</ID>
     <ID>LongParameterList:ExamsContent.kt:private fun LazyListScope.examGroupItems</ID>
     <ID>LongParameterList:FcmTopicManager.kt:FcmTopicManager$internal suspend fun syncRegistrationInternal</ID>
-    <ID>LongParameterList:ImportRepository.kt:ImportRepository$fun cacheRemoteSlots</ID>
     <ID>LongParameterList:ImportRepository.kt:ImportRepository$internal suspend fun syncRemoteExams: Result&lt;List&lt;String&gt;&gt;</ID>
-    <ID>LongParameterList:RemoteScheduleCache.kt:RemoteScheduleCache$fun cacheRemoteSlots</ID>
-    <ID>LongParameterList:RemoteScheduleCache.kt:RemoteScheduleCache$internal fun cacheRemoteSlotsInDir</ID>
     <ID>LongParameterList:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$internal suspend fun runBackgroundSync: Result</ID>
     <ID>LongParameterList:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$private suspend fun performSyncForSemester: SyncResult?</ID>
     <ID>LongParameterList:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$private suspend fun performTimetableSync: SyncResult</ID>
@@ -35,7 +27,6 @@
     <ID>MagicNumber:AddEditSubjectViewModel.kt:AddEditSubjectUiState$30</ID>
     <ID>MagicNumber:AddEditSubjectViewModel.kt:AddEditSubjectUiState$8</ID>
     <ID>MagicNumber:ClemenTimeFirebaseMessagingService.kt:ClemenTimeFirebaseMessagingService$10_000L</ID>
-    <ID>MagicNumber:ConflictSolver.kt:ConflictSolver$1000</ID>
     <ID>MagicNumber:ExamsCalendarContent.kt:0.5f</ID>
     <ID>MagicNumber:FileUtils.kt:10</ID>
     <ID>MagicNumber:FileUtils.kt:1024</ID>
@@ -44,10 +35,6 @@
     <ID>MagicNumber:MoreViewModel.kt:MoreUiState$21</ID>
     <ID>MagicNumber:MoreViewModel.kt:MoreUiState$30</ID>
     <ID>MagicNumber:MoreViewModel.kt:MoreUiState$8</ID>
-    <ID>MagicNumber:MoreViewModel.kt:MoreViewModel$14</ID>
-    <ID>MagicNumber:MoreViewModel.kt:MoreViewModel$15</ID>
-    <ID>MagicNumber:MoreViewModel.kt:MoreViewModel$30</ID>
-    <ID>MagicNumber:MoreViewModel.kt:MoreViewModel$44</ID>
     <ID>MagicNumber:NetworkModule.kt:NetworkModule$30</ID>
     <ID>MagicNumber:ScheduleViewModel.kt:ScheduleUiState$21</ID>
     <ID>MagicNumber:ScheduleViewModel.kt:ScheduleUiState$30</ID>
@@ -60,14 +47,10 @@
     <ID>MagicNumber:Utils.kt:3</ID>
     <ID>MatchingDeclarationName:ExamSheets.kt:ExamSheetTarget</ID>
     <ID>MatchingDeclarationName:FlatScheduleSlot.kt:JsonFlatSlot</ID>
-    <ID>NestedBlockDepth:ConflictSolver.kt:ConflictSolver$private fun evaluateSolution: ScheduleSolution</ID>
     <ID>NestedBlockDepth:IcsExporter.kt:IcsExporter$fun generateIcsContent: String</ID>
-    <ID>ReturnCount:RemoteScheduleCache.kt:RemoteScheduleCache$internal fun getCachedRemoteSlotsForSemesterInDir: List&lt;JsonFlatSlot&gt;</ID>
     <ID>SwallowedException:ConflictResolverViewModel.kt:ConflictResolverViewModel$_: Exception</ID>
-    <ID>SwallowedException:FileUtils.kt:_: Exception</ID>
     <ID>SwallowedException:ImportRepository.kt:ImportRepository$_: Exception</ID>
     <ID>SwallowedException:MoreViewModel.kt:MoreViewModel$_: Exception</ID>
-    <ID>SwallowedException:RemoteScheduleCache.kt:RemoteScheduleCache$_: Exception</ID>
     <ID>SwallowedException:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$_: Exception</ID>
     <ID>SwallowedException:ScheduleUpdateWorker.kt:ScheduleUpdateWorker$_: Exception</ID>
     <ID>SwallowedException:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$_: SecurityException</ID>
@@ -76,13 +59,11 @@
     <ID>SwallowedException:SettingsRepository.kt:SettingsRepository$_: Exception</ID>
     <ID>TooGenericExceptionCaught:ConflictResolverViewModel.kt:ConflictResolverViewModel$_: Exception</ID>
     <ID>TooGenericExceptionCaught:FcmTopicManager.kt:FcmTopicManager$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:FileUtils.kt:_: Exception</ID>
     <ID>TooGenericExceptionCaught:ImportRepository.kt:ImportRepository$_: Exception</ID>
     <ID>TooGenericExceptionCaught:ImportRepository.kt:ImportRepository$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ImportViewModel.kt:ImportViewModel$e: Exception</ID>
     <ID>TooGenericExceptionCaught:MoreViewModel.kt:MoreViewModel$_: Exception</ID>
     <ID>TooGenericExceptionCaught:MoreViewModel.kt:MoreViewModel$e: Exception</ID>
-    <ID>TooGenericExceptionCaught:RemoteScheduleCache.kt:RemoteScheduleCache$_: Exception</ID>
     <ID>TooGenericExceptionCaught:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$_: Exception</ID>
     <ID>TooGenericExceptionCaught:RemoteScheduleFetcher.kt:RemoteScheduleFetcher$e: Exception</ID>
     <ID>TooGenericExceptionCaught:ScheduleUpdateWorker.kt:ScheduleUpdateWorker$_: Exception</ID>
