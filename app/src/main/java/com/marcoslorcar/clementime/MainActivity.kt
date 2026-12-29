@@ -210,7 +210,7 @@ fun ClemenTimeApp(
         if (!isNavVisible) {
             NavigationSuiteType.None
         } else {
-            NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(adaptiveInfo)
+            NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
         }
 
     val items =
