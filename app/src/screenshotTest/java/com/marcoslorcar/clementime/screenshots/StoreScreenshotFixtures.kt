@@ -209,7 +209,6 @@ internal object StoreScreenshotFixtures {
             examConvocatorias = convocatorias,
             examConvocatoriaFilter = convocatoriaFilter,
             filteredExams = filterExamsByConvocatoria(fixtures.exams, convocatoriaFilter),
-            savedExamConvocatoria = null,
             isFacultyLinked = true,
             hasExamFeed = true,
             examViewMode = viewMode,
