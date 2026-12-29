@@ -1,5 +1,7 @@
 package com.marcoslorcar.clementime.ui.model
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import com.marcoslorcar.clementime.data.ActiveSlotTimeBounds
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.Converters
@@ -7,8 +9,8 @@ import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
-import com.marcoslorcar.clementime.testing.CountingPreferences
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlinx.coroutines.flow.first
@@ -212,4 +214,14 @@ private suspend fun countingSettings(
         }
     store.writeCalls = 0
     return settings to store
+}
+
+private class CountingPreferences(private val delegate: InMemoryPreferences = InMemoryPreferences()) :
+    DataStore<Preferences> by delegate {
+    var writeCalls = 0
+
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+        writeCalls++
+        return delegate.updateData(transform)
+    }
 }

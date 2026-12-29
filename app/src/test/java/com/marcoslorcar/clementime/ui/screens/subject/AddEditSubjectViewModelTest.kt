@@ -1,5 +1,7 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.ClassSlot
@@ -8,8 +10,8 @@ import com.marcoslorcar.clementime.data.Exam
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
-import com.marcoslorcar.clementime.testing.CountingPreferences
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.QueueingDispatcher
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.utils.AttachmentInspector
@@ -458,7 +460,7 @@ class AddEditSubjectViewModelTest {
     fun attachmentEdits_inViewMode_useTargetedQueryWithoutHourFitOrWidgetRefresh() = runTest {
         val subject = Subject(id = 1L, code = "SO", name = "Sistemas", color = 1, isActive = true)
         fakeDao = FakeScheduleDao(listOf(SubjectWithSlots(subject, emptyList())))
-        val store = CountingPreferences()
+        val store = CountingPreferencesForAddEdit()
         val settings =
             SettingsRepository(store).apply {
                 setDayStartTime(8, 30)
@@ -878,5 +880,15 @@ class AddEditSubjectViewModelTest {
                     file.id to (metadataById[file.id] ?: defaultProvider(file))
                 }
             }
+    }
+}
+
+private class CountingPreferencesForAddEdit(private val delegate: InMemoryPreferences = InMemoryPreferences()) :
+    DataStore<Preferences> by delegate {
+    var writeCalls = 0
+
+    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+        writeCalls++
+        return delegate.updateData(transform)
     }
 }

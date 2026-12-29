@@ -733,7 +733,7 @@ class ImportViewModelTest {
 
     @Test
     fun toggleSelection_inNonSelectionState_isNoOpAndDoesNotScheduleConflictJob() {
-        val queuedDispatcher = QueuedTestDispatcher()
+        val queuedDispatcher = QueueingDispatcher()
         val viewModel =
             ImportViewModel(
                 repository = mockRepository,
@@ -759,7 +759,7 @@ class ImportViewModelTest {
 
     @Test
     fun toggleAllSubjects_toEmpty_clearsConflictStatusImmediatelyAndCancelsActiveJob() {
-        val queuedDispatcher = QueuedTestDispatcher()
+        val queuedDispatcher = QueueingDispatcher()
         val theorySlot =
             com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
                 dayOfWeek = "MONDAY",
@@ -800,7 +800,7 @@ class ImportViewModelTest {
         assertTrue(afterBulkClear.selectedSubjects.isEmpty())
         assertEquals(ConflictStatus.None, afterBulkClear.conflictStatus)
 
-        queuedDispatcher.runAll()
+        queuedDispatcher.runPending()
         assertEquals(ConflictStatus.None, (viewModel.uiState.value as ImportUiState.Selection).conflictStatus)
     }
 
