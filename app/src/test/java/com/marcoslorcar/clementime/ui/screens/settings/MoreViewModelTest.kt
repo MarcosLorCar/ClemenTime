@@ -220,6 +220,73 @@ class MoreViewModelTest {
     }
 
     @Test
+    fun buildIcsExportData_batchesRoomQueryAcrossMultiplePeriodsAndPreservesOrdering() = runTest {
+        val slot1B =
+            ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), entryType = EntryType.THEORY)
+        val slot1A =
+            ClassSlot(2L, 2L, DayOfWeek.MONDAY, LocalTime.of(10, 0), LocalTime.of(11, 0), entryType = EntryType.THEORY)
+        val slot1Inactive =
+            ClassSlot(3L, 3L, DayOfWeek.TUESDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), entryType = EntryType.THEORY)
+        val slot2 =
+            ClassSlot(
+                4L,
+                4L,
+                DayOfWeek.WEDNESDAY,
+                LocalTime.of(11, 0),
+                LocalTime.of(12, 0),
+                entryType = EntryType.THEORY,
+            )
+        val slot4 =
+            ClassSlot(5L, 5L, DayOfWeek.FRIDAY, LocalTime.of(12, 0), LocalTime.of(13, 0), entryType = EntryType.THEORY)
+        fakeDao.subjectsFlow.value =
+            listOf(
+                SubjectWithSlots(Subject(1L, "Z1", "Zeta", 0, isActive = true, semester = 1), listOf(slot1B)),
+                SubjectWithSlots(Subject(2L, "A1", "Alpha", 0, isActive = true, semester = 1), listOf(slot1A)),
+                SubjectWithSlots(
+                    Subject(3L, "IN1", "Inactive", 0, isActive = false, semester = 1),
+                    listOf(slot1Inactive),
+                ),
+                SubjectWithSlots(Subject(4L, "P2", "Period 2", 0, isActive = true, semester = 2), listOf(slot2)),
+                SubjectWithSlots(Subject(5L, "P4", "Period 4", 0, isActive = true, semester = 4), listOf(slot4)),
+            )
+
+        val viewModel =
+            MoreViewModel(
+                settingsRepository = fakeSettings,
+                scheduleDao = fakeDao,
+                jsonScheduleParser = JsonScheduleParser(),
+                importRepository = importRepository,
+                context = null,
+            )
+
+        val quarters =
+            viewModel.buildIcsExportData(
+                listOf(
+                    LocalDate.of(2026, 9, 1),
+                    LocalDate.of(2026, 11, 1),
+                    LocalDate.of(2027, 1, 1),
+                    LocalDate.of(2027, 3, 1),
+                    LocalDate.of(2027, 6, 15),
+                )
+            )
+
+        assertEquals(1, fakeDao.getAllActiveSubjectsWithSlotsCallCount)
+        assertEquals(0, fakeDao.getActiveSubjectsWithSlotsBySemesterCallCount)
+        assertEquals(4, quarters.size)
+        assertEquals(listOf("Alpha", "Zeta"), quarters[0].subjectsWithSlots.map { it.subject.name })
+        assertEquals(listOf("Period 2"), quarters[1].subjectsWithSlots.map { it.subject.name })
+        assertTrue(quarters[2].subjectsWithSlots.isEmpty())
+        assertEquals(listOf("Period 4"), quarters[3].subjectsWithSlots.map { it.subject.name })
+
+        val ics = IcsExporter.generateIcsContent(quarters)
+        assertTrue(ics.contains("SUMMARY:Alpha"))
+        assertTrue(ics.contains("SUMMARY:Zeta"))
+        assertTrue(ics.contains("SUMMARY:Period 2"))
+        assertTrue(ics.contains("SUMMARY:Period 4"))
+        assertFalse(ics.contains("SUMMARY:Inactive"))
+    }
+
+    @Test
     fun exportAndHashingHelpers_dispatchOffMainThread() {
         val mainDispatcher = newNamedSingleThreadDispatcher("test-main-more")
         val ioDelegate = newNamedSingleThreadDispatcher("test-io-more")

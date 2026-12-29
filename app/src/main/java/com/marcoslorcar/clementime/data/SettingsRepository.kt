@@ -530,16 +530,42 @@ open class SettingsRepository private constructor(private val settingsStore: () 
     suspend fun setLastRemoteSubjectHashes(semester: Int, hashes: Map<String, String>) {
         if (hashes.isEmpty()) return
         editPreferences { preferences ->
-            val key = lastRemoteSubjectHashesKey(semester)
-            val existing =
-                preferences[key]
-                    ?.let { raw ->
-                        runCatching { Json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
-                    }
-                    .orEmpty()
-            val merged = existing + hashes
-            preferences[key] = Json.encodeToString(merged)
+            mergeRemoteSubjectHashes(preferences, semester, hashes)
         }
+    }
+
+    open suspend fun saveRemoteImportHashes(
+        scheduleHashesBySemester: Map<Int, String> = emptyMap(),
+        subjectHashesBySemester: Map<Int, Map<String, String>> = emptyMap(),
+    ) {
+        val validScheduleHashes = scheduleHashesBySemester.filterValues { it.isNotBlank() }
+        val validSubjectHashes = subjectHashesBySemester.filterValues { it.isNotEmpty() }
+        if (validScheduleHashes.isEmpty() && validSubjectHashes.isEmpty()) return
+
+        editPreferences { preferences ->
+            validScheduleHashes.forEach { (semester, hash) ->
+                preferences[lastKnownScheduleHashKey(semester)] = hash
+            }
+            validSubjectHashes.forEach { (semester, hashes) ->
+                mergeRemoteSubjectHashes(preferences, semester, hashes)
+            }
+        }
+    }
+
+    private fun mergeRemoteSubjectHashes(
+        preferences: MutablePreferences,
+        semester: Int,
+        hashes: Map<String, String>,
+    ) {
+        val key = lastRemoteSubjectHashesKey(semester)
+        val existing =
+            preferences[key]
+                ?.let { raw ->
+                    runCatching { Json.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
+                }
+                .orEmpty()
+        val merged = existing + hashes
+        preferences[key] = Json.encodeToString(merged)
     }
 
     companion object {
