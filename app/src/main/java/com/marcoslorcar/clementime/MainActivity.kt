@@ -5,6 +5,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -169,10 +172,54 @@ private val TabRoutes =
         MoreRoute::class,
     )
 
+private const val TAB_TRANSITION_DURATION_MS = 300
+private const val TAB_SLIDE_DIVISOR = 3
+
 private fun getTabIndex(entry: NavBackStackEntry?): Int {
     return entry?.destination?.let { dest ->
         TabRoutes.indexOfFirst { dest.hasRoute(it) }
     } ?: -1
+}
+
+internal fun tabSlideDirection(
+    fromIndex: Int,
+    toIndex: Int,
+    fallbackDirection: Int,
+    isExit: Boolean,
+): Int =
+    if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
+        val enterDirection = if (toIndex > fromIndex) 1 else -1
+        if (isExit) -enterDirection else enterDirection
+    } else {
+        fallbackDirection
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabEnterTransition(
+    fallbackDirection: Int
+): EnterTransition {
+    val direction =
+        tabSlideDirection(
+            fromIndex = getTabIndex(initialState),
+            toIndex = getTabIndex(targetState),
+            fallbackDirection = fallbackDirection,
+            isExit = false,
+        )
+    return fadeIn(tween(TAB_TRANSITION_DURATION_MS)) +
+        slideInHorizontally(tween(TAB_TRANSITION_DURATION_MS)) { (it / TAB_SLIDE_DIVISOR) * direction }
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.tabExitTransition(
+    fallbackDirection: Int
+): ExitTransition {
+    val direction =
+        tabSlideDirection(
+            fromIndex = getTabIndex(initialState),
+            toIndex = getTabIndex(targetState),
+            fallbackDirection = fallbackDirection,
+            isExit = true,
+        )
+    return fadeOut(tween(TAB_TRANSITION_DURATION_MS)) +
+        slideOutHorizontally(tween(TAB_TRANSITION_DURATION_MS)) { (it / TAB_SLIDE_DIVISOR) * direction }
 }
 
 private enum class NewsState {
@@ -312,62 +359,10 @@ fun ClemenTimeApp(
             navController = navController,
             startDestination = if (isOnboardingCompleted) ScheduleListRoute else OnboardingRoute,
             modifier = Modifier.fillMaxSize(),
-            enterTransition = {
-                val fromIndex = getTabIndex(initialState)
-                val toIndex = getTabIndex(targetState)
-
-                if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
-                    if (toIndex > fromIndex) {
-                        fadeIn(tween(300)) + slideInHorizontally(tween(300)) { it / 3 }
-                    } else {
-                        fadeIn(tween(300)) + slideInHorizontally(tween(300)) { -it / 3 }
-                    }
-                } else {
-                    fadeIn(tween(300)) + slideInHorizontally(tween(300)) { it / 3 }
-                }
-            },
-            exitTransition = {
-                val fromIndex = getTabIndex(initialState)
-                val toIndex = getTabIndex(targetState)
-
-                if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
-                    if (toIndex > fromIndex) {
-                        fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { -it / 3 }
-                    } else {
-                        fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { it / 3 }
-                    }
-                } else {
-                    fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { it / 3 }
-                }
-            },
-            popEnterTransition = {
-                val fromIndex = getTabIndex(initialState)
-                val toIndex = getTabIndex(targetState)
-
-                if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
-                    if (toIndex > fromIndex) {
-                        fadeIn(tween(300)) + slideInHorizontally(tween(300)) { it / 3 }
-                    } else {
-                        fadeIn(tween(300)) + slideInHorizontally(tween(300)) { -it / 3 }
-                    }
-                } else {
-                    fadeIn(tween(300)) + slideInHorizontally(tween(300)) { -it / 3 }
-                }
-            },
-            popExitTransition = {
-                val fromIndex = getTabIndex(initialState)
-                val toIndex = getTabIndex(targetState)
-
-                if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
-                    if (toIndex > fromIndex) {
-                        fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { -it / 3 }
-                    } else {
-                        fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { it / 3 }
-                    }
-                } else {
-                    fadeOut(tween(300)) + slideOutHorizontally(tween(300)) { it / 3 }
-                }
-            },
+            enterTransition = { tabEnterTransition(fallbackDirection = 1) },
+            exitTransition = { tabExitTransition(fallbackDirection = 1) },
+            popEnterTransition = { tabEnterTransition(fallbackDirection = -1) },
+            popExitTransition = { tabExitTransition(fallbackDirection = 1) },
         ) {
             composable<OnboardingRoute> {
                 OnboardingScreen(
