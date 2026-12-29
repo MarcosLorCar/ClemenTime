@@ -14,6 +14,8 @@ import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.TrackingDispatcher
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
+import com.marcoslorcar.clementime.utils.DAY_END_TIME
+import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.utils.IcsExporter
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -75,6 +77,8 @@ class MoreViewModelTest {
 
         advanceUntilIdle()
         assertEquals("", viewModel.uiState.value.linkedFacultyLabel)
+        assertEquals(DAY_START_TIME, viewModel.uiState.value.dayStartTime)
+        assertEquals(DAY_END_TIME, viewModel.uiState.value.dayEndTime)
 
         fakeSettings.setSelectedFaculty(
             universityId = "uclm",

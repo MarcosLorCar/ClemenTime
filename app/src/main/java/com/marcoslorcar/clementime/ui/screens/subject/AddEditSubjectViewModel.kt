@@ -22,6 +22,8 @@ import com.marcoslorcar.clementime.ui.model.toUiModel
 import com.marcoslorcar.clementime.ui.navigation.AddEditSubjectRoute
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
 import com.marcoslorcar.clementime.utils.AttachmentInspector
+import com.marcoslorcar.clementime.utils.DAY_END_TIME
+import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.utils.DefaultAttachmentInspector
 import com.marcoslorcar.clementime.utils.copyUriToInternalAttachments
 import com.marcoslorcar.clementime.utils.deleteInternalAttachment
@@ -82,8 +84,8 @@ data class AddEditSubjectUiState(
     val isLoading: Boolean = false,
     val isSaved: Boolean = false,
     val errorMessage: String? = null,
-    val dayStartTime: LocalTime = LocalTime.of(8, 30),
-    val dayEndTime: LocalTime = LocalTime.of(21, 30),
+    val dayStartTime: LocalTime = DAY_START_TIME,
+    val dayEndTime: LocalTime = DAY_END_TIME,
     val deleteOriginalPrompt: DeleteOriginalPrompt? = null,
     val exams: List<Exam> = emptyList(),
 ) {

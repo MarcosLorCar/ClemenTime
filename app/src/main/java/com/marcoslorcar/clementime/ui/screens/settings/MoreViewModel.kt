@@ -21,6 +21,8 @@ import com.marcoslorcar.clementime.ui.model.ScheduleHours
 import com.marcoslorcar.clementime.ui.model.scheduleDisplaySettings
 import com.marcoslorcar.clementime.ui.model.scheduleHours
 import com.marcoslorcar.clementime.ui.widget.ScheduleWidgetUtils
+import com.marcoslorcar.clementime.utils.DAY_END_TIME
+import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.utils.IcsExporter
 import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import com.marcoslorcar.clementime.utils.SlotDiff
@@ -55,8 +57,8 @@ data class MoreUiState(
     val selectedTheme: String = "clementine",
     val githubRepoBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
     val onboardingTooltipsEnabled: Boolean = true,
-    val dayStartTime: LocalTime = LocalTime.of(8, 30),
-    val dayEndTime: LocalTime = LocalTime.of(21, 30),
+    val dayStartTime: LocalTime = DAY_START_TIME,
+    val dayEndTime: LocalTime = DAY_END_TIME,
     val syncMode: SyncMode = SyncMode.ONLINE,
     val isCheckingUpdates: Boolean = false,
     val pendingDiffs: List<SlotDiff> = emptyList(),
