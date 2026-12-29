@@ -1,9 +1,7 @@
 """Acquire and cache the ESI TV hall feed."""
 
 import json
-import time  # noqa: F401 - preserved for tests patching esi_source.time.sleep
 import urllib.error
-import urllib.request  # noqa: F401 - preserved for tests patching esi_source.urllib.request.urlopen
 from collections.abc import Callable, Mapping
 from pathlib import Path
 

@@ -16,7 +16,6 @@ from unittest.mock import MagicMock, patch
 
 import process_schedules
 from schedules.script.adapters.esi import ESI_KEY, EsiAdapter
-from schedules.script.adapters.esi import source as esi_source
 from schedules.script.adapters.esi import specification as esi_specification
 from schedules.script.config import load_faculty_config
 from schedules.script.contract import (
@@ -628,7 +627,7 @@ class TestModularPipeline(unittest.TestCase):
         get_resp.__enter__.return_value.read.return_value = bad_payload
 
         esi_adapter = EsiAdapter(esi_input, FIXTURES / "mappings.json", "https://example.invalid/schedules.json")
-        with patch.object(esi_source.urllib.request, "urlopen", side_effect=[get_resp]):
+        with patch("urllib.request.urlopen", side_effect=[get_resp]):
             batch = run_batch_pipeline(
                 entries=((esi_spec, esi_adapter), (SPEC, CsvAdapter(self.fixture))),
                 dist=self.dist,
