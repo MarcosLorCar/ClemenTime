@@ -576,6 +576,7 @@ internal constructor(
     internal suspend fun buildIcsExportData(boundaries: List<LocalDate>): List<IcsExporter.SemesterExportData> {
         require(boundaries.size >= 2) { "At least 2 boundary dates are required" }
         val periodCount = boundaries.size - 1
+        val subjectsBySemester = scheduleDao.getAllActiveSubjectsWithSlots().groupBy { it.subject.semester }
         return (0 until periodCount).map { idx ->
             val semesterNumber = idx + 1
             val start = boundaries[idx]
@@ -585,7 +586,7 @@ internal constructor(
                 } else {
                     boundaries[idx + 1]
                 }
-            val activeSubjects = scheduleDao.getActiveSubjectsWithSlotsBySemester(semesterNumber).first()
+            val activeSubjects = subjectsBySemester[semesterNumber].orEmpty()
             IcsExporter.SemesterExportData(filterIcsSlots(activeSubjects), start, end)
         }
     }
