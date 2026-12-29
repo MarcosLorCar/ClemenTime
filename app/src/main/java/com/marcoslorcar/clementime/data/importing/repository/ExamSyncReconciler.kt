@@ -1,7 +1,7 @@
 package com.marcoslorcar.clementime.data.importing.repository
 
 import com.marcoslorcar.clementime.data.Exam
-import com.marcoslorcar.clementime.data.Subject
+import com.marcoslorcar.clementime.data.ExamSyncSubject
 import com.marcoslorcar.clementime.data.TermCodeParser
 import com.marcoslorcar.clementime.data.importing.model.RemoteExamItem
 import java.time.LocalDate
@@ -16,7 +16,7 @@ internal data class ExamReconciliation(
 
 internal object ExamSyncReconciler {
     fun reconcile(
-        subjects: List<Subject>,
+        subjects: List<ExamSyncSubject>,
         storedExams: List<Exam>,
         remoteExams: List<RemoteExamItem>,
         today: LocalDate,

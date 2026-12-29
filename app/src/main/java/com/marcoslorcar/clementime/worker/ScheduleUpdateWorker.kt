@@ -372,7 +372,6 @@ constructor(
                     hadTransientMismatch = true
                 }
                 if (result != null && result.diffs.isNotEmpty()) {
-                    settingsRepository.setLastScheduleSyncTimestamp(System.currentTimeMillis())
                     return result
                 }
             }
@@ -381,7 +380,6 @@ constructor(
                 return SyncResult(semester = currentSemester, hasTransientMismatch = true)
             }
 
-            settingsRepository.setLastScheduleSyncTimestamp(System.currentTimeMillis())
             return SyncResult(semester = currentSemester)
         }
 

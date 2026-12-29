@@ -1,7 +1,7 @@
 package com.marcoslorcar.clementime.data.importing.repository
 
 import com.marcoslorcar.clementime.data.Exam
-import com.marcoslorcar.clementime.data.Subject
+import com.marcoslorcar.clementime.data.ExamSyncSubject
 import com.marcoslorcar.clementime.testing.catalogExam
 import java.time.LocalDate
 import java.time.LocalTime
@@ -11,7 +11,7 @@ import org.junit.Test
 
 class ExamSyncReconcilerTest {
     private val today = LocalDate.of(2099, 12, 21)
-    private val subject = Subject(1, "CS101", "Programming", 0, isActive = true, semester = 1)
+    private val subject = ExamSyncSubject(id = 1, code = "CS101", name = "Programming", semester = 1, isActive = true)
 
     @Test
     fun matchesAliasesAndPrimaryCodeOnlyWithinParsedTerm() {

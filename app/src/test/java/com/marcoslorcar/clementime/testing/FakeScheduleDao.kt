@@ -4,6 +4,7 @@ import com.marcoslorcar.clementime.data.ActiveSlotTimeBounds
 import com.marcoslorcar.clementime.data.AttachedFileItem
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.Exam
+import com.marcoslorcar.clementime.data.ExamSyncSubject
 import com.marcoslorcar.clementime.data.ExamWithSubject
 import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SemesterSubjectCount
@@ -54,6 +55,8 @@ class FakeScheduleDao(
     var getActiveSubjectsWithSlotsBySemesterCallCount = 0
     var getAllSubjectsWithSlotsBySemesterCallCount = 0
     var getAllSubjectsWithSlotsCalls = 0
+    var getAllSubjectsCalls = 0
+    var getSubjectsForExamSyncCalls = 0
     var observeSubjectSemestersCalls = 0
     var observeSubjectCountsBySemesterCalls = 0
     var getActiveSemestersCalls = 0
@@ -74,6 +77,11 @@ class FakeScheduleDao(
         return subjectsFlow
     }
 
+    override suspend fun getAllSubjects(): List<Subject> {
+        getAllSubjectsCalls++
+        return subjects.sortedBy { it.name }
+    }
+
     override fun observeVisibleExamsBySemester(semester: Int): Flow<List<ExamWithSubject>> =
         combine(subjectsFlow, examsFlow) { subjectRows, examRows ->
             val active =
@@ -90,7 +98,18 @@ class FakeScheduleDao(
         exams.filter { it.subjectId == subjectId }.sortedWith(examOrder)
     }
 
-    override suspend fun getSubjectsForExamSync(): List<Subject> = subjects.toList()
+    override suspend fun getSubjectsForExamSync(): List<ExamSyncSubject> {
+        getSubjectsForExamSyncCalls++
+        return subjects.map { subject ->
+            ExamSyncSubject(
+                id = subject.id,
+                code = subject.code,
+                name = subject.name,
+                semester = subject.semester,
+                isActive = subject.isActive,
+            )
+        }
+    }
 
     override suspend fun getRemoteExams(): List<Exam> = examsFlow.value.filter { it.isFromRemote }
 
@@ -152,7 +171,8 @@ class FakeScheduleDao(
     }
 
     override suspend fun reconcileRemoteExams(remoteExams: List<RemoteExamItem>, today: LocalDate): List<String> {
-        val reconciliation = ExamSyncReconciler.reconcile(subjects, getRemoteExams(), remoteExams, today)
+        val reconciliation =
+            ExamSyncReconciler.reconcile(getSubjectsForExamSync(), getRemoteExams(), remoteExams, today)
         val updates = reconciliation.updates.associateBy { it.id }
         val retained = examsFlow.value.filterNot { it.id in reconciliation.deletedExamIds }.map { updates[it.id] ?: it }
         val inserted = reconciliation.inserts.mapIndexed { index, exam -> exam.copy(id = nextExamId + index) }

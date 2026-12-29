@@ -423,6 +423,37 @@ class ExamImportTest {
         }
     }
 
+    @Test
+    fun importAndBackgroundExamSyncUseOneShotAndProjectionQueriesWithoutSlotFlow() = runTest {
+        val dao = FakeScheduleDao()
+        val settings = SettingsRepository(InMemoryPreferences())
+        settings.setSelectedFaculty("university", "faculty")
+        val api = ExamFeed()
+        val repository = ImportRepository(dao, apiService = api, settingsRepository = settings)
+
+        repository.importSubjects(listOf(remoteSelection()))
+
+        assertEquals(0, dao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, dao.getAllSubjectsCalls)
+        assertEquals(1, dao.getSubjectsForExamSyncCalls)
+
+        settings.setLastKnownExamsHash("stale-hash")
+        val workResult =
+            ScheduleUpdateWorker.runBackgroundSync(
+                context = null,
+                settingsRepository = settings,
+                importRepository = repository,
+                apiService = api,
+                onExamChanges = {},
+                onTimetableChanges = { error("Expected an exam-only update") },
+            )
+
+        assertEquals(ListenableWorker.Result.success(), workResult)
+        assertEquals(0, dao.getAllSubjectsWithSlotsCalls)
+        assertEquals(1, dao.getAllSubjectsCalls)
+        assertEquals(2, dao.getSubjectsForExamSyncCalls)
+    }
+
     private fun onlineImportFile(examsEntry: ExamsCatalogEntry?): ImportFile =
         ImportFile(
             id = "university_faculty_1C",
