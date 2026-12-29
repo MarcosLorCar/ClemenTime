@@ -14,7 +14,7 @@ https://esi.uclm.es/TV/hall/horarios.json
 
 ```
 ESI TV hall endpoint
-    → ESI adapter checks HEAD and downloads or reads the local cache
+    → ESI adapter issues a conditional GET (If-None-Match / If-Modified-Since) or reads the local cache
     → ESI adapter normalizes and deduplicates sessions using faculty mappings
     → shared pipeline validates and serializes 1C.json and 2C.json
     → publisher prepares the catalog and legacy index with SHA-256 hashes
@@ -63,9 +63,14 @@ ESI TV hall endpoint
 
 ### 2.7. HTTP Change Detection and Cache
 
-The ESI adapter compares HEAD's `ETag` and `Last-Modified` with
-`schedules/input/esi_meta.json`. A header or URL change, missing
-`schedules/input/schedules.json`, or `--force` triggers a download.
+The ESI adapter sends a conditional `GET` with `If-None-Match` and
+`If-Modified-Since` from `schedules/input/esi_meta.json` when the cached
+input exists, the saved URL matches, and `--force` is not set. A `304 Not
+Modified` response skips downloading the body; a `200 OK` (or an
+unconditional `GET` after a URL change, missing
+`schedules/input/schedules.json`, empty validators, or `--force`) reads
+`ETag` and `Last-Modified` directly from the response and compares the
+body's SHA-256 hash.
 A metadata-only download refreshes the cache and HTTP state. The shared
 pipeline also reprocesses cached input after an unchanged check, so changes to
 mappings, configuration, or code can change the outputs on any sync run.

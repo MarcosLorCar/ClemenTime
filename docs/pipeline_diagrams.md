@@ -10,7 +10,7 @@ Each faculty lives in its own isolated **adapter folder** (`schedules/script/ada
 flowchart LR
     subgraph Adapters["1. Faculty Adapters (schedules/script/adapters/)"]
         direction TB
-        ESI["uclm/esi · ESI Ciudad Real (Active)<br/>config.json (URL + periods + exams)<br/>TV Hall JSON API · HEAD/ETag cache<br/>mappings.json · :50 rounding · events"]
+        ESI["uclm/esi · ESI Ciudad Real (Active)<br/>config.json (URL + periods + exams)<br/>TV Hall JSON API · conditional GET cache<br/>mappings.json · :50 rounding · events"]
         ESII["uclm/esii · ESII Albacete (Active)<br/>config.json (URL + periods + exams)<br/>WordPress HTML · chrome-stripped cache<br/>mappings.json · plain theory · clean groups"]
         NEXT["Future Faculty<br/>config.json (URL + periods)<br/>Any source: HTML, API, PDF, ICS<br/>Isolated cache & domain rules"]
     end

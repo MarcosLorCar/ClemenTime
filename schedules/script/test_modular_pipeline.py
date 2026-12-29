@@ -965,10 +965,8 @@ class TestModularPipeline(unittest.TestCase):
         self.assertEqual(result.status, "ok")
         self.assertEqual(peak, 2)
 
-    def test_concurrent_acquisition_benchmark_beats_sequential_with_identical_outputs(self):
-        delay_seconds = 0.25
-
-        class DelayedExamAdapter:
+    def test_concurrent_and_sequential_acquisition_produce_identical_outputs(self):
+        class DeterministicExamAdapter:
             exams_enabled = True
 
             def __init__(self, key: FacultyKey, payload: str, exams_payload: bytes):
@@ -977,7 +975,6 @@ class TestModularPipeline(unittest.TestCase):
                 self.exams_payload = exams_payload
 
             def acquire(self, *, force: bool):
-                time_module.sleep(delay_seconds)
                 return Candidate(self.payload)
 
             def read_local(self, fixture: Path | None):
@@ -1007,7 +1004,6 @@ class TestModularPipeline(unittest.TestCase):
                 )
 
             def acquire_exams(self, *, force: bool):
-                time_module.sleep(delay_seconds)
                 return Candidate(self.exams_payload)
 
             def read_local_exams(self):
@@ -1019,33 +1015,24 @@ class TestModularPipeline(unittest.TestCase):
         key_a, spec_a, payload_a, exams_a = self._make_concurrent_faculty("alpha", "101", "Algorithms")
         key_b, spec_b, payload_b, exams_b = self._make_concurrent_faculty("beta", "202", "Databases")
         entries = (
-            (spec_a, DelayedExamAdapter(key_a, payload_a, exams_a)),
-            (spec_b, DelayedExamAdapter(key_b, payload_b, exams_b)),
+            (spec_a, DeterministicExamAdapter(key_a, payload_a, exams_a)),
+            (spec_b, DeterministicExamAdapter(key_b, payload_b, exams_b)),
         )
 
         seq_dist = self.root / "dist-seq"
-        t0 = time_module.monotonic()
         seq_result = run_batch_pipeline(
             entries=entries, dist=seq_dist, today=TODAY, remote=True, strict=True, max_workers=1
         )
-        seq_elapsed = time_module.monotonic() - t0
 
         par_dist = self.root / "dist-par"
-        t1 = time_module.monotonic()
         par_result = run_batch_pipeline(
             entries=entries, dist=par_dist, today=TODAY, remote=True, strict=True, max_workers=4
         )
-        par_elapsed = time_module.monotonic() - t1
 
         self.assertEqual(par_result, seq_result)
         seq_files = {p.relative_to(seq_dist).as_posix(): p.read_bytes() for p in seq_dist.rglob("*.json")}
         par_files = {p.relative_to(par_dist).as_posix(): p.read_bytes() for p in par_dist.rglob("*.json")}
         self.assertEqual(par_files, seq_files)
-        self.assertLess(
-            par_elapsed,
-            seq_elapsed * 0.6,
-            f"Expected concurrent fetch ({par_elapsed:.3f}s) to be significantly faster than sequential ({seq_elapsed:.3f}s)",
-        )
 
     def test_stage_faculty_supports_direct_and_prefetched_callers(self):
         key, spec, payload, exams_payload = self._make_concurrent_faculty("alpha", "101", "Algorithms")

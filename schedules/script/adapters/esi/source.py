@@ -79,7 +79,7 @@ def acquire(
             last_modified = response.headers.get("Last-Modified") or ""
             content = response.read()
     except urllib.error.HTTPError as error:
-        if error.code == 304 and not force and input_exists:
+        if error.code == 304 and conditional_headers:
             error.close()
             return Unchanged()
         error.close()

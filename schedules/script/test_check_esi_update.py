@@ -147,6 +147,26 @@ class TestEsiAcquisition(unittest.TestCase):
         self.assertNotIn("If-none-match", sent)
         self.assertNotIn("If-modified-since", sent)
 
+    def test_spurious_304_on_unconditional_get_returns_source_failure(self):
+        # 1) URL mismatch -> unconditional GET -> 304 must fail rather than return Unchanged.
+        other_url_meta = {**self.initial_meta, "url": "https://example.invalid/old-schedules.json"}
+        self.meta.write_text(json.dumps(other_url_meta), encoding="utf-8")
+        self.urlopen.side_effect = [self.not_modified()]
+        url_result = self.acquire()
+        self.assertIsInstance(url_result, SourceFailure)
+        self.assertIn("304", url_result.diagnostic)
+        self.assert_methods("GET")
+
+        # 2) Empty validators -> unconditional GET -> 304 must also fail.
+        self.urlopen.reset_mock()
+        empty_meta = {**self.initial_meta, "etag": "", "last_modified": ""}
+        self.meta.write_text(json.dumps(empty_meta), encoding="utf-8")
+        self.urlopen.side_effect = [self.not_modified()]
+        empty_result = self.acquire()
+        self.assertIsInstance(empty_result, SourceFailure)
+        self.assertIn("304", empty_result.diagnostic)
+        self.assert_methods("GET")
+
     def test_get_http_403_retries_then_returns_source_failure(self):
         self.urlopen.side_effect = urllib.error.HTTPError(URL, 403, "Forbidden", {}, None)
         result = self.acquire()
