@@ -454,6 +454,130 @@ class ExamImportTest {
         assertEquals(2, dao.getSubjectsForExamSyncCalls)
     }
 
+    @Test
+    fun legacyCatalogFallbackImportMarksExamsImportNeedsSyncWithoutNetworkCall() = runTest {
+        val dao = FakeScheduleDao()
+        val settings = SettingsRepository(InMemoryPreferences())
+        settings.setSelectedFaculty("university", "faculty")
+        val api = ExamFeed().apply { includeExamsEntry = false }
+        val repository = ImportRepository(dao, apiService = api, settingsRepository = settings)
+        val legacyFile = onlineImportFile(examsEntry = null).copy(isLegacyFallback = true)
+
+        repository.importSubjects(listOf(remoteSelection()), sourceFile = legacyFile)
+
+        assertEquals(0, api.requestedCatalogUrls.size)
+        assertEquals(0, api.requestedFiles.size)
+        assertTrue(dao.getRemoteExams().isEmpty())
+        assertTrue(settings.examsImportNeedsSyncFlow.first())
+    }
+
+    @Test
+    fun sourceFileWithBlankFacultyIdIsIgnoredAndFallsBackToFacultyLookup() = runTest {
+        val dao = FakeScheduleDao()
+        val settings = SettingsRepository(InMemoryPreferences())
+        settings.setSelectedFaculty("university", "faculty")
+        val api = ExamFeed()
+        val repository = ImportRepository(dao, apiService = api, settingsRepository = settings)
+        val unmatchedFile =
+            ImportFile(
+                id = "custom_or_legacy",
+                title = "Semester one",
+                sourceType = ImportSourceType.REMOTE,
+                universityId = "university",
+                facultyId = "",
+                examsEntry = null,
+                effectiveBaseUrl = "https://example.test/dist",
+                isOfflineFallback = true,
+            )
+
+        repository.importSubjects(listOf(remoteSelection()), sourceFile = unmatchedFile)
+
+        assertEquals(1, api.requestedCatalogUrls.size)
+        assertEquals(1, api.requestedFiles.size)
+        assertEquals(dao.subjects.single().id, dao.getRemoteExams().single().subjectId)
+        assertEquals(api.entry.hash, settings.getLastKnownExamsHash())
+        assertFalse(settings.examsImportNeedsSyncFlow.first())
+    }
+
+    @Test
+    fun offlineCachedImportRejectsStaleExamCacheWhenPreviousHashDiffers() = runTest {
+        val cacheDir = Files.createTempDirectory("exam_import_offline_stale").toFile()
+        try {
+            val dao = FakeScheduleDao()
+            val settings = SettingsRepository(InMemoryPreferences())
+            settings.setSelectedFaculty("university", "faculty")
+            val api = ExamFeed()
+            val cache = RemoteScheduleCache(Json)
+            cache.cacheFacultyExamsInDir(
+                cacheDir = cacheDir,
+                universityId = "university",
+                facultyId = "faculty",
+                rawBytes = api.file.toByteArray(Charsets.UTF_8),
+                expectedHash = api.entry.hash,
+            )
+            // Room/DataStore already knows a newer exams hash than the stale disk cache.
+            settings.setLastKnownExamsHash("newer-exams-hash")
+            api.catalogAvailable = false
+            api.body = null
+            val repository =
+                ImportRepository(
+                    dao = dao,
+                    apiService = api,
+                    settingsRepository = settings,
+                    cacheDirOverride = cacheDir,
+                )
+
+            repository.importSubjects(listOf(remoteSelection()), sourceFile = offlineImportFile())
+
+            assertEquals(0, api.requestedCatalogUrls.size)
+            assertEquals(0, api.requestedFiles.size)
+            assertTrue(dao.getRemoteExams().isEmpty())
+            assertEquals("newer-exams-hash", settings.getLastKnownExamsHash())
+            assertTrue(settings.examsImportNeedsSyncFlow.first())
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun offlineCachedImportReusesVerifiedCacheWhenPreviousHashMatches() = runTest {
+        val cacheDir = Files.createTempDirectory("exam_import_offline_matching_hash").toFile()
+        try {
+            val dao = FakeScheduleDao()
+            val settings = SettingsRepository(InMemoryPreferences())
+            settings.setSelectedFaculty("university", "faculty")
+            val api = ExamFeed()
+            val cache = RemoteScheduleCache(Json)
+            cache.cacheFacultyExamsInDir(
+                cacheDir = cacheDir,
+                universityId = "university",
+                facultyId = "faculty",
+                rawBytes = api.file.toByteArray(Charsets.UTF_8),
+                expectedHash = api.entry.hash,
+            )
+            settings.setLastKnownExamsHash(api.entry.hash)
+            api.catalogAvailable = false
+            api.body = null
+            val repository =
+                ImportRepository(
+                    dao = dao,
+                    apiService = api,
+                    settingsRepository = settings,
+                    cacheDirOverride = cacheDir,
+                )
+
+            repository.importSubjects(listOf(remoteSelection()), sourceFile = offlineImportFile())
+
+            assertEquals(0, api.requestedCatalogUrls.size)
+            assertEquals(0, api.requestedFiles.size)
+            assertEquals(dao.subjects.single().id, dao.getRemoteExams().single().subjectId)
+            assertEquals(api.entry.hash, settings.getLastKnownExamsHash())
+            assertFalse(settings.examsImportNeedsSyncFlow.first())
+        } finally {
+            cacheDir.deleteRecursively()
+        }
+    }
+
     private fun onlineImportFile(examsEntry: ExamsCatalogEntry?): ImportFile =
         ImportFile(
             id = "university_faculty_1C",

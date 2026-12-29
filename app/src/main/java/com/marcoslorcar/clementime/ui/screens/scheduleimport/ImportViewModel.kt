@@ -164,13 +164,14 @@ internal constructor(
                 val activeFaculty = RemoteImportFaculty(activeUniId, activeFacId)
                 val remoteFiles =
                     catalogResult.fold(
-                        onSuccess = { (effectiveBaseUrl, catalog) ->
+                        onSuccess = { (effectiveBaseUrl, catalog, isLegacyFallback) ->
                             mapCatalogToImportFiles(
                                 effectiveBaseUrl = effectiveBaseUrl,
                                 catalog = catalog,
                                 cacheMetadata = cacheMetadata,
                                 cachedScheduleIds = cachedScheduleIds,
                                 activeFaculty = activeFaculty,
+                                isLegacyFallback = isLegacyFallback,
                             )
                         },
                         onFailure = { _ ->
@@ -212,6 +213,7 @@ internal constructor(
         cacheMetadata: List<CacheMetadata>,
         cachedScheduleIds: Set<String>,
         activeFaculty: RemoteImportFaculty = RemoteImportFaculty("", ""),
+        isLegacyFallback: Boolean = false,
     ): List<ImportFile> =
         catalog.universities
             .flatMap { uni ->
@@ -266,6 +268,7 @@ internal constructor(
                             examsEntry = faculty.exams,
                             effectiveBaseUrl = effectiveBaseUrl,
                             isOfflineFallback = false,
+                            isLegacyFallback = isLegacyFallback,
                         )
                     }
                 }

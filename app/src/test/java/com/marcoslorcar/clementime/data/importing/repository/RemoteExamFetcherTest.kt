@@ -27,7 +27,8 @@ class RemoteExamFetcherTest {
 
         val result = fetcher(api).downloadExamsVerified(baseUrl, api.entry).getOrThrow()
 
-        assertEquals(listOf(catalogExam), result)
+        assertEquals(listOf(catalogExam), result.exams)
+        assertEquals(jsonBody, result.rawBytes.toString(Charsets.UTF_8))
         assertEquals(listOf("$baseUrl/${api.entry.path}?v=${api.entry.hash}"), api.requestedFiles)
     }
 
@@ -47,7 +48,7 @@ class RemoteExamFetcherTest {
     @Test
     fun acceptsVerifiedEmptyFeed() = runTest {
         val api = ExamFeed(emptyList())
-        assertTrue(fetcher(api).downloadExamsVerified(baseUrl, api.entry).getOrThrow().isEmpty())
+        assertTrue(fetcher(api).downloadExamsVerified(baseUrl, api.entry).getOrThrow().exams.isEmpty())
     }
 
     private fun fetcher(api: ExamFeed): RemoteScheduleFetcher =

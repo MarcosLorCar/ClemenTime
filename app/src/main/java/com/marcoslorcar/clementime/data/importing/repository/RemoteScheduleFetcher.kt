@@ -30,6 +30,12 @@ class ScheduleHashMismatchException(
     val actualHash: String,
 ) : IllegalStateException("Downloaded schedule SHA-256 ($actualHash) did not match catalog hash ($expectedHash)")
 
+data class RemoteCatalogResult(
+    val baseUrl: String,
+    val catalog: ScheduleCatalog,
+    val isLegacyFallback: Boolean = false,
+)
+
 internal class RemoteScheduleFetcher(
     private val apiService: GitHubScheduleApiService?,
     private val parser: JsonScheduleParser,
@@ -314,8 +320,8 @@ internal class RemoteScheduleFetcher(
     suspend fun fetchRemoteCatalog(
         rawBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
         cacheBust: Boolean = false,
-    ): Result<Pair<String, ScheduleCatalog>> =
-        withContext(Dispatchers.IO) {
+    ): Result<RemoteCatalogResult> =
+        withContext(ioDispatcher) {
             val service = apiService ?: return@withContext Result.failure(Exception("Network service unavailable"))
             withFallbackHostRetry(rawBaseUrl = rawBaseUrl) { baseUrl ->
                 fetchRemoteCatalogFromBase(
@@ -330,12 +336,12 @@ internal class RemoteScheduleFetcher(
         service: GitHubScheduleApiService,
         baseUrl: String,
         cacheBustToken: String?,
-    ): Result<Pair<String, ScheduleCatalog>> {
+    ): Result<RemoteCatalogResult> {
         val catalogUrl = buildEndpointUrl(baseUrl, CATALOG_FILE_NAME, cacheBustToken)
         val response = fetchOrNull { service.getScheduleCatalog(catalogUrl) }
         val catalogBody = response?.body()
         if (response != null && response.isSuccessful && catalogBody != null) {
-            return Result.success(Pair(baseUrl, catalogBody))
+            return Result.success(RemoteCatalogResult(baseUrl, catalogBody, isLegacyFallback = false))
         }
 
         // Fall back to legacy schedules_index.json wrapped into a synthetic ScheduleCatalog
@@ -374,7 +380,7 @@ internal class RemoteScheduleFetcher(
                             )
                         )
                 )
-            Result.success(Pair(baseUrl, syntheticCatalog))
+            Result.success(RemoteCatalogResult(baseUrl, syntheticCatalog, isLegacyFallback = true))
         } else {
             val code = response?.code() ?: indexResponse?.code() ?: 0
             val msg = response?.message() ?: indexResponse?.message() ?: "Unknown error"
@@ -394,7 +400,7 @@ internal class RemoteScheduleFetcher(
         val exams: List<RemoteExamItem>,
     )
 
-    suspend fun downloadExamsVerifiedPayload(
+    suspend fun downloadExamsVerified(
         baseUrl: String,
         entry: ExamsCatalogEntry,
         apiServiceOverride: GitHubScheduleApiService? = null,
@@ -414,18 +420,12 @@ internal class RemoteScheduleFetcher(
                 }
         }
 
-    suspend fun downloadExamsVerified(
-        baseUrl: String,
-        entry: ExamsCatalogEntry,
-        apiServiceOverride: GitHubScheduleApiService? = null,
-    ): Result<List<RemoteExamItem>> = downloadExamsVerifiedPayload(baseUrl, entry, apiServiceOverride).map { it.exams }
-
     suspend fun downloadFlatScheduleVerified(
         baseUrl: String,
         summary: RemoteScheduleSummary,
         apiServiceOverride: GitHubScheduleApiService? = null,
     ): Result<FlatScheduleDownload> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val fullUrl = resolveScheduleUrl(baseUrl, summary.path)
             val rawBytes =
                 downloadVerifiedRawSchedule(
@@ -456,7 +456,7 @@ internal class RemoteScheduleFetcher(
         context: Context,
         file: ImportFile,
     ): Result<ScheduleJsonSchema> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             fetchRemoteScheduleSchemaInDir(cache.getCacheDir(context), file)
         }
 
@@ -464,7 +464,7 @@ internal class RemoteScheduleFetcher(
         cacheDir: File,
         file: ImportFile,
     ): Result<ScheduleJsonSchema> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val metadataList = cache.readCacheMetadataInDir(cacheDir).toMutableList()
             val existingEntry = findExistingCacheEntry(metadataList, file)
             val expectedHash = file.remoteHash?.trim()?.takeIf { it.isNotEmpty() }

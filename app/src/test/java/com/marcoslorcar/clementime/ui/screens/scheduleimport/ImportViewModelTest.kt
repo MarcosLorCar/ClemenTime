@@ -1204,6 +1204,17 @@ class ImportViewModelTest {
         assertEquals(examsEntry, file.examsEntry)
         assertEquals("https://example.test/dist", file.effectiveBaseUrl)
         assertFalse(file.isOfflineFallback)
+        assertFalse(file.isLegacyFallback)
+
+        val legacyMapped =
+            viewModel.mapCatalogToImportFiles(
+                effectiveBaseUrl = "https://example.test/dist",
+                catalog = catalog,
+                cacheMetadata = emptyList(),
+                cachedScheduleIds = emptySet(),
+                isLegacyFallback = true,
+            )
+        assertTrue(legacyMapped.single().isLegacyFallback)
     }
 
     @Test

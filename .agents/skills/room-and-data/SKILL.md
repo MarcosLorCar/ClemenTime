@@ -38,6 +38,8 @@ Key fields:
 
 `RemoteScheduleFetcher` retries a failed catalog request on a distinct fallback host. A valid catalog missing the requested faculty ends the lookup. On a download hash mismatch, `recoverCachedSchedule` may run only when the cached hash matches the expected revision. Preserve coroutine cancellation throughout retry and recovery.
 
+Faculty exam feeds are cached inside the same `remote_cache` directory as `exams_<uni>_<fac>.json` (exact verified raw bytes) alongside `exams_<uni>_<fac>.sha256` (lowercase SHA-256 hex digest). `RemoteScheduleCache` verifies the SHA-256 digest before decoding in both online (against `ExamsCatalogEntry.hash`) and offline (against the stored `.sha256` sidecar) flows, rejecting corrupted or hash-mismatched files. The non-`cache_` prefix keeps exam files excluded from schedule cache ID listings and `MAX_CACHED_REMOTE_SCHEDULES` eviction, while `clearRemoteCache` removes them together with cached schedules.
+
 ## DataStore Hashes
 
 Three separate per-semester hash entries live in DataStore and have distinct meanings:
