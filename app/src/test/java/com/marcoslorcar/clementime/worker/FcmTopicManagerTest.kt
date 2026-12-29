@@ -4,6 +4,7 @@ import com.marcoslorcar.clementime.data.SyncMode
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -171,5 +172,128 @@ class FcmTopicManagerTest {
         assertFalse(subscribeCalled)
         assertEquals(1, ensureCount)
         assertTrue(settings.subscribedFcmTopicFlow.first().isNullOrBlank())
+    }
+
+    @Test
+    fun syncRegistration_dispatchesCancelPeriodicFallbackThroughCallbackScope() = runTest {
+        val settings = inMemorySettingsRepository {
+            setSyncMode(SyncMode.ONLINE)
+            setSelectedFaculty("uclm", "esi")
+        }
+        var capturedOnSuccess: (() -> Unit)? = null
+        var cancelCount = 0
+
+        FcmTopicManager.syncRegistrationInternal(
+            settingsRepository = settings,
+            isGmsAvailable = { true },
+            onUnsubscribe = {},
+            onSetAutoInitEnabled = {},
+            onSubscribe = { _, onSuccess, _ -> capturedOnSuccess = onSuccess },
+            onEnsurePeriodicFallback = {},
+            onCancelPeriodicFallback = { cancelCount++ },
+            callbackScope = this,
+            onLogWarning = { _, _ -> },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        capturedOnSuccess?.invoke()
+        // Must not run synchronously on the callback caller thread; wait for callbackScope dispatch.
+        assertEquals(0, cancelCount)
+        assertNull(settings.subscribedFcmTopicFlow.first())
+
+        advanceUntilIdle()
+
+        assertEquals(1, cancelCount)
+        assertEquals("sched_uclm_esi", settings.subscribedFcmTopicFlow.first())
+    }
+
+    @Test
+    fun syncRegistration_dispatchesEnsurePeriodicFallbackThroughCallbackScope() = runTest {
+        val settings = inMemorySettingsRepository {
+            setSyncMode(SyncMode.ONLINE)
+            setSelectedFaculty("uclm", "esi")
+        }
+        var capturedOnFailure: ((Throwable?) -> Unit)? = null
+        var ensureCount = 0
+
+        FcmTopicManager.syncRegistrationInternal(
+            settingsRepository = settings,
+            isGmsAvailable = { true },
+            onUnsubscribe = {},
+            onSetAutoInitEnabled = {},
+            onSubscribe = { _, _, onFailure -> capturedOnFailure = onFailure },
+            onEnsurePeriodicFallback = { ensureCount++ },
+            onCancelPeriodicFallback = {},
+            callbackScope = this,
+            onLogWarning = { _, _ -> },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        capturedOnFailure?.invoke(IllegalStateException("Transient FIS error"))
+        // Must not run synchronously on the callback caller thread; wait for callbackScope dispatch.
+        assertEquals(0, ensureCount)
+
+        advanceUntilIdle()
+
+        assertEquals(1, ensureCount)
+    }
+
+    @Test
+    fun syncRegistration_persistsSubscribedTopicWhenCancelPeriodicFallbackThrows() = runTest {
+        val settings = inMemorySettingsRepository {
+            setSyncMode(SyncMode.ONLINE)
+            setSelectedFaculty("uclm", "esi")
+        }
+        var capturedOnSuccess: (() -> Unit)? = null
+        val loggedWarnings = mutableListOf<Pair<String, Throwable?>>()
+
+        FcmTopicManager.syncRegistrationInternal(
+            settingsRepository = settings,
+            isGmsAvailable = { true },
+            onUnsubscribe = {},
+            onSetAutoInitEnabled = {},
+            onSubscribe = { _, onSuccess, _ -> capturedOnSuccess = onSuccess },
+            onEnsurePeriodicFallback = {},
+            onCancelPeriodicFallback = { throw IllegalStateException("WorkManager unavailable") },
+            callbackScope = this,
+            onLogWarning = { msg, err -> loggedWarnings.add(msg to err) },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        capturedOnSuccess?.invoke()
+        advanceUntilIdle()
+
+        assertEquals(1, loggedWarnings.size)
+        assertTrue(loggedWarnings.single().second is IllegalStateException)
+        assertEquals("sched_uclm_esi", settings.subscribedFcmTopicFlow.first())
+    }
+
+    @Test
+    fun syncRegistration_logsWarningWhenEnsurePeriodicFallbackThrowsInCallbackScope() = runTest {
+        val settings = inMemorySettingsRepository {
+            setSyncMode(SyncMode.ONLINE)
+            setSelectedFaculty("uclm", "esi")
+        }
+        var capturedOnFailure: ((Throwable?) -> Unit)? = null
+        val loggedWarnings = mutableListOf<Pair<String, Throwable?>>()
+
+        FcmTopicManager.syncRegistrationInternal(
+            settingsRepository = settings,
+            isGmsAvailable = { true },
+            onUnsubscribe = {},
+            onSetAutoInitEnabled = {},
+            onSubscribe = { _, _, onFailure -> capturedOnFailure = onFailure },
+            onEnsurePeriodicFallback = { throw IllegalStateException("WorkManager unavailable") },
+            onCancelPeriodicFallback = {},
+            callbackScope = this,
+            onLogWarning = { msg, err -> loggedWarnings.add(msg to err) },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+        )
+
+        capturedOnFailure?.invoke(null)
+        advanceUntilIdle()
+
+        assertEquals(1, loggedWarnings.size)
+        assertTrue(loggedWarnings.single().second is IllegalStateException)
     }
 }
