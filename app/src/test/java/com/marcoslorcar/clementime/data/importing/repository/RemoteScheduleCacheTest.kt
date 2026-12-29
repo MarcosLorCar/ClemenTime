@@ -3,6 +3,7 @@ package com.marcoslorcar.clementime.data.importing.repository
 import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.TrackingDispatcher
+import com.marcoslorcar.clementime.testing.catalogExam
 import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
 import java.io.File
 import java.nio.file.Files
@@ -11,6 +12,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -168,6 +171,111 @@ class RemoteScheduleCacheTest {
         } finally {
             mainDispatcher.close()
             defaultDelegate.close()
+        }
+    }
+
+    @Test
+    fun facultyExamCache_storesVerifiesAndIgnoresCorruptedFiles() = runTest {
+        val tempDir = Files.createTempDirectory("clementime_exam_cache_test").toFile()
+        try {
+            val cache = RemoteScheduleCache(Json)
+            val payloadBytes = Json.encodeToString(listOf(catalogExam)).toByteArray(Charsets.UTF_8)
+            val expectedHash = payloadBytes.sha256()
+
+            cache.cacheFacultyExamsInDir(
+                cacheDir = tempDir,
+                universityId = "UCLM",
+                facultyId = "ESI",
+                rawBytes = payloadBytes,
+                expectedHash = expectedHash,
+            )
+
+            // Exam cache files must not pollute schedule IDs.
+            assertTrue(cache.getCachedScheduleIdsInDir(tempDir).isEmpty())
+
+            // Online read with matching expectedHash succeeds (case-insensitive faculty key).
+            val onlineHit =
+                cache.readVerifiedFacultyExamsInDir(
+                    cacheDir = tempDir,
+                    universityId = "uclm",
+                    facultyId = "esi",
+                    expectedHash = expectedHash.uppercase(),
+                )
+            assertNotNull(onlineHit)
+            assertEquals(expectedHash, onlineHit?.hash)
+            assertEquals(listOf(catalogExam), onlineHit?.exams)
+
+            // Offline read (expectedHash == null) verifies against stored .sha256 digest.
+            val offlineHit =
+                cache.readVerifiedFacultyExamsInDir(
+                    cacheDir = tempDir,
+                    universityId = "uclm",
+                    facultyId = "esi",
+                )
+            assertNotNull(offlineHit)
+            assertEquals(listOf(catalogExam), offlineHit?.exams)
+
+            // Mismatched expectedHash is rejected.
+            assertNull(
+                cache.readVerifiedFacultyExamsInDir(
+                    cacheDir = tempDir,
+                    universityId = "uclm",
+                    facultyId = "esi",
+                    expectedHash = "0000000000000000",
+                )
+            )
+
+            // Tampering with payload bytes on disk is rejected both online and offline.
+            File(tempDir, "exams_uclm_esi.json").writeText("[]")
+            assertNull(
+                cache.readVerifiedFacultyExamsInDir(
+                    cacheDir = tempDir,
+                    universityId = "uclm",
+                    facultyId = "esi",
+                    expectedHash = expectedHash,
+                )
+            )
+            assertNull(
+                cache.readVerifiedFacultyExamsInDir(
+                    cacheDir = tempDir,
+                    universityId = "uclm",
+                    facultyId = "esi",
+                )
+            )
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun facultyExamCache_dispatchesOnIoDispatcherAndRefusesHashMismatchedWrite() {
+        val tempDir = Files.createTempDirectory("clementime_exam_cache_io_test").toFile()
+        val mainDispatcher = newNamedSingleThreadDispatcher("test-main-exam-cache")
+        val ioDelegate = newNamedSingleThreadDispatcher("test-io-exam-cache")
+        val ioTracker = TrackingDispatcher(ioDelegate)
+        try {
+            runBlocking(mainDispatcher) {
+                val cache = RemoteScheduleCache(Json, ioTracker)
+                val payloadBytes = Json.encodeToString(listOf(catalogExam)).toByteArray(Charsets.UTF_8)
+                val validHash = payloadBytes.sha256()
+
+                cache.cacheFacultyExamsInDir(tempDir, "uclm", "esi", payloadBytes, "wrong-hash")
+                assertNull(cache.readVerifiedFacultyExamsInDir(tempDir, "uclm", "esi"))
+
+                val beforeWrite = ioTracker.dispatchCount.get()
+                cache.cacheFacultyExamsInDir(tempDir, "uclm", "esi", payloadBytes, validHash)
+                assertTrue(ioTracker.dispatchCount.get() > beforeWrite)
+
+                val beforeRead = ioTracker.dispatchCount.get()
+                val loaded = cache.readVerifiedFacultyExamsInDir(tempDir, "uclm", "esi", validHash)
+                assertTrue(ioTracker.dispatchCount.get() > beforeRead)
+                assertEquals(listOf(catalogExam), loaded?.exams)
+                assertTrue(Thread.currentThread().name.startsWith("test-main-exam-cache"))
+            }
+        } finally {
+            mainDispatcher.close()
+            ioDelegate.close()
+            tempDir.deleteRecursively()
         }
     }
 }

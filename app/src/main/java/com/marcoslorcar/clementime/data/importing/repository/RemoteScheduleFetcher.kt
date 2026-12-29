@@ -19,6 +19,7 @@ import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
@@ -34,6 +35,7 @@ internal class RemoteScheduleFetcher(
     private val parser: JsonScheduleParser,
     private val json: Json,
     private val cache: RemoteScheduleCache,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private companion object {
         const val CACHE_BUST_WINDOW_MS = 10_000L
@@ -225,7 +227,7 @@ internal class RemoteScheduleFetcher(
         cacheBust: Boolean = false,
         universityId: String? = null,
     ): Result<FacultySchedules> =
-        withContext(Dispatchers.IO) {
+        withContext(ioDispatcher) {
             val service = apiService ?: return@withContext Result.failure(Exception("Network service unavailable"))
             withFallbackHostRetry(
                 rawBaseUrl = rawBaseUrl,
@@ -387,12 +389,17 @@ internal class RemoteScheduleFetcher(
         val slots: List<JsonFlatSlot>,
     )
 
-    suspend fun downloadExamsVerified(
+    class VerifiedExamsDownload(
+        val rawBytes: ByteArray,
+        val exams: List<RemoteExamItem>,
+    )
+
+    suspend fun downloadExamsVerifiedPayload(
         baseUrl: String,
         entry: ExamsCatalogEntry,
         apiServiceOverride: GitHubScheduleApiService? = null,
-    ): Result<List<RemoteExamItem>> =
-        withContext(Dispatchers.IO) {
+    ): Result<VerifiedExamsDownload> =
+        withContext(ioDispatcher) {
             if (entry.hash.isBlank()) {
                 return@withContext Result.failure(IllegalArgumentException("Exam catalog hash is empty"))
             }
@@ -401,8 +408,17 @@ internal class RemoteScheduleFetcher(
                     expectedHash = entry.hash,
                     apiServiceOverride = apiServiceOverride,
                 )
-                .mapCatching { bytes -> json.decodeFromString<List<RemoteExamItem>>(bytes.toString(Charsets.UTF_8)) }
+                .mapCatching { bytes ->
+                    val exams = json.decodeFromString<List<RemoteExamItem>>(bytes.toString(Charsets.UTF_8))
+                    VerifiedExamsDownload(rawBytes = bytes, exams = exams)
+                }
         }
+
+    suspend fun downloadExamsVerified(
+        baseUrl: String,
+        entry: ExamsCatalogEntry,
+        apiServiceOverride: GitHubScheduleApiService? = null,
+    ): Result<List<RemoteExamItem>> = downloadExamsVerifiedPayload(baseUrl, entry, apiServiceOverride).map { it.exams }
 
     suspend fun downloadFlatScheduleVerified(
         baseUrl: String,

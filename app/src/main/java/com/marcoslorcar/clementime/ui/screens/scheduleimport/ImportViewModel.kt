@@ -15,9 +15,12 @@ import com.marcoslorcar.clementime.data.importing.model.ImportFile
 import com.marcoslorcar.clementime.data.importing.model.ImportSourceType
 import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
+import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
+import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
+import com.marcoslorcar.clementime.data.importing.repository.CacheMetadata
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.ConflictDetail
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.ConflictStatus
@@ -158,102 +161,25 @@ internal constructor(
                 val activeFacId = settingsRepository.selectedFacultyIdFlow.firstOrDefault("")
 
                 val catalogResult = repository.fetchRemoteCatalog(baseUrl)
+                val activeFaculty = RemoteImportFaculty(activeUniId, activeFacId)
                 val remoteFiles =
                     catalogResult.fold(
                         onSuccess = { (effectiveBaseUrl, catalog) ->
-                            catalog.universities
-                                .flatMap { uni ->
-                                    uni.faculties.flatMap { faculty ->
-                                        val isLinked =
-                                            activeFacId.isNotBlank() &&
-                                                faculty.id.equals(activeFacId, ignoreCase = true) &&
-                                                (activeUniId.isBlank() || uni.id.equals(activeUniId, ignoreCase = true))
-                                        val inferredFacultyPeriodConfig =
-                                            PeriodConfig.inferFromCatalog(
-                                                periodTypeRaw = faculty.periodType,
-                                                periodCountRaw = faculty.periodCount,
-                                                termIds = faculty.terms.map { it.id },
-                                            )
-
-                                        faculty.terms.map { term ->
-                                            val scopedId = "${uni.id}_${faculty.id}_${term.id}"
-                                            val fullPath = repository.resolveScheduleUrl(effectiveBaseUrl, term.path)
-                                            val cachedEntry =
-                                                cacheMetadata.find { it.id == scopedId }
-                                                    ?: cacheMetadata.find {
-                                                        it.id == term.id &&
-                                                            (it.facultyId.isNullOrBlank() ||
-                                                                it.facultyId.equals(faculty.id, ignoreCase = true))
-                                                    }
-                                            val cacheId = cachedEntry?.id ?: scopedId
-                                            val cacheExists = cacheId in cachedScheduleIds
-                                            val isCached =
-                                                cachedEntry != null && cachedEntry.hash == term.hash && cacheExists
-                                            val isUpdateAvailable =
-                                                cachedEntry != null &&
-                                                    term.hash != null &&
-                                                    cachedEntry.hash != term.hash &&
-                                                    cacheExists
-
-                                            ImportFile(
-                                                id = scopedId,
-                                                title = term.name,
-                                                fileUri = null,
-                                                sourceType = ImportSourceType.REMOTE,
-                                                remotePath = fullPath,
-                                                description = term.description,
-                                                isCached = isCached,
-                                                isUpdateAvailable = isUpdateAvailable,
-                                                updatedTime = term.updatedTime,
-                                                remoteHash = term.hash ?: cachedEntry?.hash,
-                                                universityId = uni.id,
-                                                universityName = uni.name,
-                                                facultyId = faculty.id,
-                                                facultyName = faculty.name,
-                                                fcmTopicPrefix = faculty.fcmTopicPrefix,
-                                                termId = term.id,
-                                                isLinkedFaculty = isLinked,
-                                                facultyPeriodConfig = inferredFacultyPeriodConfig,
-                                            )
-                                        }
-                                    }
-                                }
-                                .sortedByDescending { it.isLinkedFaculty }
+                            mapCatalogToImportFiles(
+                                effectiveBaseUrl = effectiveBaseUrl,
+                                catalog = catalog,
+                                cacheMetadata = cacheMetadata,
+                                cachedScheduleIds = cachedScheduleIds,
+                                activeFaculty = activeFaculty,
+                            )
                         },
                         onFailure = { _ ->
-                            cacheMetadata
-                                .filter { entry ->
-                                    entry.id in cachedScheduleIds ||
-                                        (!entry.termId.isNullOrBlank() && entry.termId in cachedScheduleIds)
-                                }
-                                .map { entry ->
-                                    val isLinked =
-                                        activeFacId.isNotBlank() &&
-                                            entry.facultyId.equals(activeFacId, ignoreCase = true) &&
-                                            (activeUniId.isBlank() ||
-                                                entry.universityId.isNullOrBlank() ||
-                                                entry.universityId.equals(activeUniId, ignoreCase = true))
-
-                                    ImportFile(
-                                        id = entry.id,
-                                        title = entry.title,
-                                        fileUri = null,
-                                        sourceType = ImportSourceType.REMOTE,
-                                        remotePath = entry.remotePath,
-                                        description = entry.description,
-                                        isCached = true,
-                                        updatedTime = entry.updatedTime,
-                                        remoteHash = entry.hash,
-                                        universityId = entry.universityId,
-                                        universityName = entry.universityName,
-                                        facultyId = entry.facultyId,
-                                        facultyName = entry.facultyName,
-                                        fcmTopicPrefix = entry.fcmTopicPrefix,
-                                        termId = entry.termId,
-                                        isLinkedFaculty = isLinked,
-                                    )
-                                }
-                                .sortedByDescending { it.isLinkedFaculty }
+                            mapOfflineCacheToImportFiles(
+                                cacheMetadata = cacheMetadata,
+                                cachedScheduleIds = cachedScheduleIds,
+                                activeUniId = activeUniId,
+                                activeFacId = activeFacId,
+                            )
                         },
                     )
 
@@ -279,6 +205,114 @@ internal constructor(
             }
         }
     }
+
+    internal fun mapCatalogToImportFiles(
+        effectiveBaseUrl: String,
+        catalog: ScheduleCatalog,
+        cacheMetadata: List<CacheMetadata>,
+        cachedScheduleIds: Set<String>,
+        activeFaculty: RemoteImportFaculty = RemoteImportFaculty("", ""),
+    ): List<ImportFile> =
+        catalog.universities
+            .flatMap { uni ->
+                uni.faculties.flatMap { faculty ->
+                    val isLinked =
+                        activeFaculty.facultyId.isNotBlank() &&
+                            faculty.id.equals(activeFaculty.facultyId, ignoreCase = true) &&
+                            (activeFaculty.universityId.isBlank() ||
+                                uni.id.equals(activeFaculty.universityId, ignoreCase = true))
+                    val inferredFacultyPeriodConfig =
+                        PeriodConfig.inferFromCatalog(
+                            periodTypeRaw = faculty.periodType,
+                            periodCountRaw = faculty.periodCount,
+                            termIds = faculty.terms.map { it.id },
+                        )
+
+                    faculty.terms.map { term ->
+                        val scopedId = "${uni.id}_${faculty.id}_${term.id}"
+                        val fullPath = repository.resolveScheduleUrl(effectiveBaseUrl, term.path)
+                        val cachedEntry =
+                            cacheMetadata.find { it.id == scopedId }
+                                ?: cacheMetadata.find {
+                                    it.id == term.id &&
+                                        (it.facultyId.isNullOrBlank() ||
+                                            it.facultyId.equals(faculty.id, ignoreCase = true))
+                                }
+                        val cacheId = cachedEntry?.id ?: scopedId
+                        val cacheExists = cacheId in cachedScheduleIds
+                        val isCached = cachedEntry != null && cachedEntry.hash == term.hash && cacheExists
+                        val isUpdateAvailable =
+                            cachedEntry != null && term.hash != null && cachedEntry.hash != term.hash && cacheExists
+
+                        ImportFile(
+                            id = scopedId,
+                            title = term.name,
+                            fileUri = null,
+                            sourceType = ImportSourceType.REMOTE,
+                            remotePath = fullPath,
+                            description = term.description,
+                            isCached = isCached,
+                            isUpdateAvailable = isUpdateAvailable,
+                            updatedTime = term.updatedTime,
+                            remoteHash = term.hash ?: cachedEntry?.hash,
+                            universityId = uni.id,
+                            universityName = uni.name,
+                            facultyId = faculty.id,
+                            facultyName = faculty.name,
+                            fcmTopicPrefix = faculty.fcmTopicPrefix,
+                            termId = term.id,
+                            isLinkedFaculty = isLinked,
+                            facultyPeriodConfig = inferredFacultyPeriodConfig,
+                            examsEntry = faculty.exams,
+                            effectiveBaseUrl = effectiveBaseUrl,
+                            isOfflineFallback = false,
+                        )
+                    }
+                }
+            }
+            .sortedByDescending { it.isLinkedFaculty }
+
+    internal fun mapOfflineCacheToImportFiles(
+        cacheMetadata: List<CacheMetadata>,
+        cachedScheduleIds: Set<String>,
+        activeUniId: String,
+        activeFacId: String,
+    ): List<ImportFile> =
+        cacheMetadata
+            .filter { entry ->
+                entry.id in cachedScheduleIds || (!entry.termId.isNullOrBlank() && entry.termId in cachedScheduleIds)
+            }
+            .map { entry ->
+                val isLinked =
+                    activeFacId.isNotBlank() &&
+                        entry.facultyId.equals(activeFacId, ignoreCase = true) &&
+                        (activeUniId.isBlank() ||
+                            entry.universityId.isNullOrBlank() ||
+                            entry.universityId.equals(activeUniId, ignoreCase = true))
+
+                ImportFile(
+                    id = entry.id,
+                    title = entry.title,
+                    fileUri = null,
+                    sourceType = ImportSourceType.REMOTE,
+                    remotePath = entry.remotePath,
+                    description = entry.description,
+                    isCached = true,
+                    updatedTime = entry.updatedTime,
+                    remoteHash = entry.hash,
+                    universityId = entry.universityId,
+                    universityName = entry.universityName,
+                    facultyId = entry.facultyId,
+                    facultyName = entry.facultyName,
+                    fcmTopicPrefix = entry.fcmTopicPrefix,
+                    termId = entry.termId,
+                    isLinkedFaculty = isLinked,
+                    examsEntry = null,
+                    effectiveBaseUrl = null,
+                    isOfflineFallback = true,
+                )
+            }
+            .sortedByDescending { it.isLinkedFaculty }
 
     fun loadFile(context: Context, file: ImportFile) {
         cancelConflictCalculation()
@@ -684,7 +718,11 @@ internal constructor(
                         )
                     }
 
-                    repository.importSubjects(importedSubjects)
+                    repository.importSubjects(
+                        selectedSubjects = importedSubjects,
+                        sourceFile = selectedFile,
+                        context = context,
+                    )
 
                     val maxImportedSemester =
                         (listOfNotNull(currentState.schema.semester) +
