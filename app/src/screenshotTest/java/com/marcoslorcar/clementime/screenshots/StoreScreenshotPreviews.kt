@@ -59,9 +59,9 @@ private fun StoreScreenShell(
             NavigationSuiteScaffold(
                 layoutType =
                     if (isTablet) {
-                        NavigationSuiteType.NavigationRail
+                        NavigationSuiteType.WideNavigationRailCollapsed
                     } else {
-                        NavigationSuiteType.NavigationBar
+                        NavigationSuiteType.ShortNavigationBarCompact
                     },
                 navigationSuiteItems = {
                     item(
