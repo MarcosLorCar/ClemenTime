@@ -7,6 +7,7 @@ import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.importing.model.JsonSubject
 import com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot
+import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
@@ -226,13 +227,16 @@ class JsonScheduleParserTest {
         assertEquals("Alan Turing", conferencias.theorySlots.first().classroom)
     }
 
+    private fun resolveDistDir(): File =
+        listOf(File("schedules/dist"), File("../schedules/dist")).firstOrNull { it.isDirectory }
+            ?: error("Could not locate schedules/dist from ${File(".").absolutePath}")
+
     @Test
     fun parseJson_distFiles_noDuplicateEventSlots() {
-        val distDir = java.io.File("schedules/dist")
-        if (!distDir.exists()) return
+        val distDir = resolveDistDir()
 
-        for (file in listOf(java.io.File(distDir, "1C.json"), java.io.File(distDir, "2C.json"))) {
-            if (!file.exists()) continue
+        for (file in listOf(File(distDir, "1C.json"), File(distDir, "2C.json"))) {
+            assertTrue("Expected dist file ${file.path} to exist", file.exists())
             val jsonStr = file.readText()
             val result = parser.parseJson(jsonStr)
             assertTrue(result.isSuccess)
@@ -558,5 +562,143 @@ class JsonScheduleParserTest {
         assertTrue(emptyResult.isEmpty())
         assertTrue(emptyVariantResult.isEmpty())
         assertEquals(1L, counter)
+    }
+
+    @Test
+    fun parseJson_yearAndGroupFormats_handlesCompactMultiTokenNumericGeneralBlankAndWhitespace() {
+        val flatJson =
+            """
+            [
+              {
+                "grupo": "1A",
+                "cuatrimestre": "1C",
+                "dia": "Lunes",
+                "hora_inicio": "08:30",
+                "hora_fin": "10:00",
+                "asignatura": "Compact Upper"
+              },
+              {
+                "grupo": "  2b  ",
+                "cuatrimestre": "1C",
+                "dia": "Martes",
+                "hora_inicio": "08:30",
+                "hora_fin": "10:00",
+                "asignatura": "Compact Lower"
+              },
+              {
+                "grupo": "1º I (Bilingüe)",
+                "cuatrimestre": "1C",
+                "dia": "Miércoles",
+                "hora_inicio": "08:30",
+                "hora_fin": "10:00",
+                "asignatura": "Multi Token Bilingual"
+              },
+              {
+                "grupo": "4º Tec. Información",
+                "cuatrimestre": "1C",
+                "dia": "Jueves",
+                "hora_inicio": "08:30",
+                "hora_fin": "10:00",
+                "asignatura": "Multi Token Specialty"
+              },
+              {
+                "grupo": "3",
+                "cuatrimestre": "1C",
+                "dia": "Viernes",
+                "hora_inicio": "08:30",
+                "hora_fin": "10:00",
+                "asignatura": "Numeric Only Year"
+              },
+              {
+                "grupo": "General",
+                "cuatrimestre": "1C",
+                "dia": "Lunes",
+                "hora_inicio": "10:00",
+                "hora_fin": "11:30",
+                "asignatura": "Root General Upper"
+              },
+              {
+                "grupo": "general",
+                "cuatrimestre": "1C",
+                "dia": "Martes",
+                "hora_inicio": "10:00",
+                "hora_fin": "11:30",
+                "asignatura": "Root General Lower"
+              },
+              {
+                "grupo": "",
+                "cuatrimestre": "1C",
+                "dia": "Miércoles",
+                "hora_inicio": "10:00",
+                "hora_fin": "11:30",
+                "asignatura": "Root Empty"
+              },
+              {
+                "grupo": "   \t  ",
+                "cuatrimestre": "1C",
+                "dia": "Jueves",
+                "hora_inicio": "10:00",
+                "hora_fin": "11:30",
+                "asignatura": "Root Blank"
+              },
+              {
+                "grupo": "2   \t  C",
+                "cuatrimestre": "1C",
+                "dia": "Viernes",
+                "hora_inicio": "10:00",
+                "hora_fin": "11:30",
+                "asignatura": "Irregular Whitespace Numeric"
+              },
+              {
+                "grupo": "4º\t\tIng.   Software",
+                "cuatrimestre": "1C",
+                "dia": "Lunes",
+                "hora_inicio": "11:30",
+                "hora_fin": "13:00",
+                "asignatura": "Irregular Whitespace Multi Token"
+              }
+            ]
+            """
+                .trimIndent()
+
+        val schema = parser.parseJson(flatJson).getOrThrow()
+
+        assertEquals(
+            setOf("Root General Upper", "Root General Lower", "Root Empty", "Root Blank"),
+            schema.subjects.map { it.name }.toSet(),
+        )
+
+        assertEquals(listOf("1º", "2º", "3º", "4º"), schema.years.map { it.name })
+
+        val year1 = schema.years.first { it.name == "1º" }
+        assertEquals(listOf("A", "I (Bilingüe)"), year1.groups.map { it.name })
+        assertEquals(listOf("Compact Upper"), year1.groups.first { it.name == "A" }.subjects.map { it.name })
+        assertEquals(
+            listOf("Multi Token Bilingual"),
+            year1.groups.first { it.name == "I (Bilingüe)" }.subjects.map { it.name },
+        )
+
+        val year2 = schema.years.first { it.name == "2º" }
+        assertEquals(listOf("B", "C"), year2.groups.map { it.name })
+        assertEquals(listOf("Compact Lower"), year2.groups.first { it.name == "B" }.subjects.map { it.name })
+        assertEquals(
+            listOf("Irregular Whitespace Numeric"),
+            year2.groups.first { it.name == "C" }.subjects.map { it.name },
+        )
+
+        val year3 = schema.years.first { it.name == "3º" }
+        assertTrue(year3.groups.isEmpty())
+        assertEquals(listOf("Numeric Only Year"), year3.subjects.map { it.name })
+
+        val year4 = schema.years.first { it.name == "4º" }
+        assertEquals(listOf("Ing. Software", "Tec. Información"), year4.groups.map { it.name })
+        assertEquals(
+            listOf("Irregular Whitespace Multi Token"),
+            year4.groups.first { it.name == "Ing. Software" }.subjects.map { it.name },
+        )
+        assertEquals(
+            listOf("Multi Token Specialty"),
+            year4.groups.first { it.name == "Tec. Información" }.subjects.map { it.name },
+        )
     }
 }
