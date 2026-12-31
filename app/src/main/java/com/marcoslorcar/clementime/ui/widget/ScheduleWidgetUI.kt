@@ -1,5 +1,7 @@
 package com.marcoslorcar.clementime.ui.widget
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -48,27 +50,23 @@ val BLOCK_HEIGHT: Dp = 20.dp
 
 @Composable
 fun WidgetLoadingState() {
-    val context = LocalContext.current
-    Box(
-        modifier = GlanceModifier.fillMaxSize().background(Color(0xFF141416)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = context.getString(R.string.widget_loading),
-            style = TextStyle(color = ColorProvider(day = Color.White, night = Color.White)),
-        )
-    }
+    WidgetStatusState(R.string.widget_loading)
 }
 
 @Composable
 fun WidgetErrorState() {
+    WidgetStatusState(R.string.widget_error)
+}
+
+@Composable
+private fun WidgetStatusState(@StringRes messageRes: Int) {
     val context = LocalContext.current
     Box(
         modifier = GlanceModifier.fillMaxSize().background(Color(0xFF141416)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = context.getString(R.string.widget_error),
+            text = context.getString(messageRes),
             style = TextStyle(color = ColorProvider(day = Color.White, night = Color.White)),
         )
     }
@@ -282,45 +280,21 @@ fun ScheduleWidgetContent(
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier =
-                            GlanceModifier.cornerRadius(12.dp)
-                                .background(secondaryPillBg)
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
-                                .clickable(
-                                    actionRunCallback<NavigateWidgetDayAction>(actionParametersOf(DIRECTION_KEY to -1))
-                                ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(
-                            provider = ImageProvider(R.drawable.ic_arrow_back),
-                            contentDescription = null,
-                            modifier = GlanceModifier.size(14.dp),
-                            colorFilter =
-                                ColorFilter.tint(ColorProvider(day = textColorSecondary, night = textColorSecondary)),
-                        )
-                    }
+                    WidgetNavArrowPill(
+                        direction = -1,
+                        iconRes = R.drawable.ic_arrow_back,
+                        backgroundColor = secondaryPillBg,
+                        iconTint = textColorSecondary,
+                    )
 
                     Spacer(modifier = GlanceModifier.width(6.dp))
 
-                    Box(
-                        modifier =
-                            GlanceModifier.cornerRadius(12.dp)
-                                .background(secondaryPillBg)
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
-                                .clickable(
-                                    actionRunCallback<NavigateWidgetDayAction>(actionParametersOf(DIRECTION_KEY to 1))
-                                ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Image(
-                            provider = ImageProvider(R.drawable.ic_arrow_forward),
-                            contentDescription = null,
-                            modifier = GlanceModifier.size(14.dp),
-                            colorFilter =
-                                ColorFilter.tint(ColorProvider(day = textColorSecondary, night = textColorSecondary)),
-                        )
-                    }
+                    WidgetNavArrowPill(
+                        direction = 1,
+                        iconRes = R.drawable.ic_arrow_forward,
+                        backgroundColor = secondaryPillBg,
+                        iconTint = textColorSecondary,
+                    )
                 }
             }
         }
@@ -387,6 +361,30 @@ fun ScheduleWidgetContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WidgetNavArrowPill(
+    direction: Int,
+    @DrawableRes iconRes: Int,
+    backgroundColor: Color,
+    iconTint: Color,
+) {
+    Box(
+        modifier =
+            GlanceModifier.cornerRadius(12.dp)
+                .background(backgroundColor)
+                .padding(horizontal = 8.dp, vertical = 5.dp)
+                .clickable(actionRunCallback<NavigateWidgetDayAction>(actionParametersOf(DIRECTION_KEY to direction))),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(
+            provider = ImageProvider(iconRes),
+            contentDescription = null,
+            modifier = GlanceModifier.size(14.dp),
+            colorFilter = ColorFilter.tint(ColorProvider(day = iconTint, night = iconTint)),
+        )
     }
 }
 
