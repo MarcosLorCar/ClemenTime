@@ -16,6 +16,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class PreferenceMode {
@@ -66,7 +69,7 @@ internal constructor(
     private val settingsRepository: SettingsRepository,
     @ApplicationContext private val context: Context? = null,
     solverDispatcher: CoroutineDispatcher = Dispatchers.Default,
-    solveConflicts: (List<SubjectWithSlots>) -> List<ScheduleSolution> = ConflictSolver::findSolutions,
+    solveConflicts: ((List<SubjectWithSlots>) -> List<ScheduleSolution>)? = null,
 ) : ViewModel() {
 
     @Inject
@@ -74,7 +77,7 @@ internal constructor(
         dao: ScheduleDao,
         settingsRepository: SettingsRepository,
         @ApplicationContext context: Context?,
-    ) : this(dao, settingsRepository, context, Dispatchers.Default, ConflictSolver::findSolutions)
+    ) : this(dao, settingsRepository, context, Dispatchers.Default, null)
 
     private val _preferenceMode = MutableStateFlow(PreferenceMode.FREE_DAYS)
     private var lastAppliedLabSelections: Map<Long, String?>? = null
@@ -87,7 +90,18 @@ internal constructor(
             }
             .mapLatest { subjects ->
                 try {
-                    val solutions = solveConflicts(subjects)
+                    val solverContext = currentCoroutineContext()
+                    val solutions =
+                        if (solveConflicts != null) {
+                            solveConflicts(subjects)
+                        } else {
+                            ConflictSolver.findSolutions(
+                                subjects = subjects,
+                                maxSolutions = ConflictSolver.DEFAULT_MAX_SOLUTIONS,
+                                isCancelled = { !solverContext.isActive },
+                            )
+                        }
+                    solverContext.ensureActive()
                     val selectedLabGroupBySubjectId = subjects.associate {
                         it.subject.id to it.subject.selectedLabGroup
                     }

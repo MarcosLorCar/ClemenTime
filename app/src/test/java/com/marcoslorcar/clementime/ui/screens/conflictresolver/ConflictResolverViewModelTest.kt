@@ -597,6 +597,54 @@ class ConflictResolverViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun `default solver preserves 1000 solutions and settles on latest emission after rapid updates`() = runTest {
+        val settingsRepository = SettingsRepository(InMemoryPreferences())
+        val manySubjects = build1000CombinationSubjects()
+        fakeDao.subjectsFlow.value = manySubjects
+
+        val viewModel =
+            ConflictResolverViewModel(
+                dao = fakeDao,
+                settingsRepository = settingsRepository,
+                solverDispatcher = testDispatcher,
+            )
+
+        val collectJob = launch { viewModel.uiState.collect {} }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(ConflictSolver.DEFAULT_MAX_SOLUTIONS, viewModel.uiState.value.solutions.size)
+
+        // Rapidly supersede with a pinned subject; mapLatest cancels superseded work and emits final result.
+        val pinnedSubject =
+            Subject(
+                id = 99L,
+                name = "Pinned",
+                code = "PIN",
+                color = 0,
+                isActive = true,
+                selectedLabGroup = "L1",
+                semester = 1,
+            )
+        val pinnedSlot =
+            ClassSlot(
+                id = 999L,
+                subjectId = 99L,
+                dayOfWeek = DayOfWeek.MONDAY,
+                startTime = LocalTime.of(9, 0),
+                endTime = LocalTime.of(10, 0),
+                entryType = EntryType.LAB,
+                labGroupName = "L1",
+            )
+        fakeDao.subjectsFlow.value = manySubjects.shuffled()
+        fakeDao.subjectsFlow.value = listOf(SubjectWithSlots(pinnedSubject, listOf(pinnedSlot)))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(1, viewModel.uiState.value.solutions.size)
+        assertEquals(listOf("L1"), viewModel.uiState.value.solutions.first().labSelections[99L])
+        collectJob.cancel()
+    }
+
     private fun build1000CombinationSubjects(): List<SubjectWithSlots> {
         val days =
             listOf(

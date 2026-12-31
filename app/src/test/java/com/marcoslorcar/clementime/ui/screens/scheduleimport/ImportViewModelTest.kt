@@ -1046,6 +1046,114 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun calculateConflictStatus_usesSingleSolutionLimitAndAbortsWhenCancelled() {
+        val days = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY")
+        // 6 subjects x 5 non-overlapping lab variants = 15,625 conflict-free combinations.
+        // maxSolutions = 1 exits after 7 DFS nodes + 1 materialization, whereas maxSolutions = 1000
+        // collects and materializes 1,000 full ScheduleSolutions.
+        val multiVariantSubjects =
+            (0 until 6).map { subjectIndex ->
+                val day = days[subjectIndex % days.size]
+                val baseHour = if (subjectIndex < 5) 8 else 14
+                val labVariants =
+                    (0 until 5).associate { variantIndex ->
+                        "L${variantIndex + 1}" to
+                            listOf(
+                                com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                                    dayOfWeek = day,
+                                    startTime = "%02d:00".format(java.util.Locale.US, baseHour + variantIndex),
+                                    endTime = "%02d:45".format(java.util.Locale.US, baseHour + variantIndex),
+                                    groupName = "L${variantIndex + 1}",
+                                    entryType = "LAB",
+                                )
+                            )
+                    }
+                JsonSubject(
+                    code = "MV$subjectIndex",
+                    name = "MultiVariant $subjectIndex",
+                    labVariants = labVariants,
+                )
+            }
+        val selected = multiVariantSubjects.map { SelectedSubject(it, "1º A") }.toSet()
+        val parser = JsonScheduleParser()
+        val viewModel =
+            ImportViewModel(
+                repository = mockRepository,
+                parser = parser,
+                context = null,
+                settingsRepository = fakeSettingsRepository,
+                defaultDispatcher = testDispatcher,
+            )
+
+        // Cooperative cancellation returns ConflictStatus.None immediately.
+        assertEquals(
+            ConflictStatus.None,
+            viewModel.calculateConflictStatus(selected, emptyList()) { true },
+        )
+
+        // Build equivalent SubjectWithSlots for direct 1,000-solution baseline comparison.
+        var slotId = 1L
+        val subjectsWithSlots = selected.mapIndexed { index, selectedSubject ->
+            val jsonSubject = selectedSubject.subject
+            val semester = jsonSubject.semester ?: 1
+            val subjectId = (jsonSubject.code + semester).hashCode().toLong()
+            val subject =
+                com.marcoslorcar.clementime.data.Subject(
+                    id = subjectId,
+                    code = jsonSubject.code,
+                    name = jsonSubject.name,
+                    color = index,
+                    isActive = true,
+                    semester = semester,
+                )
+            val slots = with(parser) { jsonSubject.toClassSlots(subjectId) { slotId++ } }
+            com.marcoslorcar.clementime.data.SubjectWithSlots(subject, slots)
+        }
+
+        // Warmup
+        repeat(3) {
+            viewModel.calculateConflictStatus(selected, emptyList())
+            com.marcoslorcar.clementime.utils.ConflictSolver.findSolutions(
+                subjects = subjectsWithSlots,
+                maxSolutions = com.marcoslorcar.clementime.utils.ConflictSolver.DEFAULT_MAX_SOLUTIONS,
+            )
+        }
+
+        val importTimesNs = LongArray(7)
+        val full1000TimesNs = LongArray(7)
+        var importStatus: ConflictStatus = ConflictStatus.None
+        for (i in importTimesNs.indices) {
+            val startImport = System.nanoTime()
+            importStatus = viewModel.calculateConflictStatus(selected, emptyList())
+            importTimesNs[i] = System.nanoTime() - startImport
+
+            val startFull = System.nanoTime()
+            val fullSolutions =
+                com.marcoslorcar.clementime.utils.ConflictSolver.findSolutions(
+                    subjects = subjectsWithSlots,
+                    maxSolutions = com.marcoslorcar.clementime.utils.ConflictSolver.DEFAULT_MAX_SOLUTIONS,
+                )
+            full1000TimesNs[i] = System.nanoTime() - startFull
+            assertEquals(1000, fullSolutions.size)
+            assertEquals(0, fullSolutions.first().overlapsCount)
+        }
+
+        assertEquals(ConflictStatus.Valid, importStatus)
+        importTimesNs.sort()
+        full1000TimesNs.sort()
+        val medianImportMs = importTimesNs[importTimesNs.size / 2] / 1_000_000.0
+        val medianFull1000Ms = full1000TimesNs[full1000TimesNs.size / 2] / 1_000_000.0
+        println(
+            "IMPORT_SOLVER_REGRESSION medianImport=%.3f ms, medianFull1000=%.3f ms"
+                .format(java.util.Locale.US, medianImportMs, medianFull1000Ms)
+        )
+        assertTrue(
+            "Expected ImportViewModel.calculateConflictStatus ($medianImportMs ms) to be much faster than 1000-solution solve ($medianFull1000Ms ms)",
+            medianImportMs * 3.0 < medianFull1000Ms,
+        )
+    }
+
+    @Test
     fun parseCustomScheduleFile_readsOnIoDispatcherAndParsesOnDefaultDispatcher() {
         val tempFile = Files.createTempFile("clementime_custom_import", ".json").toFile()
         val mainDispatcher = newNamedSingleThreadDispatcher("test-main-import")
