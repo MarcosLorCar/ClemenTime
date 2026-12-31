@@ -8,6 +8,7 @@ import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.utils.DAY_END_TIME
 import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.worker.FcmTopicManager
+import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -340,5 +341,123 @@ class SettingsRepositoryTest {
             assertEquals(DAY_END_TIME.hour, repository.dayEndHourFlow.first())
             assertEquals(DAY_END_TIME.minute, repository.dayEndMinuteFlow.first())
         }
+    }
+
+    @Test
+    fun semesterBatchHelpers_commitAllFlagsInSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        repository.setWasSemesterAutoChanged(true)
+        val afterSeed = store.updateCount
+
+        repository.selectSemesterManually(3)
+        assertEquals(1, store.updateCount - afterSeed)
+        assertEquals(3, repository.currentSemesterFlow.first())
+        assertTrue(repository.hasManuallyChangedSemesterFlow.first())
+        assertFalse(repository.wasSemesterAutoChangedFlow.first())
+
+        repository.setHasManuallyChangedSemester(false)
+        repository.setWasSemesterAutoChanged(true)
+        val beforeMark = store.updateCount
+
+        repository.markSemesterManuallyChanged()
+        assertEquals(1, store.updateCount - beforeMark)
+        assertEquals(3, repository.currentSemesterFlow.first())
+        assertTrue(repository.hasManuallyChangedSemesterFlow.first())
+        assertFalse(repository.wasSemesterAutoChangedFlow.first())
+    }
+
+    @Test
+    fun fitScheduleDayBounds_batchesWritesAndSkipsUnchangedOrInvalid() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+
+        // Default bounds already match DAY_START_TIME..DAY_END_TIME -> 0 writes.
+        repository.fitScheduleDayBounds(DAY_START_TIME, DAY_END_TIME)
+        assertEquals(0, store.updateCount)
+
+        // Invalid range (latest <= earliest) -> 0 writes.
+        repository.fitScheduleDayBounds(LocalTime.of(12, 0), LocalTime.of(12, 0))
+        repository.fitScheduleDayBounds(LocalTime.of(14, 0), LocalTime.of(10, 0))
+        assertEquals(0, store.updateCount)
+
+        // Changing both start and end writes all four keys in 1 edit.
+        repository.fitScheduleDayBounds(LocalTime.of(8, 15), LocalTime.of(20, 45))
+        assertEquals(1, store.updateCount)
+        assertEquals(8, repository.dayStartHourFlow.first())
+        assertEquals(15, repository.dayStartMinuteFlow.first())
+        assertEquals(20, repository.dayEndHourFlow.first())
+        assertEquals(45, repository.dayEndMinuteFlow.first())
+
+        // Repeating the same bounds performs 0 writes.
+        repository.fitScheduleDayBounds(LocalTime.of(8, 15), LocalTime.of(20, 45))
+        assertEquals(1, store.updateCount)
+    }
+
+    @Test
+    fun setSelectedFaculty_withResetScheduleHashes_clearsHashesAndLinksFacultyInSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        repository.setSelectedFaculty("uclm", "esi")
+        repository.setLastKnownScheduleHash(1, "old-sched-1")
+        repository.setLastNotifiedScheduleHash(1, "old-notified-1")
+        repository.setLastRemoteSubjectHashes(1, mapOf("SO" to "old-sub-1"))
+        repository.setLastKnownExamsHash("old-exam-hash")
+        val beforeSwitch = store.updateCount
+
+        repository.setSelectedFaculty(
+            universityId = "uclm",
+            facultyId = "esii",
+            universityName = "UCLM",
+            facultyName = "ESII",
+            fcmTopicPrefix = "uclm_esii",
+            resetScheduleHashes = true,
+        )
+
+        assertEquals(1, store.updateCount - beforeSwitch)
+        assertEquals("uclm", repository.selectedUniversityIdFlow.first())
+        assertEquals("esii", repository.selectedFacultyIdFlow.first())
+        assertEquals("UCLM", repository.selectedUniversityNameFlow.first())
+        assertEquals("ESII", repository.selectedFacultyNameFlow.first())
+        assertEquals("uclm_esii", repository.selectedFcmTopicPrefixFlow.first())
+        assertEquals("", repository.getLastKnownScheduleHashFlow(1).first())
+        assertEquals("", repository.getLastNotifiedScheduleHashFlow(1).first())
+        assertTrue(repository.getLastRemoteSubjectHashesFlow(1).first().isEmpty())
+        assertEquals("", repository.getLastKnownExamsHash())
+    }
+
+    @Test
+    fun commitImportSettings_appliesPeriodConfigBeforeSemesterAndPersistsAllInSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        repository.setLastRemoteSubjectHashes(3, mapOf("EXISTING" to "keep"))
+        val beforeCommit = store.updateCount
+
+        repository.commitImportSettings(
+            periodConfig = PeriodConfig(PeriodType.TRIMESTERS, 3),
+            currentSemester = 3,
+            wasSemesterAutoChanged = true,
+            scheduleHashesBySemester = mapOf(3 to "hash-3t", 4 to "   "),
+            subjectHashesBySemester = mapOf(3 to mapOf("SO" to "sub-hash-3"), 4 to emptyMap()),
+        )
+
+        assertEquals(1, store.updateCount - beforeCommit)
+        assertEquals(PeriodConfig(PeriodType.TRIMESTERS, 3), repository.periodConfigFlow.first())
+        assertEquals(3, repository.currentSemesterFlow.first())
+        assertTrue(repository.wasSemesterAutoChangedFlow.first())
+        assertEquals("hash-3t", repository.getLastKnownScheduleHashFlow(3).first())
+        assertEquals("", repository.getLastKnownScheduleHashFlow(4).first())
+        assertEquals(
+            mapOf("EXISTING" to "keep", "SO" to "sub-hash-3"),
+            repository.getLastRemoteSubjectHashesFlow(3).first(),
+        )
+
+        // No-op commit skips editPreferences completely.
+        val beforeNoOp = store.updateCount
+        repository.commitImportSettings(
+            scheduleHashesBySemester = mapOf(1 to "   "),
+            subjectHashesBySemester = mapOf(1 to emptyMap()),
+        )
+        assertEquals(0, store.updateCount - beforeNoOp)
     }
 }

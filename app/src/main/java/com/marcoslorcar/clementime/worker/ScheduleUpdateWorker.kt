@@ -459,8 +459,10 @@ constructor(
             // The published schedule changed, but not for any subject this user follows
             // (or only for subjects whose upstream schedule didn't change since manual edits).
             if (diffs.isEmpty() && remoteHash.isNotBlank()) {
-                settingsRepository.setLastKnownScheduleHash(semester, remoteHash)
-                settingsRepository.setLastRemoteSubjectHashes(semester, currentSubjectHashes)
+                settingsRepository.saveRemoteImportHashes(
+                    scheduleHashesBySemester = mapOf(semester to remoteHash),
+                    subjectHashesBySemester = mapOf(semester to currentSubjectHashes),
+                )
                 if (context != null) {
                     importRepository.cacheDownloadedSchedule(
                         context = context,

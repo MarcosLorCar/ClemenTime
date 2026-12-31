@@ -6,6 +6,7 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import java.time.LocalDate
 import java.time.LocalTime
@@ -697,5 +698,42 @@ class SubjectsViewModelTest {
         viewModel.onEvent(SubjectsUiEvent.ToggleSelectedSubjectsActive)
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(true, fakeDao.bulkUpdatedActiveStatus[listOf(21L, 22L)])
+    }
+
+    @Test
+    fun semesterChangedAndToggleSemesterSwitcher_batchPreferenceWritesIntoSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        fakeSettingsRepository =
+            SettingsRepository(store).apply {
+                setCurrentSemester(1)
+                setHasManuallyChangedSemester(false)
+                setWasSemesterAutoChanged(true)
+            }
+        val viewModel = createViewModel()
+        testDispatcher.scheduler.advanceUntilIdle()
+        val afterSeed = store.updateCount
+
+        viewModel.onEvent(SubjectsUiEvent.ToggleSemesterSwitcher)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, store.updateCount - afterSeed)
+        assertTrue(fakeSettingsRepository.hasManuallyChangedSemesterFlow.first())
+        assertFalse(fakeSettingsRepository.wasSemesterAutoChangedFlow.first())
+
+        // Closing the switcher performs 0 writes.
+        val afterOpen = store.updateCount
+        viewModel.onEvent(SubjectsUiEvent.ToggleSemesterSwitcher)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(0, store.updateCount - afterOpen)
+
+        // Switching semester performs 1 write for currentSemester + manual flags.
+        fakeSettingsRepository.setHasManuallyChangedSemester(false)
+        fakeSettingsRepository.setWasSemesterAutoChanged(true)
+        val beforeChange = store.updateCount
+        viewModel.onEvent(SubjectsUiEvent.SemesterChanged(2))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, store.updateCount - beforeChange)
+        assertEquals(2, fakeSettingsRepository.currentSemesterFlow.first())
+        assertTrue(fakeSettingsRepository.hasManuallyChangedSemesterFlow.first())
+        assertFalse(fakeSettingsRepository.wasSemesterAutoChangedFlow.first())
     }
 }

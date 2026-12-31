@@ -5,7 +5,6 @@ import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.SettingsRepository
 import java.time.LocalTime
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 
 internal data class ScheduleDisplaySettings(
     val scrollableTabs: Boolean,
@@ -58,13 +57,5 @@ internal suspend fun SettingsRepository.fitScheduleHoursToBounds(bounds: ActiveS
     val earliest = bounds?.earliestStart ?: return
     val latest = bounds.latestEnd ?: return
     if (!latest.isAfter(earliest)) return
-
-    val currentStart = LocalTime.of(dayStartHourFlow.first(), dayStartMinuteFlow.first())
-    val currentEnd = LocalTime.of(dayEndHourFlow.first(), dayEndMinuteFlow.first())
-    if (earliest != currentStart) {
-        setDayStartTime(earliest.hour, earliest.minute)
-    }
-    if (latest != currentEnd) {
-        setDayEndTime(latest.hour, latest.minute)
-    }
+    fitScheduleDayBounds(earliest, latest)
 }

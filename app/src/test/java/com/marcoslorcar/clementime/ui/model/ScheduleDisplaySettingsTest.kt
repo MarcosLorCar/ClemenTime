@@ -192,7 +192,7 @@ class ScheduleDisplaySettingsTest {
         assertEquals(30, settings.dayStartMinuteFlow.first())
         assertEquals(20, settings.dayEndHourFlow.first())
         assertEquals(15, settings.dayEndMinuteFlow.first())
-        assertEquals(2, store.writeCalls)
+        assertEquals(1, store.writeCalls)
 
         val emptyBounds = FakeScheduleDao().getActiveVisibleSlotTimeBounds()
         assertNull(emptyBounds?.earliestStart)

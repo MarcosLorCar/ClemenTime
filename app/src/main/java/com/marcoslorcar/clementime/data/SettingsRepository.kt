@@ -14,6 +14,7 @@ import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import com.marcoslorcar.clementime.utils.DAY_END_TIME
 import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -262,15 +263,30 @@ open class SettingsRepository private constructor(private val settingsStore: () 
 
     open suspend fun setCurrentSemester(semester: Int) = writePreference(currentSemesterKey, semester)
 
+    suspend fun selectSemesterManually(semester: Int) = editPreferences { preferences ->
+        preferences[currentSemesterKey] = semester
+        preferences[hasManuallyChangedSemesterKey] = true
+        preferences[wasSemesterAutoChangedKey] = false
+    }
+
+    suspend fun markSemesterManuallyChanged() = editPreferences { preferences ->
+        preferences[hasManuallyChangedSemesterKey] = true
+        preferences[wasSemesterAutoChangedKey] = false
+    }
+
     open suspend fun setPeriodConfig(config: PeriodConfig) {
         val normalized = PeriodConfig.normalized(config.type, config.count)
         editPreferences { preferences ->
-            preferences[periodTypeKey] = normalized.type.name
-            preferences[periodCountKey] = normalized.count
-            val current = preferences[currentSemesterKey] ?: 1
-            if (current > normalized.count || current < PeriodConfig.MIN_PERIOD_COUNT) {
-                preferences[currentSemesterKey] = current.coerceIn(PeriodConfig.MIN_PERIOD_COUNT, normalized.count)
-            }
+            applyPeriodConfig(preferences, normalized)
+        }
+    }
+
+    private fun applyPeriodConfig(preferences: MutablePreferences, normalized: PeriodConfig) {
+        preferences[periodTypeKey] = normalized.type.name
+        preferences[periodCountKey] = normalized.count
+        val current = preferences[currentSemesterKey] ?: 1
+        if (current > normalized.count || current < PeriodConfig.MIN_PERIOD_COUNT) {
+            preferences[currentSemesterKey] = current.coerceIn(PeriodConfig.MIN_PERIOD_COUNT, normalized.count)
         }
     }
 
@@ -290,16 +306,51 @@ open class SettingsRepository private constructor(private val settingsStore: () 
         preferences[dayEndMinuteKey] = minute
     }
 
+    suspend fun fitScheduleDayBounds(earliest: LocalTime, latest: LocalTime) {
+        if (!latest.isAfter(earliest)) return
+        val (currentStart, currentEnd) =
+            readPreference(DAY_START_TIME to DAY_END_TIME) { preferences ->
+                    val start =
+                        LocalTime.of(
+                            preferences[dayStartHourKey] ?: DAY_START_TIME.hour,
+                            preferences[dayStartMinuteKey] ?: DAY_START_TIME.minute,
+                        )
+                    val end =
+                        LocalTime.of(
+                            preferences[dayEndHourKey] ?: DAY_END_TIME.hour,
+                            preferences[dayEndMinuteKey] ?: DAY_END_TIME.minute,
+                        )
+                    start to end
+                }
+                .first()
+        if (earliest == currentStart && latest == currentEnd) return
+
+        editPreferences { preferences ->
+            if (earliest != currentStart) {
+                preferences[dayStartHourKey] = earliest.hour
+                preferences[dayStartMinuteKey] = earliest.minute
+            }
+            if (latest != currentEnd) {
+                preferences[dayEndHourKey] = latest.hour
+                preferences[dayEndMinuteKey] = latest.minute
+            }
+        }
+    }
+
     open suspend fun resetScheduleHashes() = examSyncMutex.withLock {
         editPreferences { preferences ->
-            for (semester in PeriodConfig.MIN_PERIOD_COUNT..PeriodConfig.MAX_PERIOD_COUNT) {
-                preferences.remove(lastKnownScheduleHashKey(semester))
-                preferences.remove(lastNotifiedScheduleHashKey(semester))
-                preferences.remove(lastRemoteSubjectHashesKey(semester))
-            }
-            preferences.remove(lastKnownExamsHashKey)
-            preferences.remove(examsImportNeedsSyncKey)
+            clearScheduleAndExamHashes(preferences)
         }
+    }
+
+    private fun clearScheduleAndExamHashes(preferences: MutablePreferences) {
+        for (semester in PeriodConfig.MIN_PERIOD_COUNT..PeriodConfig.MAX_PERIOD_COUNT) {
+            preferences.remove(lastKnownScheduleHashKey(semester))
+            preferences.remove(lastNotifiedScheduleHashKey(semester))
+            preferences.remove(lastRemoteSubjectHashesKey(semester))
+        }
+        preferences.remove(lastKnownExamsHashKey)
+        preferences.remove(examsImportNeedsSyncKey)
     }
 
     suspend fun resetOnboardingAndTooltips() = editPreferences { preferences ->
@@ -429,10 +480,14 @@ open class SettingsRepository private constructor(private val settingsStore: () 
         universityName: String? = null,
         facultyName: String? = null,
         fcmTopicPrefix: String? = null,
+        resetScheduleHashes: Boolean = false,
     ) = examSyncMutex.withLock {
         val faculty = RemoteImportFaculty(universityId.trim(), facultyId.trim())
         val imported = pendingExamImport
         editPreferences { preferences ->
+            if (resetScheduleHashes) {
+                clearScheduleAndExamHashes(preferences)
+            }
             updateFacultyPreferences(preferences, faculty, universityName, facultyName, fcmTopicPrefix)
             if (faculty.facultyId.isNotBlank() && imported != null && imported.first.matches(faculty)) {
                 val hash = imported.second
@@ -538,6 +593,39 @@ open class SettingsRepository private constructor(private val settingsStore: () 
         if (validScheduleHashes.isEmpty() && validSubjectHashes.isEmpty()) return
 
         editPreferences { preferences ->
+            validScheduleHashes.forEach { (semester, hash) ->
+                preferences[lastKnownScheduleHashKey(semester)] = hash
+            }
+            validSubjectHashes.forEach { (semester, hashes) ->
+                mergeRemoteSubjectHashes(preferences, semester, hashes)
+            }
+        }
+    }
+
+    open suspend fun commitImportSettings(
+        periodConfig: PeriodConfig? = null,
+        currentSemester: Int? = null,
+        wasSemesterAutoChanged: Boolean? = null,
+        scheduleHashesBySemester: Map<Int, String> = emptyMap(),
+        subjectHashesBySemester: Map<Int, Map<String, String>> = emptyMap(),
+    ) {
+        val validScheduleHashes = scheduleHashesBySemester.filterValues { it.isNotBlank() }
+        val validSubjectHashes = subjectHashesBySemester.filterValues { it.isNotEmpty() }
+        val hasScalarUpdates = periodConfig != null || currentSemester != null || wasSemesterAutoChanged != null
+        val hasHashUpdates = validScheduleHashes.isNotEmpty() || validSubjectHashes.isNotEmpty()
+        if (!hasScalarUpdates && !hasHashUpdates) return
+
+        val normalizedPeriodConfig = periodConfig?.let { PeriodConfig.normalized(it.type, it.count) }
+        editPreferences { preferences ->
+            if (normalizedPeriodConfig != null) {
+                applyPeriodConfig(preferences, normalizedPeriodConfig)
+            }
+            if (currentSemester != null) {
+                preferences[currentSemesterKey] = currentSemester
+            }
+            if (wasSemesterAutoChanged != null) {
+                preferences[wasSemesterAutoChangedKey] = wasSemesterAutoChanged
+            }
             validScheduleHashes.forEach { (semester, hash) ->
                 preferences[lastKnownScheduleHashKey(semester)] = hash
             }
