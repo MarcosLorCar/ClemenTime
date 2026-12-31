@@ -3,6 +3,7 @@ package com.marcoslorcar.clementime.ui.widget
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,8 +25,25 @@ import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+
+private const val TAG = "ScheduleWidget"
+
+@Suppress("TooGenericExceptionCaught")
+internal suspend fun loadInitialScheduleWidgetData(
+    dataFlow: Flow<ScheduleWidgetData>,
+    onFailure: (Exception) -> Unit = { Log.w(TAG, "Failed to load initial widget data", it) },
+): ScheduleWidgetData? =
+    try {
+        dataFlow.first()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        onFailure(e)
+        null
+    }
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -39,7 +57,6 @@ class ScheduleWidget : GlanceAppWidget() {
 
     override val stateDefinition: GlanceStateDefinition<*> = PreferencesGlanceStateDefinition
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val entryPoint =
             try {
@@ -50,6 +67,13 @@ class ScheduleWidget : GlanceAppWidget() {
             } catch (_: Throwable) {
                 null
             }
+        val widgetDataFlow = entryPoint?.let {
+            observeScheduleWidgetData(
+                scheduleDao = it.scheduleDao(),
+                settingsRepository = it.settingsRepository(),
+            )
+        }
+        val initialData = widgetDataFlow?.let { loadInitialScheduleWidgetData(it) }
 
         provideContent {
             val prefs = currentState<Preferences>()
@@ -61,44 +85,6 @@ class ScheduleWidget : GlanceAppWidget() {
                     lastNavigatedDate = prefs[NAVIGATED_DATE_KEY],
                     todayDate = todayStr,
                 )
-
-            val subjectsWithSlots by
-                remember(entryPoint) {
-                        entryPoint?.settingsRepository()?.currentSemesterFlow?.flatMapLatest { semester ->
-                            entryPoint.scheduleDao().getActiveSubjectsWithSlotsBySemester(semester)
-                        } ?: kotlinx.coroutines.flow.flowOf(null)
-                    }
-                    .collectAsState(initial = null)
-
-            val themeMode by
-                remember(entryPoint) {
-                        entryPoint?.settingsRepository()?.themeFlow ?: kotlinx.coroutines.flow.flowOf("system")
-                    }
-                    .collectAsState(initial = "system")
-
-            val selectedTheme by
-                remember(entryPoint) {
-                        entryPoint?.settingsRepository()?.selectedThemeFlow
-                            ?: kotlinx.coroutines.flow.flowOf("clementine")
-                    }
-                    .collectAsState(initial = "clementine")
-
-            val highContrast by
-                remember(entryPoint) {
-                        entryPoint?.settingsRepository()?.highContrastFlow ?: kotlinx.coroutines.flow.flowOf(false)
-                    }
-                    .collectAsState(initial = false)
-
-            val isDarkTheme =
-                when (themeMode) {
-                    "light" -> false
-                    "dark" -> true
-                    else -> {
-                        (context.resources.configuration.uiMode and
-                            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-                            android.content.res.Configuration.UI_MODE_NIGHT_YES
-                    }
-                }
 
             val launchAppAction =
                 remember(context) {
@@ -113,21 +99,29 @@ class ScheduleWidget : GlanceAppWidget() {
                 }
 
             GlanceTheme {
-                if (entryPoint == null) {
+                if (widgetDataFlow == null || initialData == null) {
                     WidgetErrorState()
                 } else {
-                    when (val data = subjectsWithSlots) {
-                        null -> WidgetLoadingState()
-                        else ->
-                            ScheduleWidgetContent(
-                                dayOffset = dayOffset,
-                                subjectsWithSlots = data,
-                                highContrast = highContrast,
-                                isDarkTheme = isDarkTheme,
-                                selectedTheme = selectedTheme,
-                                launchAppAction = launchAppAction,
-                            )
-                    }
+                    val widgetData by widgetDataFlow.collectAsState(initial = initialData)
+                    val isDarkTheme =
+                        when (widgetData.themeMode) {
+                            "light" -> false
+                            "dark" -> true
+                            else -> {
+                                (context.resources.configuration.uiMode and
+                                    android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                                    android.content.res.Configuration.UI_MODE_NIGHT_YES
+                            }
+                        }
+
+                    ScheduleWidgetContent(
+                        dayOffset = dayOffset,
+                        subjectsWithSlots = widgetData.subjectsWithSlots,
+                        highContrast = widgetData.highContrast,
+                        isDarkTheme = isDarkTheme,
+                        selectedTheme = widgetData.selectedTheme,
+                        launchAppAction = launchAppAction,
+                    )
                 }
             }
         }
