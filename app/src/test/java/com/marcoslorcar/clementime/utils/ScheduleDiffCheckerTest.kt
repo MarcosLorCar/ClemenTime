@@ -28,7 +28,7 @@ class ScheduleDiffCheckerTest {
         )
 
     @Test
-    fun `findDiffs returns empty list when schedule is unchanged`() {
+    fun `evaluateRemoteSchedule returns empty list when schedule is unchanged`() {
         val existingSlot =
             ClassSlot(
                 id = 10L,
@@ -56,17 +56,18 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(existingSubjectWithSlots),
-                remoteSlots = listOf(remoteSlot),
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(existingSubjectWithSlots),
+                    remoteSlots = listOf(remoteSlot),
+                    currentSemester = 1,
+                )
+                .diffs
 
         assertTrue(diffs.isEmpty())
     }
 
     @Test
-    fun `findDiffs detects room change`() {
+    fun `evaluateRemoteSchedule detects room change`() {
         val existingSlot =
             ClassSlot(
                 id = 10L,
@@ -94,11 +95,12 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(existingSubjectWithSlots),
-                remoteSlots = listOf(remoteSlot),
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(existingSubjectWithSlots),
+                    remoteSlots = listOf(remoteSlot),
+                    currentSemester = 1,
+                )
+                .diffs
 
         assertEquals(1, diffs.size)
         val diff = diffs.first()
@@ -111,7 +113,7 @@ class ScheduleDiffCheckerTest {
     }
 
     @Test
-    fun `findDiffs detects time change`() {
+    fun `evaluateRemoteSchedule detects time change`() {
         val existingSlot =
             ClassSlot(
                 id = 10L,
@@ -139,11 +141,12 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(existingSubjectWithSlots),
-                remoteSlots = listOf(remoteSlot),
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(existingSubjectWithSlots),
+                    remoteSlots = listOf(remoteSlot),
+                    currentSemester = 1,
+                )
+                .diffs
 
         assertEquals(1, diffs.size)
         val diff = diffs.first()
@@ -156,7 +159,7 @@ class ScheduleDiffCheckerTest {
     }
 
     @Test
-    fun `findDiffs detects added slot`() {
+    fun `evaluateRemoteSchedule detects added slot`() {
         val existingSlot =
             ClassSlot(
                 id = 10L,
@@ -193,11 +196,12 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(existingSubjectWithSlots),
-                remoteSlots = listOf(remoteSlot1, remoteSlot2),
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(existingSubjectWithSlots),
+                    remoteSlots = listOf(remoteSlot1, remoteSlot2),
+                    currentSemester = 1,
+                )
+                .diffs
 
         assertEquals(1, diffs.size)
         val diff = diffs.first()
@@ -208,7 +212,7 @@ class ScheduleDiffCheckerTest {
     }
 
     @Test
-    fun `findDiffs detects removed slot`() {
+    fun `evaluateRemoteSchedule detects removed slot`() {
         val existingSlot1 =
             ClassSlot(
                 id = 10L,
@@ -244,11 +248,12 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(existingSubjectWithSlots),
-                remoteSlots = listOf(remoteSlot),
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(existingSubjectWithSlots),
+                    remoteSlots = listOf(remoteSlot),
+                    currentSemester = 1,
+                )
+                .diffs
 
         assertEquals(1, diffs.size)
         val diff = diffs.first()
@@ -260,7 +265,7 @@ class ScheduleDiffCheckerTest {
     }
 
     @Test
-    fun `findDiffs flags removed slots as missing upstream when subject disappears in new syllabus`() {
+    fun `evaluateRemoteSchedule flags removed slots as missing upstream when subject disappears in new syllabus`() {
         val existingSlot =
             ClassSlot(
                 id = 10L,
@@ -288,11 +293,12 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(existingSubjectWithSlots),
-                remoteSlots = listOf(newSyllabusRemoteSlot),
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(existingSubjectWithSlots),
+                    remoteSlots = listOf(newSyllabusRemoteSlot),
+                    currentSemester = 1,
+                )
+                .diffs
 
         assertEquals(1, diffs.size)
         val diff = diffs.single()
@@ -303,7 +309,7 @@ class ScheduleDiffCheckerTest {
     }
 
     @Test
-    fun `findDiffs ignores manually edited subject when upstream remote slots are unchanged`() {
+    fun `evaluateRemoteSchedule ignores manually edited subject when upstream remote slots are unchanged`() {
         // Student manually moved their FunProg1 slot to Friday 12:00-13:30 in Room
         val manuallyMovedSlot =
             ClassSlot(
@@ -357,18 +363,19 @@ class ScheduleDiffCheckerTest {
                 )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(existingSubjectWithSlots),
-                remoteSlots = newRemoteSlots,
-                currentSemester = 1,
-                previousRemoteSubjectHashes = previousRemoteHashes,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(existingSubjectWithSlots),
+                    remoteSlots = newRemoteSlots,
+                    currentSemester = 1,
+                    previousRemoteSubjectHashes = previousRemoteHashes,
+                )
+                .diffs
 
         assertTrue(diffs.isEmpty())
     }
 
     @Test
-    fun `findDiffs alerts manually edited subject if upstream remote slots actually change`() {
+    fun `evaluateRemoteSchedule alerts manually edited subject if upstream remote slots actually change`() {
         val manuallyMovedSlot =
             ClassSlot(
                 id = 10L,
@@ -409,12 +416,13 @@ class ScheduleDiffCheckerTest {
         val updatedRemoteSlots = listOf(initialRemoteSlots.first().copy(aula = "A2.4"))
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(existingSubjectWithSlots),
-                remoteSlots = updatedRemoteSlots,
-                currentSemester = 1,
-                previousRemoteSubjectHashes = previousRemoteHashes,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(existingSubjectWithSlots),
+                    remoteSlots = updatedRemoteSlots,
+                    currentSemester = 1,
+                    previousRemoteSubjectHashes = previousRemoteHashes,
+                )
+                .diffs
 
         assertEquals(1, diffs.size)
         assertEquals("FunProg1", diffs.first().subjectCode)
@@ -422,7 +430,7 @@ class ScheduleDiffCheckerTest {
     }
 
     @Test
-    fun `findDiffs isolates third trimester slots from earlier periods`() {
+    fun `evaluateRemoteSchedule isolates third trimester slots from earlier periods`() {
         val term3Subject = sampleSubject.copy(id = 3L, code = "OPT3", name = "Optativa III", semester = 3)
         val existingSlot =
             ClassSlot(
@@ -461,11 +469,12 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(SubjectWithSlots(term3Subject, listOf(existingSlot))),
-                remoteSlots = remoteSlots,
-                currentSemester = 3,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(SubjectWithSlots(term3Subject, listOf(existingSlot))),
+                    remoteSlots = remoteSlots,
+                    currentSemester = 3,
+                )
+                .diffs
 
         assertEquals(1, diffs.size)
         assertEquals(DiffType.MODIFIED, diffs.first().changeType)
@@ -474,7 +483,7 @@ class ScheduleDiffCheckerTest {
     }
 
     @Test
-    fun `findDiffs populates structured snapshots and diff preview preserves theory and weekend slots`() {
+    fun `evaluateRemoteSchedule populates structured snapshots and diff preview preserves theory and weekend slots`() {
         val existingTheory =
             ClassSlot(
                 id = 40L,
@@ -516,11 +525,12 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(SubjectWithSlots(sampleSubject, listOf(existingTheory))),
-                remoteSlots = remoteSlots,
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(SubjectWithSlots(sampleSubject, listOf(existingTheory))),
+                    remoteSlots = remoteSlots,
+                    currentSemester = 1,
+                )
+                .diffs
 
         assertEquals(2, diffs.size)
         val modified = diffs.first { it.changeType == DiffType.MODIFIED }
@@ -598,7 +608,7 @@ class ScheduleDiffCheckerTest {
     }
 
     @Test
-    fun `findDiffs supports bidirectional substring group matching`() {
+    fun `evaluateRemoteSchedule supports bidirectional substring group matching`() {
         val narrow = sampleSubject.copy(id = 1L, code = "ALG", name = "Álgebra", courseGroup = "1A")
         val wide = sampleSubject.copy(id = 2L, code = "CALC", name = "Cálculo", courseGroup = "1A - 1B")
         val remoteSlots =
@@ -609,18 +619,20 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(SubjectWithSlots(narrow, emptyList()), SubjectWithSlots(wide, emptyList())),
-                remoteSlots = remoteSlots,
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects =
+                        listOf(SubjectWithSlots(narrow, emptyList()), SubjectWithSlots(wide, emptyList())),
+                    remoteSlots = remoteSlots,
+                    currentSemester = 1,
+                )
+                .diffs
 
         assertEquals(listOf("ALG", "CALC"), diffs.map { it.subjectCode })
         assertEquals(listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY), diffs.map { it.newSlot?.dayOfWeek })
     }
 
     @Test
-    fun `findDiffs falls back to asignatura when remote or subject codigo is blank`() {
+    fun `evaluateRemoteSchedule falls back to asignatura when remote or subject codigo is blank`() {
         val byName = sampleSubject.copy(id = 1L, code = "CALC1", name = "Cálculo I", courseGroup = "1A")
         val blankCode = sampleSubject.copy(id = 2L, code = "", name = "Física Aplicada", courseGroup = "1A")
         val remoteSlots =
@@ -630,19 +642,20 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects =
-                    listOf(SubjectWithSlots(byName, emptyList()), SubjectWithSlots(blankCode, emptyList())),
-                remoteSlots = remoteSlots,
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects =
+                        listOf(SubjectWithSlots(byName, emptyList()), SubjectWithSlots(blankCode, emptyList())),
+                    remoteSlots = remoteSlots,
+                    currentSemester = 1,
+                )
+                .diffs
 
         assertEquals(listOf("CALC1", "Física Aplicada"), diffs.map { it.subjectCode })
         assertEquals(listOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY), diffs.map { it.newSlot?.dayOfWeek })
     }
 
     @Test
-    fun `findDiffs filters lab slots by selectedLabGroup case-insensitively`() {
+    fun `evaluateRemoteSchedule filters lab slots by selectedLabGroup case-insensitively`() {
         val subject = sampleSubject.copy(code = "EDI", name = "Estructura de Datos", selectedLabGroup = "l1")
         val remoteSlots =
             listOf(
@@ -653,11 +666,12 @@ class ScheduleDiffCheckerTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(SubjectWithSlots(subject, emptyList())),
-                remoteSlots = remoteSlots,
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(SubjectWithSlots(subject, emptyList())),
+                    remoteSlots = remoteSlots,
+                    currentSemester = 1,
+                )
+                .diffs
 
         assertEquals(
             listOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.THURSDAY),
@@ -666,7 +680,7 @@ class ScheduleDiffCheckerTest {
     }
 
     @Test
-    fun `findDiffs prefers same day over same time and skips labs when matching theory`() {
+    fun `evaluateRemoteSchedule prefers same day over same time and skips labs when matching theory`() {
         val subject = sampleSubject.copy(code = "SO", name = "Sistemas Operativos", selectedLabGroup = null)
         val local = subject.slot(1L, DayOfWeek.MONDAY, "08:30", "10:00", "Old")
         val remote =
@@ -676,7 +690,9 @@ class ScheduleDiffCheckerTest {
                 subject.remoteSlot("1A", "Lunes", "12:00", "13:00", "Same day"),
             )
 
-        val diffs = ScheduleDiffChecker.findDiffs(listOf(SubjectWithSlots(subject, listOf(local))), remote, 1)
+        val diffs =
+            ScheduleDiffChecker.evaluateRemoteSchedule(listOf(SubjectWithSlots(subject, listOf(local))), remote, 1)
+                .diffs
 
         assertEquals("Same day", diffs.single { it.changeType == DiffType.MODIFIED }.newSlot?.classroom)
         val added = diffs.filter { it.changeType == DiffType.ADDED }
@@ -775,7 +791,6 @@ class ScheduleDiffCheckerTest {
             ),
             evaluation.currentSubjectHashes.keys,
         )
-        assertEquals(ScheduleDiffChecker.findDiffs(subjects, remoteSlots, 1, previousHashes), evaluation.diffs)
         assertEquals(
             listOf(
                 Triple("PRO1", DiffType.MODIFIED, "A2.5"),
