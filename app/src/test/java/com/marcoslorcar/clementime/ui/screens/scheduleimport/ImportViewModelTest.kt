@@ -1,5 +1,7 @@
 package com.marcoslorcar.clementime.ui.screens.scheduleimport
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import com.marcoslorcar.clementime.data.PeriodConfig
 import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.SettingsRepository
@@ -19,8 +21,10 @@ import com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.data.importing.repository.CacheMetadata
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
+import com.marcoslorcar.clementime.data.importing.repository.RemoteCacheSnapshot
 import com.marcoslorcar.clementime.data.importing.repository.withRemoteFaculty
 import com.marcoslorcar.clementime.testing.ExamFeed
+import com.marcoslorcar.clementime.testing.FakeGitHubScheduleApiService
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.QueueingDispatcher
@@ -29,15 +33,23 @@ import com.marcoslorcar.clementime.testing.catalogExam
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.ConflictStatus
+import java.io.File
+import java.io.IOException
 import java.nio.file.Files
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -47,6 +59,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import retrofit2.Response
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ImportViewModelTest {
@@ -1719,6 +1732,263 @@ class ImportViewModelTest {
         jobField.isAccessible = true
         return jobField.get(viewModel) as Job?
     }
+
+    @Test
+    fun loadLibrary_readsDataStoreOnceAndStartsCatalogFetchConcurrentlyWithLocalAndCacheReads() =
+        runTest(testDispatcher) {
+            val backingStore = InMemoryPreferences()
+            val dataStoreReads = AtomicInteger(0)
+            val countingStore =
+                object : DataStore<Preferences> by backingStore {
+                    override val data: Flow<Preferences>
+                        get() = backingStore.data.onStart { dataStoreReads.incrementAndGet() }
+                }
+            val settings = SettingsRepository(countingStore)
+            settings.setGithubRepoBaseUrl("https://example.test/schedules/dist/")
+            settings.setSelectedFaculty("uclm", "esi")
+
+            val catalogStarted = CompletableDeferred<Unit>()
+            val catalogGate = CompletableDeferred<Unit>()
+            val localFilesGate = CompletableDeferred<Unit>()
+            val cacheSnapshotGate = CompletableDeferred<Unit>()
+
+            val sampleCatalog =
+                ScheduleCatalog(
+                    universities =
+                        listOf(
+                            UniversityCatalogEntry(
+                                id = "uclm",
+                                name = "UCLM",
+                                faculties =
+                                    listOf(
+                                        FacultyCatalogEntry(
+                                            id = "esi",
+                                            name = "ESI",
+                                            terms =
+                                                listOf(
+                                                    TermCatalogEntry(
+                                                        id = "1C",
+                                                        name = "Primer Cuatrimestre",
+                                                        path = "uclm/esi/1C.json",
+                                                        hash = "hash-1c",
+                                                    )
+                                                ),
+                                        )
+                                    ),
+                            )
+                        )
+                )
+
+            val api =
+                FakeGitHubScheduleApiService(
+                    onCatalog = {
+                        catalogStarted.complete(Unit)
+                        catalogGate.await()
+                        Response.success(sampleCatalog)
+                    }
+                )
+            val repository =
+                ImportRepository(
+                    dao = FakeScheduleDao(),
+                    apiService = api,
+                    ioDispatcher = testDispatcher,
+                    defaultDispatcher = testDispatcher,
+                )
+            val viewModel =
+                ImportViewModel(
+                    repository = repository,
+                    parser = JsonScheduleParser(),
+                    context = null,
+                    settingsRepository = settings,
+                    ioDispatcher = testDispatcher,
+                    defaultDispatcher = testDispatcher,
+                )
+
+            // Let init tooltip collector subscribe first, then reset read counter for loadLibrary().
+            testDispatcher.scheduler.runCurrent()
+            dataStoreReads.set(0)
+
+            viewModel.loadLibraryInternal(
+                loadLocalFiles = {
+                    localFilesGate.await()
+                    listOf(ImportFile(id = "custom.json", title = "My Custom Schedule", fileUri = "/tmp/custom.json"))
+                },
+                loadCacheSnapshot = {
+                    cacheSnapshotGate.await()
+                    RemoteCacheSnapshot(
+                        metadata =
+                            listOf(
+                                CacheMetadata(
+                                    id = "uclm_esi_1C",
+                                    title = "Primer Cuatrimestre",
+                                    description = null,
+                                    remotePath = "https://example.test/schedules/dist/uclm/esi/1C.json",
+                                    lastUsed = 1L,
+                                    hash = "hash-1c",
+                                    universityId = "uclm",
+                                    facultyId = "esi",
+                                    termId = "1C",
+                                )
+                            ),
+                        cachedScheduleIds = setOf("uclm_esi_1C"),
+                    )
+                },
+            )
+
+            testDispatcher.scheduler.runCurrent()
+
+            // fetchRemoteCatalog() MUST start without waiting for local file listing or cache snapshot reads.
+            assertTrue(
+                "Expected fetchRemoteCatalog() to start before local/cache reads finish",
+                catalogStarted.isCompleted,
+            )
+            assertEquals("Expected loadLibrary() to perform exactly 1 DataStore read", 1, dataStoreReads.get())
+            assertTrue(viewModel.uiState.value is ImportUiState.LoadingLibrary)
+
+            catalogGate.complete(Unit)
+            localFilesGate.complete(Unit)
+            cacheSnapshotGate.complete(Unit)
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value as ImportUiState.Library
+            assertEquals(null, state.error)
+            assertEquals(2, state.files.size)
+            assertEquals(ImportSourceType.REMOTE, state.files[0].sourceType)
+            assertTrue(state.files[0].isCached)
+            assertTrue(state.files[0].isLinkedFaculty)
+            assertEquals(ImportSourceType.CUSTOM, state.files[1].sourceType)
+            assertEquals("My Custom Schedule", state.files[1].title)
+        }
+
+    @Test
+    fun loadLibrary_offlineFallback_preservesCachedRemoteAndLocalFilesOrderAndMessage() =
+        runTest(testDispatcher) {
+            val settings = inMemorySettingsRepository {
+                setGithubRepoBaseUrl("https://example.test/schedules/dist/")
+                setSelectedFaculty("uclm", "esi")
+            }
+            val api = FakeGitHubScheduleApiService(onCatalog = { throw IOException("offline") })
+            val repository =
+                ImportRepository(
+                    dao = FakeScheduleDao(),
+                    apiService = api,
+                    ioDispatcher = testDispatcher,
+                    defaultDispatcher = testDispatcher,
+                )
+            val viewModel =
+                ImportViewModel(
+                    repository = repository,
+                    parser = JsonScheduleParser(),
+                    context = null,
+                    settingsRepository = settings,
+                    ioDispatcher = testDispatcher,
+                    defaultDispatcher = testDispatcher,
+                )
+
+            viewModel.loadLibraryInternal(
+                loadLocalFiles = {
+                    listOf(ImportFile(id = "local.json", title = "Local Custom", fileUri = "/tmp/local.json"))
+                },
+                loadCacheSnapshot = {
+                    RemoteCacheSnapshot(
+                        metadata =
+                            listOf(
+                                CacheMetadata(
+                                    id = "uclm_esi_1C",
+                                    title = "Cached 1C",
+                                    description = null,
+                                    remotePath = "https://example.test/1C.json",
+                                    lastUsed = 1L,
+                                    hash = "h1",
+                                    universityId = "uclm",
+                                    facultyId = "esi",
+                                    termId = "1C",
+                                )
+                            ),
+                        cachedScheduleIds = setOf("uclm_esi_1C"),
+                    )
+                },
+                offlineCachedMessage = { "Offline: showing cached schedules" },
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.uiState.value as ImportUiState.Library
+            assertEquals("Offline: showing cached schedules", state.error)
+            assertEquals(listOf("uclm_esi_1C", "local.json"), state.files.map { it.id })
+            assertTrue(state.files.first().isOfflineFallback)
+        }
+
+    @Test
+    fun benchmark_parallelLoadLibraryWithCachedMetadata_overlapsNetworkLatencyWithLocalIo() =
+        runTest(testDispatcher) {
+            val distDir =
+                listOf(File("schedules/dist"), File("../schedules/dist")).firstOrNull { it.isDirectory }
+                    ?: error("Could not locate schedules/dist from ${File(".").absolutePath}")
+            val sourceFiles =
+                listOf(
+                    File(distDir, "1C.json"),
+                    File(distDir, "2C.json"),
+                    File(distDir, "uclm/esii/1C.json"),
+                    File(distDir, "uclm/esii/2C.json"),
+                )
+            val importsDir = Files.createTempDirectory("clementime_vm_benchmark_imports").toFile()
+            val cacheDir = Files.createTempDirectory("clementime_vm_benchmark_cache").toFile()
+            try {
+                val repository =
+                    ImportRepository(
+                        dao = FakeScheduleDao(),
+                        apiService =
+                            FakeGitHubScheduleApiService(
+                                onCatalog = {
+                                    delay(150L)
+                                    Response.success(ScheduleCatalog())
+                                }
+                            ),
+                        ioDispatcher = testDispatcher,
+                        defaultDispatcher = testDispatcher,
+                    )
+
+                // Seed 6 real 70-100 KB custom schedule files and warm up the metadata index.
+                for (i in 0 until 6) {
+                    val src = sourceFiles[i % sourceFiles.size]
+                    File(importsDir, "custom_$i.json").writeText(src.readText())
+                }
+                assertEquals(6, repository.customImportStore.listAvailableImportFilesInDir(importsDir).size)
+
+                val viewModel =
+                    ImportViewModel(
+                        repository = repository,
+                        parser = JsonScheduleParser(),
+                        context = null,
+                        settingsRepository = fakeSettingsRepository,
+                        ioDispatcher = testDispatcher,
+                        defaultDispatcher = testDispatcher,
+                    )
+
+                // Simulate 100ms local disk latency + 60ms cache disk latency overlapping with 150ms network latency.
+                // Sequential baseline would take 100 + 60 + 150 = 310ms; parallel load should complete in max = 150ms.
+                val startVirtualMs = currentTime
+                viewModel.loadLibraryInternal(
+                    loadLocalFiles = {
+                        delay(100L)
+                        repository.customImportStore.listAvailableImportFilesInDir(importsDir)
+                    },
+                    loadCacheSnapshot = {
+                        delay(60L)
+                        repository.remoteCache.readCacheSnapshotInDir(cacheDir)
+                    },
+                )
+                advanceUntilIdle()
+                val elapsedVirtualMs = currentTime - startVirtualMs
+
+                val state = viewModel.uiState.value as ImportUiState.Library
+                assertEquals(6, state.files.size)
+                assertEquals(150L, elapsedVirtualMs)
+            } finally {
+                importsDir.deleteRecursively()
+                cacheDir.deleteRecursively()
+            }
+        }
 }
 
 private suspend fun recordingSettingsForImport(

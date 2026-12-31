@@ -34,6 +34,11 @@ data class CacheMetadata(
 
 @Serializable data class RemoteCacheList(val entries: List<CacheMetadata> = emptyList())
 
+data class RemoteCacheSnapshot(
+    val metadata: List<CacheMetadata> = emptyList(),
+    val cachedScheduleIds: Set<String> = emptySet(),
+)
+
 internal class RemoteScheduleCache(
     private val json: Json,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
@@ -63,6 +68,22 @@ internal class RemoteScheduleCache(
         }
         return dir
     }
+
+    suspend fun readCacheSnapshot(context: Context): RemoteCacheSnapshot =
+        withContext(ioDispatcher) {
+            readCacheSnapshotInDirSync(getCacheDirSync(context))
+        }
+
+    internal suspend fun readCacheSnapshotInDir(cacheDir: File): RemoteCacheSnapshot =
+        withContext(ioDispatcher) {
+            readCacheSnapshotInDirSync(cacheDir)
+        }
+
+    private fun readCacheSnapshotInDirSync(cacheDir: File): RemoteCacheSnapshot =
+        RemoteCacheSnapshot(
+            metadata = readCacheMetadataInDirSync(cacheDir),
+            cachedScheduleIds = getCachedScheduleIdsInDirSync(cacheDir),
+        )
 
     suspend fun getCachedScheduleIds(context: Context): Set<String> =
         withContext(ioDispatcher) {

@@ -278,4 +278,41 @@ class RemoteScheduleCacheTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun readCacheSnapshotInDir_returnsMetadataAndIdsInSingleIoDispatch() = runTest {
+        val tempDir = Files.createTempDirectory("clementime_cache_snapshot_test").toFile()
+        val ioDelegate = newNamedSingleThreadDispatcher("test-io-snapshot")
+        val ioTracker = TrackingDispatcher(ioDelegate)
+        try {
+            val cache = RemoteScheduleCache(Json, ioTracker)
+            val sampleJson =
+                """[{"cuatrimestre":"1C","dia":"Lunes","hora_inicio":"09:00","hora_fin":"10:00",""" +
+                    """"asignatura":"Sub","codigo":"S1","tipo":"teoría","grupo":"1A"}]"""
+
+            cache.cacheRemoteSlotsInDir(
+                cacheDir = tempDir,
+                fileId = "uclm_esi_1C",
+                title = "1C",
+                description = "First",
+                remotePath = "https://example.com/1C.json",
+                rawJson = sampleJson,
+                universityId = "uclm",
+                facultyId = "esi",
+                termId = "1C",
+            )
+
+            val dispatchesBefore = ioTracker.dispatchCount.get()
+            val snapshot = cache.readCacheSnapshotInDir(tempDir)
+            val dispatchesDelta = ioTracker.dispatchCount.get() - dispatchesBefore
+
+            assertEquals(1, dispatchesDelta)
+            assertEquals(1, snapshot.metadata.size)
+            assertEquals("uclm_esi_1C", snapshot.metadata.single().id)
+            assertEquals(setOf("uclm_esi_1C"), snapshot.cachedScheduleIds)
+        } finally {
+            ioDelegate.close()
+            tempDir.deleteRecursively()
+        }
+    }
 }

@@ -28,6 +28,12 @@ import kotlinx.serialization.json.Json
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+data class ImportLibraryPreferences(
+    val githubRepoBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
+    val selectedUniversityId: String = "",
+    val selectedFacultyId: String = "",
+)
+
 @Singleton
 open class SettingsRepository private constructor(private val settingsStore: () -> DataStore<Preferences>?) {
     @Inject constructor(@ApplicationContext context: Context?) : this({ context?.dataStore })
@@ -374,6 +380,35 @@ open class SettingsRepository private constructor(private val settingsStore: () 
                     legacyHash2 = preferences[lastKnownScheduleHashKey(2)],
                 )
             }
+
+    @Suppress("TooGenericExceptionCaught")
+    suspend fun readImportLibraryPreferences(): ImportLibraryPreferences {
+        val default = ImportLibraryPreferences()
+        return try {
+            val preferences = settingsStore()?.data?.first() ?: return default
+            val legacyHash1 = preferences[lastKnownScheduleHashKey(1)]
+            val legacyHash2 = preferences[lastKnownScheduleHashKey(2)]
+            ImportLibraryPreferences(
+                githubRepoBaseUrl = preferences[githubRepoBaseUrlKey] ?: DEFAULT_GITHUB_REPO_BASE_URL,
+                selectedUniversityId =
+                    resolveSelectedUniversityId(
+                        storedUniversityId = preferences[selectedUniversityIdKey],
+                        legacyHash1 = legacyHash1,
+                        legacyHash2 = legacyHash2,
+                    ),
+                selectedFacultyId =
+                    resolveSelectedFacultyId(
+                        storedFacultyId = preferences[selectedFacultyIdKey],
+                        legacyHash1 = legacyHash1,
+                        legacyHash2 = legacyHash2,
+                    ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            default
+        }
+    }
 
     val selectedUniversityNameFlow: Flow<String>
         get() =

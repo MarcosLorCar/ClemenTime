@@ -22,6 +22,7 @@ import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.data.importing.repository.CacheMetadata
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
+import com.marcoslorcar.clementime.data.importing.repository.RemoteCacheSnapshot
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.ConflictDetail
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.ConflictStatus
 import com.marcoslorcar.clementime.ui.screens.scheduleimport.model.TheoryOverlap
@@ -37,6 +38,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,24 +146,43 @@ internal constructor(
         }
 
     fun loadLibrary(context: Context) {
+        loadLibraryInternal(
+            loadLocalFiles = { repository.listAvailableImportFiles(context) },
+            loadCacheSnapshot = { repository.remoteCache.readCacheSnapshot(context) },
+            offlineCachedMessage = { context.getString(R.string.import_offline_cached_schedules) },
+            onlineUnreachableMessage = { context.getString(R.string.import_library_online_unreachable) },
+            loadErrorMessage = { message -> context.getString(R.string.import_error_load_library, message) },
+        )
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    internal fun loadLibraryInternal(
+        loadLocalFiles: suspend () -> List<ImportFile>,
+        loadCacheSnapshot: suspend () -> RemoteCacheSnapshot,
+        offlineCachedMessage: () -> String = { "offline_cached" },
+        onlineUnreachableMessage: () -> String = { "online_unreachable" },
+        loadErrorMessage: (String) -> String = { "error:$it" },
+    ) {
         viewModelScope.launch {
             _uiState.value = ImportUiState.LoadingLibrary
             try {
-                val localFiles = repository.listAvailableImportFiles(context)
-                val rawBaseUrl =
-                    settingsRepository.githubRepoBaseUrlFlow.firstOrDefault(
-                        SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL
-                    )
+                val prefs = settingsRepository.readImportLibraryPreferences()
+                val baseUrl = repository.normalizeGitHubUrl(prefs.githubRepoBaseUrl)
 
-                val baseUrl = repository.normalizeGitHubUrl(rawBaseUrl)
+                val (catalogResult, localFiles, cacheSnapshot) =
+                    coroutineScope {
+                        val catalogDeferred = async { repository.fetchRemoteCatalog(baseUrl) }
+                        val localFilesDeferred = async { loadLocalFiles() }
+                        val cacheSnapshotDeferred = async { loadCacheSnapshot() }
+                        Triple(
+                            catalogDeferred.await(),
+                            localFilesDeferred.await(),
+                            cacheSnapshotDeferred.await(),
+                        )
+                    }
 
-                val cacheMetadata = repository.getCachedRemoteSchedules(context)
-                val cachedScheduleIds = repository.getCachedRemoteScheduleIds(context)
-
-                val activeUniId = settingsRepository.selectedUniversityIdFlow.firstOrDefault("")
-                val activeFacId = settingsRepository.selectedFacultyIdFlow.firstOrDefault("")
-
-                val catalogResult = repository.fetchRemoteCatalog(baseUrl)
+                val activeUniId = prefs.selectedUniversityId
+                val activeFacId = prefs.selectedFacultyId
                 val activeFaculty = RemoteImportFaculty(activeUniId, activeFacId)
                 val remoteFiles =
                     catalogResult.fold(
@@ -168,16 +190,16 @@ internal constructor(
                             mapCatalogToImportFiles(
                                 effectiveBaseUrl = effectiveBaseUrl,
                                 catalog = catalog,
-                                cacheMetadata = cacheMetadata,
-                                cachedScheduleIds = cachedScheduleIds,
+                                cacheMetadata = cacheSnapshot.metadata,
+                                cachedScheduleIds = cacheSnapshot.cachedScheduleIds,
                                 activeFaculty = activeFaculty,
                                 isLegacyFallback = isLegacyFallback,
                             )
                         },
                         onFailure = { _ ->
                             mapOfflineCacheToImportFiles(
-                                cacheMetadata = cacheMetadata,
-                                cachedScheduleIds = cachedScheduleIds,
+                                cacheMetadata = cacheSnapshot.metadata,
+                                cachedScheduleIds = cacheSnapshot.cachedScheduleIds,
                                 activeUniId = activeUniId,
                                 activeFacId = activeFacId,
                             )
@@ -187,9 +209,9 @@ internal constructor(
                 val combined = remoteFiles + localFiles
                 val errorMsg =
                     if (catalogResult.isFailure && remoteFiles.isNotEmpty()) {
-                        context.getString(R.string.import_offline_cached_schedules)
+                        offlineCachedMessage()
                     } else if (catalogResult.isFailure) {
-                        context.getString(R.string.import_library_online_unreachable)
+                        onlineUnreachableMessage()
                     } else {
                         null
                     }
@@ -198,11 +220,7 @@ internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.value =
-                    ImportUiState.Library(
-                        emptyList(),
-                        context.getString(R.string.import_error_load_library, e.localizedMessage.orEmpty()),
-                    )
+                _uiState.value = ImportUiState.Library(emptyList(), loadErrorMessage(e.localizedMessage.orEmpty()))
             }
         }
     }

@@ -74,8 +74,9 @@ internal constructor(
         defaultDispatcher = Dispatchers.Default,
     )
 
-    private val remoteCache = RemoteScheduleCache(json, ioDispatcher)
+    internal val remoteCache = RemoteScheduleCache(json, ioDispatcher)
     private val remoteFetcher = RemoteScheduleFetcher(apiService, parser, json, remoteCache, ioDispatcher)
+    internal val customImportStore = CustomImportMetadataStore(json, parser, ioDispatcher)
 
     suspend fun parseJsonString(jsonContent: String): Result<ScheduleJsonSchema> =
         withContext(defaultDispatcher) {
@@ -83,30 +84,9 @@ internal constructor(
         }
 
     suspend fun listAvailableImportFiles(context: Context): List<ImportFile> =
-        withContext(ioDispatcher) {
-            val list = mutableListOf<ImportFile>()
+        customImportStore.listAvailableImportFilesInDir(File(context.filesDir, "imports"))
 
-            // Check local imports directory
-            val dir = File(context.filesDir, "imports")
-            if (dir.exists()) {
-                dir.listFiles { _, name -> name.endsWith(".json") }
-                    ?.forEach { file ->
-                        try {
-                            val jsonString = file.readText()
-                            val schema = parser.parseJson(jsonString).getOrNull()
-                            val title = schema?.title ?: file.name
-                            list.add(ImportFile(id = file.name, title = title, fileUri = file.absolutePath))
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            // Skip invalid files
-                        }
-                    }
-            }
-
-            list
-        }
-
+    @Suppress("TooGenericExceptionCaught")
     suspend fun saveJsonFile(context: Context, uri: Uri): Result<ImportFile> =
         withContext(ioDispatcher) {
             try {
@@ -115,18 +95,7 @@ internal constructor(
                         stream.bufferedReader().readText()
                     } ?: throw IOException("Could not open file stream")
 
-                val schema = parser.parseJson(jsonString).getOrThrow()
-                val title = schema.title ?: "Custom Import"
-                val fileHash = jsonString.sha256()
-
-                val filename = "import_$fileHash.json"
-                val dir = File(context.filesDir, "imports")
-                if (!dir.exists()) dir.mkdirs()
-
-                val destFile = File(dir, filename)
-                destFile.writeText(jsonString)
-
-                Result.success(ImportFile(id = filename, title = title, fileUri = destFile.absolutePath))
+                customImportStore.saveJsonContentInDir(File(context.filesDir, "imports"), jsonString)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -135,14 +104,7 @@ internal constructor(
         }
 
     suspend fun deleteCustomImportFile(context: Context, filename: String): Boolean =
-        withContext(ioDispatcher) {
-            val file = File(File(context.filesDir, "imports"), filename)
-            if (file.exists() && !filename.contains("/") && !filename.contains("..")) {
-                file.delete()
-            } else {
-                false
-            }
-        }
+        customImportStore.deleteCustomImportFileInDir(File(context.filesDir, "imports"), filename)
 
     suspend fun importSubjects(
         selectedSubjects: List<SelectedSubject>,
