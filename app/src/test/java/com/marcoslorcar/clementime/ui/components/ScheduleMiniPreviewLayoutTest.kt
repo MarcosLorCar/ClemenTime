@@ -1,6 +1,9 @@
 package com.marcoslorcar.clementime.ui.components
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.EntryType
 import com.marcoslorcar.clementime.data.Subject
@@ -280,5 +283,71 @@ class ScheduleMiniPreviewLayoutTest {
         assertEquals(30, layout.slots.size)
         assertEquals(6, layout.slots.count { it.borderColor == Color.Blue })
         assertEquals(10, layout.slots.count { it.label.endsWith("-L") })
+    }
+
+    @Test
+    fun computeSlotBounds_mirrorsDaysAndOverlapColumnsInRtl() {
+        val sub1 = subject(id = 1L, code = "PROG")
+        val sub2 = subject(id = 2L, code = "ED")
+        val sub3 = subject(id = 3L, code = "BD")
+        val mondayCol0 =
+            slot(id = 1L, subjectId = 1L, day = DayOfWeek.MONDAY, start = LocalTime.of(9, 0), end = LocalTime.of(11, 0))
+        val mondayCol1 =
+            slot(id = 2L, subjectId = 2L, day = DayOfWeek.MONDAY, start = LocalTime.of(9, 0), end = LocalTime.of(11, 0))
+        val wednesday =
+            slot(
+                id = 3L,
+                subjectId = 3L,
+                day = DayOfWeek.WEDNESDAY,
+                start = LocalTime.of(10, 0),
+                end = LocalTime.of(12, 0),
+            )
+        val friday =
+            slot(id = 4L, subjectId = 1L, day = DayOfWeek.FRIDAY, start = LocalTime.of(9, 0), end = LocalTime.of(11, 0))
+
+        val layout =
+            computeMiniPreviewLayout(
+                slots = listOf(sub1 to mondayCol0, sub2 to mondayCol1, sub3 to wednesday, sub1 to friday),
+                colors = testColors,
+            )
+
+        val canvasSize = Size(500f, 200f)
+        val metrics = MiniPreviewDrawMetrics(canvasWidth = canvasSize.width, density = Density(1f))
+
+        val mon0Geom = layout.slots.first { it.dayIndex == 0 && it.columnIndex == 0 }
+        val mon1Geom = layout.slots.first { it.dayIndex == 0 && it.columnIndex == 1 }
+        val wedGeom = layout.slots.first { it.dayIndex == 2 }
+        val friGeom = layout.slots.first { it.dayIndex == 4 }
+
+        val mon0Ltr = computeMiniPreviewSlotBounds(mon0Geom, canvasSize, metrics, LayoutDirection.Ltr)
+        val mon1Ltr = computeMiniPreviewSlotBounds(mon1Geom, canvasSize, metrics, LayoutDirection.Ltr)
+        val wedLtr = computeMiniPreviewSlotBounds(wedGeom, canvasSize, metrics, LayoutDirection.Ltr)
+        val friLtr = computeMiniPreviewSlotBounds(friGeom, canvasSize, metrics, LayoutDirection.Ltr)
+
+        val mon0Rtl = computeMiniPreviewSlotBounds(mon0Geom, canvasSize, metrics, LayoutDirection.Rtl)
+        val mon1Rtl = computeMiniPreviewSlotBounds(mon1Geom, canvasSize, metrics, LayoutDirection.Rtl)
+        val wedRtl = computeMiniPreviewSlotBounds(wedGeom, canvasSize, metrics, LayoutDirection.Rtl)
+        val friRtl = computeMiniPreviewSlotBounds(friGeom, canvasSize, metrics, LayoutDirection.Rtl)
+
+        // LTR: Monday is in leftmost fifth [0, 100), Friday is in rightmost fifth [400, 500)
+        assertTrue(mon0Ltr.left >= 0f && mon0Ltr.left + mon0Ltr.width <= 100f)
+        assertTrue(mon1Ltr.left >= 0f && mon1Ltr.left + mon1Ltr.width <= 100f)
+        assertTrue(mon0Ltr.left < mon1Ltr.left)
+        assertTrue(friLtr.left >= 400f && friLtr.left + friLtr.width <= 500f)
+
+        // RTL: Monday mirrors to rightmost fifth [400, 500) and overlap columns mirror right-to-left
+        assertTrue(mon0Rtl.left >= 400f && mon0Rtl.left + mon0Rtl.width <= 500f)
+        assertTrue(mon1Rtl.left >= 400f && mon1Rtl.left + mon1Rtl.width <= 500f)
+        assertTrue(mon0Rtl.left > mon1Rtl.left)
+        assertEquals(mon0Ltr.top, mon0Rtl.top, 1e-5f)
+        assertEquals(mon0Ltr.height, mon0Rtl.height, 1e-5f)
+        assertEquals(canvasSize.width, mon0Ltr.left + mon0Rtl.left + mon0Rtl.width, 1f)
+        assertEquals(canvasSize.width, mon1Ltr.left + mon1Rtl.left + mon1Rtl.width, 1f)
+
+        // RTL: Friday mirrors to leftmost fifth [0, 100), Wednesday stays centered in [200, 300)
+        assertTrue(friRtl.left >= 0f && friRtl.left + friRtl.width <= 100f)
+        assertEquals(canvasSize.width, friLtr.left + friRtl.left + friRtl.width, 1f)
+        assertEquals(wedLtr.left, wedRtl.left, 1e-5f)
+        assertEquals(wedLtr.width, wedRtl.width, 1e-5f)
     }
 }

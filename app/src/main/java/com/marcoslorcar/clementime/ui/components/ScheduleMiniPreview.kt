@@ -34,6 +34,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marcoslorcar.clementime.data.ClassSlot
@@ -286,7 +288,7 @@ private class CachedMiniPreviewSlot(
     val label: CachedSlotLabel?,
 )
 
-private class MiniPreviewDrawMetrics(canvasWidth: Float, density: androidx.compose.ui.unit.Density) {
+internal class MiniPreviewDrawMetrics(canvasWidth: Float, density: Density) {
     val dayPaddingPx: Float = with(density) { DAY_HORIZONTAL_PADDING_DP.dp.toPx() }
     val innerDayWidth: Float = (canvasWidth / DAYS_COUNT - dayPaddingPx * HALF_FACTOR).coerceAtLeast(0f)
     val columnSpacingPx: Float = with(density) { COLUMN_SPACING_DP.dp.toPx() }
@@ -302,31 +304,64 @@ private class MiniPreviewDrawMetrics(canvasWidth: Float, density: androidx.compo
     val overlapStroke: Stroke = Stroke(width = overlapStrokePx)
 }
 
+internal data class MiniPreviewSlotRect(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float,
+)
+
+internal fun computeMiniPreviewSlotBounds(
+    slot: MiniPreviewSlotGeometry,
+    canvasSize: Size,
+    metrics: MiniPreviewDrawMetrics,
+    layoutDirection: LayoutDirection,
+): MiniPreviewSlotRect {
+    val isRtl = layoutDirection == LayoutDirection.Rtl
+    val visualDayIndex = if (isRtl) DAYS_COUNT - 1 - slot.dayIndex else slot.dayIndex
+    val visualColumnIndex = if (isRtl) slot.columnCount - 1 - slot.columnIndex else slot.columnIndex
+
+    val dayLeft = canvasSize.width * (visualDayIndex.toFloat() / DAYS_COUNT)
+    val innerDayLeft = dayLeft + metrics.dayPaddingPx
+    val columnWidth =
+        ((metrics.innerDayWidth - metrics.columnSpacingPx * (slot.columnCount - 1)) / slot.columnCount).coerceAtLeast(
+            0f
+        )
+    val columnLeft = innerDayLeft + visualColumnIndex * (columnWidth + metrics.columnSpacingPx)
+
+    val rectLeft = (columnLeft + metrics.slotInsetPx).roundToInt().toFloat()
+    val rectRight = (columnLeft + columnWidth - metrics.slotInsetPx).roundToInt().toFloat()
+    val rectWidth = (rectRight - rectLeft).coerceAtLeast(0f)
+    val itemHeightPx = canvasSize.height * slot.heightFraction
+    val rectTop = (canvasSize.height * slot.topFraction + metrics.verticalGapPx).roundToInt().toFloat()
+    val rectHeight =
+        (itemHeightPx - metrics.verticalGapPx * HALF_FACTOR)
+            .coerceAtLeast(metrics.minSlotHeightPx)
+            .roundToInt()
+            .toFloat()
+
+    return MiniPreviewSlotRect(left = rectLeft, top = rectTop, width = rectWidth, height = rectHeight)
+}
+
 private fun CacheDrawScope.buildCachedSlot(
     slot: MiniPreviewSlotGeometry,
     metrics: MiniPreviewDrawMetrics,
     labelStyle: TextStyle,
     textMeasurer: TextMeasurer,
 ): CachedMiniPreviewSlot {
-    val dayLeft = size.width * (slot.dayIndex.toFloat() / DAYS_COUNT)
-    val innerDayLeft = dayLeft + metrics.dayPaddingPx
-    val columnWidth =
-        ((metrics.innerDayWidth - metrics.columnSpacingPx * (slot.columnCount - 1)) / slot.columnCount).coerceAtLeast(
-            0f
+    val rect =
+        computeMiniPreviewSlotBounds(
+            slot = slot,
+            canvasSize = size,
+            metrics = metrics,
+            layoutDirection = layoutDirection,
         )
-    val columnLeft = innerDayLeft + slot.columnIndex * (columnWidth + metrics.columnSpacingPx)
-
-    val rectLeft = (columnLeft + metrics.slotInsetPx).roundToInt().toFloat()
-    val rectRight = (columnLeft + columnWidth - metrics.slotInsetPx).roundToInt().toFloat()
-    val rectWidth = (rectRight - rectLeft).coerceAtLeast(0f)
+    val rectLeft = rect.left
+    val rectTop = rect.top
+    val rectWidth = rect.width
+    val rectHeight = rect.height
     val itemHeightPx = size.height * slot.heightFraction
     val clusterHeightPx = size.height * slot.clusterHeightFraction
-    val rectTop = (size.height * slot.topFraction + metrics.verticalGapPx).roundToInt().toFloat()
-    val rectHeight =
-        (itemHeightPx - metrics.verticalGapPx * HALF_FACTOR)
-            .coerceAtLeast(metrics.minSlotHeightPx)
-            .roundToInt()
-            .toFloat()
 
     val border =
         slot.borderColor?.let { borderColor ->
@@ -382,6 +417,8 @@ private fun CacheDrawScope.buildCachedSlot(
                             maxWidth = rectWidth.roundToInt().coerceAtLeast(0),
                             maxHeight = rectHeight.roundToInt().coerceAtLeast(0),
                         ),
+                    layoutDirection = layoutDirection,
+                    density = this,
                 )
             CachedSlotLabel(
                 textLayoutResult = textLayoutResult,
@@ -411,6 +448,10 @@ private fun CacheDrawScope.buildMiniPreviewDrawResult(
     labelStyle: TextStyle,
     textMeasurer: TextMeasurer,
 ): DrawResult {
+    if (size.width <= 0f || size.height <= 0f) {
+        return onDrawBehind {}
+    }
+
     val gridStrokeWidthPx = GRID_STROKE_WIDTH_DP.dp.toPx()
     val dayDividerColor = Color.LightGray.copy(alpha = DAY_DIVIDER_ALPHA)
     val hourLineColor = Color.LightGray.copy(alpha = HOUR_LINE_ALPHA)
@@ -429,6 +470,7 @@ private fun CacheDrawScope.buildMiniPreviewDrawResult(
         }
 
     return onDrawBehind {
+        if (size.width <= 0f || size.height <= 0f) return@onDrawBehind
         for (i in 1 until DAYS_COUNT) {
             val x = size.width * (i.toFloat() / DAYS_COUNT)
             drawLine(
