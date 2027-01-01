@@ -57,6 +57,13 @@ def _is_full_professor_name(prof_str: str) -> bool:
     return proper_count >= 2
 
 
+_PROF_TOKEN_SPLIT_RE = re.compile(r"[\s\.]+")
+
+
+def _tokenize_professor(text: str) -> tuple[str, ...]:
+    return tuple(remove_accents(p).lower() for p in _PROF_TOKEN_SPLIT_RE.split(text) if p.strip())
+
+
 class MappingResolver:
     def __init__(self, path: Path):
         self.path = path
@@ -65,6 +72,27 @@ class MappingResolver:
         except FileNotFoundError:
             self.mappings = {"matters": {}, "professors": {}, "classrooms": {}}
         self.unresolved: dict[str, set[str]] = {}
+        self._reverse_exact: dict[str, dict[str, tuple[str, str]]] = {}
+        self._normalized: dict[str, dict[str, tuple[str, str]]] = {}
+        self._prof_tokens_by_initial: dict[str, list[tuple[str, tuple[str, ...]]]] = {}
+        for category, category_map in self.mappings.items():
+            for key, val in category_map.items():
+                self._index_entry(category, key, val)
+
+    def _index_entry(self, category: str, key: str, val: str) -> None:
+        pair = (key, val)
+        self._reverse_exact.setdefault(category, {}).setdefault(val, pair)
+        norm_index = self._normalized.setdefault(category, {})
+        norm_index.setdefault(_normalize_lookup(key), pair)
+        norm_index.setdefault(_normalize_lookup(val), pair)
+
+        if category == "professors":
+            key_parts = _tokenize_professor(key)
+            val_parts = _tokenize_professor(val)
+            if len(key_parts) >= 2 and key_parts[0]:
+                self._prof_tokens_by_initial.setdefault(key_parts[0][0], []).append((val, key_parts))
+            if val_parts != key_parts and len(val_parts) >= 2 and val_parts[0]:
+                self._prof_tokens_by_initial.setdefault(val_parts[0][0], []).append((val, val_parts))
 
     def find_mapping(self, code: str, category: str) -> tuple[str, str] | None:
         if not code:
@@ -75,16 +103,38 @@ class MappingResolver:
         if code in category_map:
             return code, category_map[code]
 
-        for key, val in category_map.items():
-            if val == code:
-                return key, val
+        reverse_exact = self._reverse_exact.get(category)
+        if reverse_exact is not None:
+            matched = reverse_exact.get(code)
+            if matched is not None:
+                return matched
 
-        norm_code = _normalize_lookup(code)
-        for key, val in category_map.items():
-            if _normalize_lookup(key) == norm_code or _normalize_lookup(val) == norm_code:
-                return key, val
+        normalized = self._normalized.get(category)
+        if normalized is not None:
+            matched = normalized.get(_normalize_lookup(code))
+            if matched is not None:
+                return matched
 
         return None
+
+    def _handle_unresolved(
+        self,
+        code: str,
+        category: str,
+        interactive: bool,
+    ) -> tuple[str, str]:
+        if not interactive:
+            self.unresolved.setdefault(category, set()).add(code)
+            return code, code
+
+        category_map = self.mappings.setdefault(category, {})
+        print(f"\n[?] Unknown {category[:-1]} found: '{code}'", flush=True)
+        val = input(f"    Enter full name for '{code}' (or press Enter to use as is): ").strip()
+        val = val if val else code
+        category_map[code] = val
+        self._index_entry(category, code, val)
+        self.path.write_text(json.dumps(self.mappings, indent=2, ensure_ascii=False), encoding="utf-8")
+        return code, val
 
     def resolve_mapping(
         self,
@@ -99,17 +149,7 @@ class MappingResolver:
         if matched is not None:
             return matched
 
-        if not interactive:
-            self.unresolved.setdefault(category, set()).add(code)
-            return code, code
-
-        category_map = self.mappings.setdefault(category, {})
-        print(f"\n[?] Unknown {category[:-1]} found: '{code}'", flush=True)
-        val = input(f"    Enter full name for '{code}' (or press Enter to use as is): ").strip()
-        val = val if val else code
-        category_map[code] = val
-        self.path.write_text(json.dumps(self.mappings, indent=2, ensure_ascii=False), encoding="utf-8")
-        return code, val
+        return self._handle_unresolved(code, category, interactive)
 
     def get_mapping(
         self,
@@ -130,21 +170,21 @@ class MappingResolver:
 
         # Probe dotted abbreviations (e.g. 'David.Va') only when they identify a single professor.
         if "." in prof_str:
-            prof_map = self.mappings.get("professors", {})
             parts = [remove_accents(p).lower() for p in prof_str.split(".") if p.strip()]
-            if len(parts) >= 2:
-                unique_matches: set[str] = set()
-                for key, val in prof_map.items():
-                    key_parts = [remove_accents(p).lower() for p in re.split(r"[\s\.]+", key) if p.strip()]
-                    val_parts = [remove_accents(p).lower() for p in re.split(r"[\s\.]+", val) if p.strip()]
-                    if any(
-                        len(parts) <= len(target_parts)
-                        and all(target_parts[i].startswith(parts[i]) for i in range(len(parts)))
-                        for target_parts in (key_parts, val_parts)
+            if len(parts) >= 2 and parts[0]:
+                matched_val: str | None = None
+                ambiguous = False
+                for val, target_parts in self._prof_tokens_by_initial.get(parts[0][0], ()):
+                    if len(parts) <= len(target_parts) and all(
+                        target_parts[i].startswith(parts[i]) for i in range(len(parts))
                     ):
-                        unique_matches.add(val)
-                if len(unique_matches) == 1:
-                    return next(iter(unique_matches))
+                        if matched_val is None:
+                            matched_val = val
+                        elif matched_val != val:
+                            ambiguous = True
+                            break
+                if matched_val is not None and not ambiguous:
+                    return matched_val
 
         tokens = prof_str.split()
         if len(tokens) > 1 and any("." in t for t in tokens):
@@ -155,4 +195,5 @@ class MappingResolver:
         if _is_full_professor_name(prof_str):
             return " ".join(tokens)
 
-        return self.get_mapping(prof_str, "professors", interactive)
+        _, val = self._handle_unresolved(prof_str, "professors", interactive)
+        return val

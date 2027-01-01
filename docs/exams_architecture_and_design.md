@@ -236,7 +236,7 @@ Add an `Exam` entity (`tableName = "exams"`, with a `UNIQUE` index on `(subjectI
 
 ### 3.3. DataStore & Background Sync Lifecycle
 
-Add DataStore keys `last_known_exams_hash` and `exams_import_needs_sync` (recovery flag set if import-time exam sync fails so background sync retries even when the remote hash matches) in [`SettingsRepository.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/SettingsRepository.kt); both are cleared when unlinking/switching faculties.
+Add DataStore keys `last_known_exams_hash`, `exams_import_needs_sync` (recovery flag set if import-time exam sync fails so background sync retries even when the remote hash matches), and `exams_checked_faculty_key` (`"<universityId>/<facultyId>"` marker recorded when an exam hash is stored or when the catalog confirms a faculty has no exam feed, preventing repeated startup exam backfill while keeping `last_known_exams_hash` blank) in [`SettingsRepository.kt`](../app/src/main/java/com/marcoslorcar/clementime/data/SettingsRepository.kt); all three are cleared when unlinking/switching faculties or resetting schedule hashes.
 
 1. **At subject import time (`ImportRepository`)**:
    - If the selected faculty in `schedules_catalog.json` defines `exams`, download and SHA-256-verify `exams.json` via `RemoteScheduleFetcher` and reconcile matching remote exams via `ExamDao.reconcileRemoteExams` / `ExamSyncReconciler` (matching `Subject.code in exam.codigos` and `Subject.semester == TermCodeParser.parseTermIndex(exam.periodo)`). If download/verification fails, `exams_import_needs_sync` is set to `true` for later recovery.

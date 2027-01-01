@@ -134,11 +134,12 @@ class ImportRepositoryTest {
             )
         val remoteSlots = listOf(remoteSlot, remoteSlot.copy(grupo = "Grado 1.-B Bilingüe"))
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                listOf(SubjectWithSlots(existingSubject, emptyList())),
-                remoteSlots,
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    listOf(SubjectWithSlots(existingSubject, emptyList())),
+                    remoteSlots,
+                    currentSemester = 1,
+                )
+                .diffs
 
         repository.applySlotDiffs(diffs = diffs, remoteSlots = remoteSlots, semester = 1)
 
@@ -895,11 +896,12 @@ class ImportRepositoryTest {
             )
 
         val diffs =
-            ScheduleDiffChecker.findDiffs(
-                existingSubjects = listOf(SubjectWithSlots(oldSubject, listOf(existingSlot))),
-                remoteSlots = newSyllabusSlots,
-                currentSemester = 1,
-            )
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(SubjectWithSlots(oldSubject, listOf(existingSlot))),
+                    remoteSlots = newSyllabusSlots,
+                    currentSemester = 1,
+                )
+                .diffs
         assertEquals(1, diffs.size)
         assertTrue(diffs.single().isSubjectMissingUpstream)
 

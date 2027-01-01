@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -71,7 +70,6 @@ import com.marcoslorcar.clementime.ui.screens.settings.MoreScreen
 import com.marcoslorcar.clementime.ui.screens.subject.AddEditSubjectScreen
 import com.marcoslorcar.clementime.ui.screens.subject.SubjectsScreen
 import com.marcoslorcar.clementime.ui.theme.ClemenTimeTheme
-import com.marcoslorcar.clementime.worker.FcmTopicManager
 import com.marcoslorcar.clementime.worker.ScheduleUpdateWorker.Companion.EXTRA_SHOW_SCHEDULE_DIFF
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -87,11 +85,6 @@ class MainActivity : AppCompatActivity() {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-
-        // Configure FCM push subscription (with periodic WorkManager fallback on non-GMS devices).
-        lifecycleScope.launch {
-            FcmTopicManager.syncRegistration(this@MainActivity, settingsRepository)
-        }
 
         // Read once: the extra lives on the Activity's intent for its whole lifetime, so
         // re-reading it after a config change would reopen the sheet the user dismissed.

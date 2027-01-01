@@ -29,7 +29,11 @@ class ClemenTimeFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         serviceScope.launch {
-            FcmTopicManager.syncRegistration(applicationContext, settingsRepository)
+            FcmTopicManager.syncRegistration(
+                context = applicationContext,
+                settingsRepository = settingsRepository,
+                forceResubscribe = true,
+            )
         }
     }
 

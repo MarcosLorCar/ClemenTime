@@ -126,9 +126,10 @@ internal constructor(
         val previousHash = settings.getLastKnownExamsHash()
         val cacheDir = cacheDirOverride ?: context?.let { remoteCache.getCacheDir(it) }
 
+        val decision = resolveExamCatalogDecision(settings, faculty, sourceFile)
         val resolvedExams =
-            when (val decision = resolveExamCatalogDecision(settings, faculty, sourceFile)) {
-                ExamCatalogDecision.NoExamFeed -> return
+            when (decision) {
+                ExamCatalogDecision.NoExamFeed,
                 ExamCatalogDecision.Unavailable -> null
                 ExamCatalogDecision.OfflineCachedImport ->
                     cacheDir
@@ -160,20 +161,24 @@ internal constructor(
             ) {
                 return@withLock
             }
-            val importedHash =
-                try {
-                    // Reconcile all stored subjects before advancing the faculty-wide hash.
-                    if (resolvedExams != null) {
-                        dao.reconcileRemoteExams(resolvedExams.exams, LocalDate.now())
-                        resolvedExams.hash
-                    } else {
-                        null
+            val outcome =
+                if (decision is ExamCatalogDecision.NoExamFeed) {
+                    SettingsRepository.ExamImportOutcome.NoExamFeed
+                } else {
+                    try {
+                        // Reconcile all stored subjects before advancing the faculty-wide hash.
+                        if (resolvedExams != null) {
+                            dao.reconcileRemoteExams(resolvedExams.exams, LocalDate.now())
+                            SettingsRepository.ExamImportOutcome.Imported(resolvedExams.hash)
+                        } else {
+                            SettingsRepository.ExamImportOutcome.NeedsSync
+                        }
+                    } catch (_: DateTimeParseException) {
+                        // An invalid exam date or time rolls back only the exam transaction.
+                        SettingsRepository.ExamImportOutcome.NeedsSync
                     }
-                } catch (_: DateTimeParseException) {
-                    // An invalid exam date or time rolls back only the exam transaction.
-                    null
                 }
-            settings.recordExamImport(faculty, importedHash)
+            settings.recordExamImport(faculty, outcome)
         }
     }
 
@@ -622,37 +627,6 @@ internal constructor(
             periodType = periodType,
             universityId = universityId,
             facultyId = facultyId,
-        )
-
-    suspend fun cacheRemoteSlots(
-        context: Context,
-        fileId: String,
-        title: String,
-        description: String? = null,
-        remotePath: String,
-        rawJson: String,
-        updatedTime: String? = null,
-        universityId: String? = null,
-        universityName: String? = null,
-        facultyId: String? = null,
-        facultyName: String? = null,
-        fcmTopicPrefix: String? = null,
-        termId: String? = null,
-    ) =
-        remoteCache.cacheRemoteSlots(
-            context = context,
-            fileId = fileId,
-            title = title,
-            description = description,
-            remotePath = remotePath,
-            rawJson = rawJson,
-            updatedTime = updatedTime,
-            universityId = universityId,
-            universityName = universityName,
-            facultyId = facultyId,
-            facultyName = facultyName,
-            fcmTopicPrefix = fcmTopicPrefix,
-            termId = termId,
         )
 }
 

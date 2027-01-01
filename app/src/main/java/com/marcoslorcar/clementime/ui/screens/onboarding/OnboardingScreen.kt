@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -328,136 +329,33 @@ fun SyncModePage(
 
         // Card 1: Online Services (Recommended)
         val isOnlineSelected = selectedMode == com.marcoslorcar.clementime.data.SyncMode.ONLINE
-        Card(
+        SyncModeOptionCard(
+            selected = isOnlineSelected,
             onClick = {
                 onModeSelected(com.marcoslorcar.clementime.data.SyncMode.ONLINE)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !isPermissionGranted) {
                     permissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 }
             },
-            shape = RoundedCornerShape(16.dp),
-            colors =
-                CardDefaults.cardColors(
-                    containerColor =
-                        if (isOnlineSelected) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                        }
-                ),
-            border =
-                if (isOnlineSelected) {
-                    BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                } else null,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CloudDone,
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp),
-                    tint =
-                        if (isOnlineSelected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.sync_mode_online_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.sync_mode_online_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.sync_mode_online_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                RadioButton(
-                    selected = isOnlineSelected,
-                    onClick = null,
-                )
-            }
-        }
+            icon = Icons.Default.CloudDone,
+            title = stringResource(R.string.sync_mode_online_title),
+            badge = stringResource(R.string.sync_mode_online_badge),
+            badgeColor = MaterialTheme.colorScheme.primary,
+            description = stringResource(R.string.sync_mode_online_desc),
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
         // Card 2: Fully Offline (Privacy-First)
-        val isOfflineSelected = selectedMode == com.marcoslorcar.clementime.data.SyncMode.OFFLINE
-        Card(
-            onClick = {
-                onModeSelected(com.marcoslorcar.clementime.data.SyncMode.OFFLINE)
-            },
-            shape = RoundedCornerShape(16.dp),
-            colors =
-                CardDefaults.cardColors(
-                    containerColor =
-                        if (isOfflineSelected) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                        }
-                ),
-            border =
-                if (isOfflineSelected) {
-                    BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-                } else null,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CloudOff,
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp),
-                    tint =
-                        if (isOfflineSelected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.sync_mode_offline_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.sync_mode_offline_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.sync_mode_offline_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                RadioButton(
-                    selected = isOfflineSelected,
-                    onClick = null,
-                )
-            }
-        }
+        SyncModeOptionCard(
+            selected = selectedMode == com.marcoslorcar.clementime.data.SyncMode.OFFLINE,
+            onClick = { onModeSelected(com.marcoslorcar.clementime.data.SyncMode.OFFLINE) },
+            icon = Icons.Default.CloudOff,
+            title = stringResource(R.string.sync_mode_offline_title),
+            badge = stringResource(R.string.sync_mode_offline_badge),
+            badgeColor = MaterialTheme.colorScheme.secondary,
+            description = stringResource(R.string.sync_mode_offline_desc),
+        )
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && isOnlineSelected) {
             Spacer(modifier = Modifier.height(20.dp))
@@ -478,6 +376,76 @@ fun SyncModePage(
                         }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SyncModeOptionCard(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: ImageVector,
+    title: String,
+    badge: String,
+    badgeColor: Color,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        colors =
+            CardDefaults.cardColors(
+                containerColor =
+                    if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                    }
+            ),
+        border =
+            if (selected) {
+                BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
+            } else null,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = badgeColor,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            RadioButton(
+                selected = selected,
+                onClick = null,
+            )
         }
     }
 }

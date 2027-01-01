@@ -40,9 +40,28 @@ open class SettingsRepository private constructor(private val settingsStore: () 
 
     internal constructor(store: DataStore<Preferences>) : this({ store })
 
+    internal data class FcmRegistrationSnapshot(
+        val syncMode: SyncMode = SyncMode.ONLINE,
+        val universityId: String = "",
+        val facultyId: String = "",
+        val fcmTopicPrefix: String = "",
+        val subscribedFcmTopic: String? = null,
+        val examsImportNeedsSync: Boolean = false,
+        val lastKnownExamsHash: String = "",
+        val examsCheckedFacultyKey: String = "",
+    )
+
+    internal sealed interface ExamImportOutcome {
+        data class Imported(val hash: String) : ExamImportOutcome
+
+        data object NoExamFeed : ExamImportOutcome
+
+        data object NeedsSync : ExamImportOutcome
+    }
+
     internal val examSyncMutex = Mutex()
     // The import flow saves subjects before it links the selected faculty.
-    private var pendingExamImport: Pair<RemoteImportFaculty, String?>? = null
+    private var pendingExamImport: Pair<RemoteImportFaculty, ExamImportOutcome>? = null
 
     private val themeKey = stringPreferencesKey("theme_mode")
     private val scrollableTabsKey = booleanPreferencesKey("scrollable_tabs")
@@ -82,6 +101,7 @@ open class SettingsRepository private constructor(private val settingsStore: () 
     private val subscribedFcmTopicKey = stringPreferencesKey("subscribed_fcm_topic")
     private val lastKnownExamsHashKey = stringPreferencesKey("last_known_exams_hash")
     private val examsImportNeedsSyncKey = booleanPreferencesKey("exams_import_needs_sync")
+    private val examsCheckedFacultyKey = stringPreferencesKey("exams_checked_faculty_key")
     private val selectedExamConvocatoriaKey = stringPreferencesKey("selected_exam_convocatoria")
 
     private fun lastKnownScheduleHashKey(semester: Int) = stringPreferencesKey("last_known_schedule_hash_$semester")
@@ -305,6 +325,7 @@ open class SettingsRepository private constructor(private val settingsStore: () 
             }
             preferences.remove(lastKnownExamsHashKey)
             preferences.remove(examsImportNeedsSyncKey)
+            preferences.remove(examsCheckedFacultyKey)
         }
     }
 
@@ -331,10 +352,31 @@ open class SettingsRepository private constructor(private val settingsStore: () 
     suspend fun setLastKnownExamsHash(hash: String) = editPreferences { preferences ->
         preferences[lastKnownExamsHashKey] = hash
         preferences.remove(examsImportNeedsSyncKey)
+        if (hash.isNotBlank()) {
+            val universityId =
+                resolveSelectedUniversityId(
+                    preferences[selectedUniversityIdKey],
+                    preferences[lastKnownScheduleHashKey(1)],
+                    preferences[lastKnownScheduleHashKey(2)],
+                )
+            val facultyId =
+                resolveSelectedFacultyId(
+                    preferences[selectedFacultyIdKey],
+                    preferences[lastKnownScheduleHashKey(1)],
+                    preferences[lastKnownScheduleHashKey(2)],
+                )
+            val facultyKey = examFacultyKey(universityId, facultyId)
+            if (facultyKey.isNotBlank()) {
+                preferences[examsCheckedFacultyKey] = facultyKey
+            }
+        }
     }
 
     internal val examsImportNeedsSyncFlow: Flow<Boolean>
         get() = readPreference(examsImportNeedsSyncKey, false)
+
+    internal val examsCheckedFacultyKeyFlow: Flow<String>
+        get() = readPreference(examsCheckedFacultyKey, "")
 
     val selectedExamConvocatoriaFlow: Flow<String?>
         get() = readPreference<String?>(null) { preferences -> preferences[selectedExamConvocatoriaKey] }
@@ -348,14 +390,78 @@ open class SettingsRepository private constructor(private val settingsStore: () 
     internal fun hasPendingExamImportForAnotherFaculty(faculty: RemoteImportFaculty): Boolean =
         pendingExamImport?.let { !it.first.matches(faculty) } ?: false
 
-    // Called with examSyncMutex held so the faculty cannot change before the hash is recorded.
-    internal suspend fun recordExamImport(faculty: RemoteImportFaculty, hash: String?) {
+    // Called with examSyncMutex held so the faculty cannot change before the state is recorded.
+    internal suspend fun recordExamImport(faculty: RemoteImportFaculty, outcome: ExamImportOutcome) {
         pendingExamImport = null
-        when {
-            !faculty.matches(getLinkedExamFaculty()) -> pendingExamImport = faculty to hash
-            hash != null -> setLastKnownExamsHash(hash)
-            else -> writePreference(examsImportNeedsSyncKey, true)
+        if (!faculty.matches(getLinkedExamFaculty())) {
+            pendingExamImport = faculty to outcome
+            return
         }
+        when (outcome) {
+            is ExamImportOutcome.Imported -> setLastKnownExamsHash(outcome.hash)
+            ExamImportOutcome.NoExamFeed -> recordNoExamFeed(faculty)
+            ExamImportOutcome.NeedsSync -> writePreference(examsImportNeedsSyncKey, true)
+        }
+    }
+
+    internal suspend fun markExamsCheckedForFaculty(faculty: RemoteImportFaculty) = examSyncMutex.withLock {
+        if (!faculty.matches(getLinkedExamFaculty()) || hasPendingExamImportForAnotherFaculty(faculty)) {
+            return@withLock
+        }
+        recordNoExamFeed(faculty)
+    }
+
+    private suspend fun recordNoExamFeed(faculty: RemoteImportFaculty) {
+        val facultyKey = examFacultyKey(faculty)
+        if (facultyKey.isBlank()) return
+        val snapshot = readFcmRegistrationSnapshot()
+        if (snapshot.examsCheckedFacultyKey.equals(facultyKey, ignoreCase = true) && !snapshot.examsImportNeedsSync) {
+            return
+        }
+        editPreferences { preferences ->
+            preferences[examsCheckedFacultyKey] = facultyKey
+            preferences.remove(examsImportNeedsSyncKey)
+        }
+    }
+
+    @Suppress("TooGenericExceptionCaught")
+    internal suspend fun readFcmRegistrationSnapshot(): FcmRegistrationSnapshot {
+        val preferences =
+            try {
+                settingsStore()?.data?.first()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: return FcmRegistrationSnapshot()
+
+        val legacyHash1 = preferences[lastKnownScheduleHashKey(1)]
+        val legacyHash2 = preferences[lastKnownScheduleHashKey(2)]
+        return FcmRegistrationSnapshot(
+            syncMode =
+                resolveLegacySyncMode(
+                    rawSyncMode = preferences[syncModeKey],
+                    explicitMinutes = preferences[legacyAutoUpdateIntervalMinutesKey],
+                    explicitHours = preferences[legacyAutoUpdateIntervalHoursKey],
+                ),
+            universityId =
+                resolveSelectedUniversityId(
+                    storedUniversityId = preferences[selectedUniversityIdKey],
+                    legacyHash1 = legacyHash1,
+                    legacyHash2 = legacyHash2,
+                ),
+            facultyId =
+                resolveSelectedFacultyId(
+                    storedFacultyId = preferences[selectedFacultyIdKey],
+                    legacyHash1 = legacyHash1,
+                    legacyHash2 = legacyHash2,
+                ),
+            fcmTopicPrefix = preferences[selectedFcmTopicPrefixKey].orEmpty(),
+            subscribedFcmTopic = preferences[subscribedFcmTopicKey],
+            examsImportNeedsSync = preferences[examsImportNeedsSyncKey] ?: false,
+            lastKnownExamsHash = preferences[lastKnownExamsHashKey].orEmpty(),
+            examsCheckedFacultyKey = preferences[examsCheckedFacultyKey].orEmpty(),
+        )
     }
 
     suspend fun setLastNotifiedScheduleHash(semester: Int, hash: String) =
@@ -470,12 +576,19 @@ open class SettingsRepository private constructor(private val settingsStore: () 
         editPreferences { preferences ->
             updateFacultyPreferences(preferences, faculty, universityName, facultyName, fcmTopicPrefix)
             if (faculty.facultyId.isNotBlank() && imported != null && imported.first.matches(faculty)) {
-                val hash = imported.second
-                if (hash == null) {
-                    preferences[examsImportNeedsSyncKey] = true
-                } else {
-                    preferences[lastKnownExamsHashKey] = hash
-                    preferences.remove(examsImportNeedsSyncKey)
+                when (val outcome = imported.second) {
+                    is ExamImportOutcome.Imported -> {
+                        preferences[lastKnownExamsHashKey] = outcome.hash
+                        preferences[examsCheckedFacultyKey] = examFacultyKey(faculty)
+                        preferences.remove(examsImportNeedsSyncKey)
+                    }
+                    ExamImportOutcome.NoExamFeed -> {
+                        preferences[examsCheckedFacultyKey] = examFacultyKey(faculty)
+                        preferences.remove(examsImportNeedsSyncKey)
+                    }
+                    ExamImportOutcome.NeedsSync -> {
+                        preferences[examsImportNeedsSyncKey] = true
+                    }
                 }
             }
         }
@@ -504,6 +617,7 @@ open class SettingsRepository private constructor(private val settingsStore: () 
         if (faculty.facultyId.isBlank() || !faculty.matches(RemoteImportFaculty(oldUniversityId, oldFacultyId))) {
             preferences.remove(lastKnownExamsHashKey)
             preferences.remove(examsImportNeedsSyncKey)
+            preferences.remove(examsCheckedFacultyKey)
         }
         preferences[selectedUniversityIdKey] = faculty.universityId
         preferences[selectedFacultyIdKey] = faculty.facultyId
@@ -539,11 +653,16 @@ open class SettingsRepository private constructor(private val settingsStore: () 
     val subscribedFcmTopicFlow: Flow<String?>
         get() = readPreference<String?>(null) { preferences -> preferences[subscribedFcmTopicKey] }
 
-    suspend fun setSubscribedFcmTopic(topic: String?) = editPreferences { preferences ->
-        if (topic.isNullOrBlank()) {
-            preferences.remove(subscribedFcmTopicKey)
-        } else {
-            preferences[subscribedFcmTopicKey] = topic
+    suspend fun setSubscribedFcmTopic(topic: String?) {
+        val normalizedRequested = topic?.trim()?.takeIf { it.isNotBlank() }
+        val normalizedCurrent = subscribedFcmTopicFlow.first()?.trim()?.takeIf { it.isNotBlank() }
+        if (normalizedCurrent == normalizedRequested) return
+        editPreferences { preferences ->
+            if (normalizedRequested == null) {
+                preferences.remove(subscribedFcmTopicKey)
+            } else {
+                preferences[subscribedFcmTopicKey] = normalizedRequested
+            }
         }
     }
 
@@ -606,6 +725,15 @@ open class SettingsRepository private constructor(private val settingsStore: () 
 
         const val LEGACY_FALLBACK_UNIVERSITY_ID = "uclm"
         const val LEGACY_FALLBACK_FACULTY_ID = "esi"
+
+        internal fun examFacultyKey(universityId: String, facultyId: String): String {
+            val trimmedUniversity = universityId.trim()
+            val trimmedFaculty = facultyId.trim()
+            return if (trimmedFaculty.isBlank()) "" else "$trimmedUniversity/$trimmedFaculty"
+        }
+
+        internal fun examFacultyKey(faculty: RemoteImportFaculty): String =
+            examFacultyKey(faculty.universityId, faculty.facultyId)
 
         private fun resolveSelectedLegacyId(
             storedId: String?,
