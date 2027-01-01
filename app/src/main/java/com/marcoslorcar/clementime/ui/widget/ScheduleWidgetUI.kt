@@ -47,20 +47,6 @@ import java.util.Locale
 val BLOCK_HEIGHT: Dp = 20.dp
 
 @Composable
-fun WidgetLoadingState() {
-    val context = LocalContext.current
-    Box(
-        modifier = GlanceModifier.fillMaxSize().background(Color(0xFF141416)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = context.getString(R.string.widget_loading),
-            style = TextStyle(color = ColorProvider(day = Color.White, night = Color.White)),
-        )
-    }
-}
-
-@Composable
 fun WidgetErrorState() {
     val context = LocalContext.current
     Box(

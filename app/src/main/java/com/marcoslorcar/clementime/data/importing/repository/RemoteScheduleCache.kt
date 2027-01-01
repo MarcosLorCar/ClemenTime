@@ -321,40 +321,6 @@ internal class RemoteScheduleCache(
         )
     }
 
-    suspend fun cacheRemoteSlots(
-        context: Context,
-        fileId: String,
-        title: String,
-        description: String? = null,
-        remotePath: String,
-        rawJson: String,
-        updatedTime: String? = null,
-        universityId: String? = null,
-        universityName: String? = null,
-        facultyId: String? = null,
-        facultyName: String? = null,
-        fcmTopicPrefix: String? = null,
-        termId: String? = null,
-    ) {
-        withContext(ioDispatcher) {
-            cacheRemoteSlotsInDirSync(
-                cacheDir = getCacheDirSync(context),
-                fileId = fileId,
-                title = title,
-                description = description,
-                remotePath = remotePath,
-                rawJson = rawJson,
-                updatedTime = updatedTime,
-                universityId = universityId,
-                universityName = universityName,
-                facultyId = facultyId,
-                facultyName = facultyName,
-                fcmTopicPrefix = fcmTopicPrefix,
-                termId = termId,
-            )
-        }
-    }
-
     internal suspend fun cacheRemoteSlotsInDir(
         cacheDir: File,
         fileId: String,

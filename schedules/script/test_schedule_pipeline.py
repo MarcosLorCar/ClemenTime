@@ -12,6 +12,7 @@ import unittest
 from contextlib import redirect_stdout
 from datetime import date
 from pathlib import Path
+from unittest.mock import patch
 
 from schedules.script import notify_fcm
 from schedules.script.adapters.esi import EsiAdapter, specification
@@ -273,6 +274,128 @@ class TestEsiPipelineContract(unittest.TestCase):
         ):
             resolver.resolve_professors(raw_prof, interactive=False)
             self.assertIn(raw_prof, resolver.unresolved.get("professors", set()))
+
+    def test_mapping_resolver_preserves_insertion_order_precedence(self):
+        mappings_path = self.sandbox / "mappings.json"
+        mappings_path.write_text(
+            json.dumps(
+                {
+                    "matters": {
+                        "ALG1": "Álgebra",
+                        "ALG2": "Álgebra",
+                        "Álgebra": "Álgebra Exacta",
+                        "DUP1": "Duplicada",
+                        "DUP2": "Duplicada",
+                        "Fisica": "Física I",
+                        "Física": "Física II",
+                        "Química": "Quimica General",
+                        "Quimica General": "Otra Química",
+                    },
+                    "professors": {
+                        "David.Vallejo": "David Vallejo",
+                        "D.Vallejo": "David Vallejo",
+                        "David.Villa": "David Villa",
+                        "\u0301.Combinado": "Nombre Combinado",
+                    },
+                    "classrooms": {},
+                }
+            ),
+            encoding="utf-8",
+        )
+        resolver = MappingResolver(mappings_path)
+
+        # Exact key takes precedence over reverse exact value.
+        self.assertEqual(resolver.find_mapping("Álgebra", "matters"), ("Álgebra", "Álgebra Exacta"))
+        # Reverse exact value takes precedence over normalized match and keeps first-inserted key.
+        self.assertEqual(resolver.find_mapping("Duplicada", "matters"), ("DUP1", "Duplicada"))
+        self.assertEqual(resolver.find_mapping("Física II", "matters"), ("Física", "Física II"))
+        self.assertEqual(resolver.find_mapping("Quimica General", "matters"), ("Quimica General", "Otra Química"))
+        # Normalized ties resolve to the first entry in insertion order (key or value).
+        self.assertEqual(resolver.find_mapping("fisica", "matters"), ("Fisica", "Física I"))
+        self.assertEqual(resolver.find_mapping("ALGEBRA", "matters"), ("ALG1", "Álgebra"))
+        self.assertEqual(resolver.find_mapping("quimica", "matters"), ("Química", "Quimica General"))
+
+        # Empty, whitespace-only, missing-category, and combining-only inputs are handled safely.
+        self.assertEqual(resolver.find_mapping("", "matters"), ("", ""))
+        self.assertEqual(resolver.resolve_mapping("", "matters", interactive=False), ("", ""))
+        self.assertEqual(resolver.resolve_professors("", interactive=False), "")
+        self.assertEqual(resolver.resolve_professors("   ", interactive=False), "")
+        self.assertIsNone(resolver.find_mapping("NewCode", "unknown_category"))
+        self.assertEqual(resolver.resolve_professors("\u0301.Va", interactive=False), "\u0301.Va")
+        self.assertIn("\u0301.Va", resolver.unresolved.get("professors", set()))
+
+        # Two keys mapping to the same professor value remain unambiguous; distinct values stay ambiguous.
+        self.assertEqual(resolver.resolve_professors("D.Va", interactive=False), "David Vallejo")
+        self.assertEqual(resolver.resolve_professors("David.V", interactive=False), "David.V")
+        self.assertIn("David.V", resolver.unresolved.get("professors", set()))
+
+    def test_mapping_resolver_interactive_writes_update_all_indexes(self):
+        mappings_path = self.sandbox / "mappings.json"
+        mappings_path.write_text(
+            json.dumps({"matters": {}, "professors": {}, "classrooms": {}}),
+            encoding="utf-8",
+        )
+        resolver = MappingResolver(mappings_path)
+
+        with (
+            patch("builtins.input", side_effect=["Cálculo Numérico", "María Ángeles Gómez", "Laboratorio Nuevo"]),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(
+                resolver.resolve_mapping("CalcNum", "matters", interactive=True),
+                ("CalcNum", "Cálculo Numérico"),
+            )
+            self.assertEqual(
+                resolver.resolve_professors("MAngeles.Gomez", interactive=True),
+                "María Ángeles Gómez",
+            )
+            self.assertEqual(
+                resolver.resolve_mapping("LabX", "custom_category", interactive=True),
+                ("LabX", "Laboratorio Nuevo"),
+            )
+
+        # Subsequent lookups immediately hit exact, reverse exact, normalized, and dotted-prefix indexes.
+        self.assertEqual(resolver.find_mapping("Cálculo Numérico", "matters"), ("CalcNum", "Cálculo Numérico"))
+        self.assertEqual(resolver.find_mapping("calculo numerico", "matters"), ("CalcNum", "Cálculo Numérico"))
+        self.assertEqual(resolver.find_mapping("calcnum", "matters"), ("CalcNum", "Cálculo Numérico"))
+        self.assertEqual(resolver.resolve_professors("Maria.An", interactive=False), "María Ángeles Gómez")
+        self.assertEqual(resolver.resolve_professors("MAngeles.Go", interactive=False), "María Ángeles Gómez")
+        self.assertEqual(
+            resolver.find_mapping("laboratorio nuevo", "custom_category"),
+            ("LabX", "Laboratorio Nuevo"),
+        )
+        self.assertEqual(resolver.unresolved, {})
+
+    def test_resolve_professors_miss_does_not_repeat_find_mapping(self):
+        mappings_path = self.sandbox / "mappings.json"
+        mappings_path.write_text(
+            json.dumps(
+                {
+                    "matters": {},
+                    "professors": {"David.Vallejo": "David Vallejo"},
+                    "classrooms": {},
+                }
+            ),
+            encoding="utf-8",
+        )
+        resolver = MappingResolver(mappings_path)
+        calls: list[tuple[str, str]] = []
+        original_find = resolver.find_mapping
+
+        def counting_find(code: str, category: str):
+            calls.append((code, category))
+            return original_find(code, category)
+
+        resolver.find_mapping = counting_find  # type: ignore[method-assign]
+
+        self.assertEqual(resolver.resolve_professors("UnknownProf", interactive=False), "UnknownProf")
+        self.assertEqual(calls, [("UnknownProf", "professors")])
+        self.assertEqual(resolver.unresolved, {"professors": {"UnknownProf"}})
+
+        # Repeated misses remain idempotent and still call find_mapping only once per resolution.
+        self.assertEqual(resolver.resolve_professors("UnknownProf", interactive=False), "UnknownProf")
+        self.assertEqual(calls, [("UnknownProf", "professors"), ("UnknownProf", "professors")])
+        self.assertEqual(resolver.unresolved, {"professors": {"UnknownProf"}})
 
     def test_explicit_faculty_and_fixture_reprocess_offline(self):
         cli = self.sandbox_cli()

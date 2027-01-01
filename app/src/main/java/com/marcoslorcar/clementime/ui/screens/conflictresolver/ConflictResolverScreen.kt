@@ -2,6 +2,7 @@
 
 package com.marcoslorcar.clementime.ui.screens.conflictresolver
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +58,24 @@ import com.marcoslorcar.clementime.ui.components.ClemenTimeTopBar
 import com.marcoslorcar.clementime.utils.ScheduleSolution
 import kotlinx.coroutines.launch
 
+private enum class HelpDialog(
+    @StringRes val titleRes: Int,
+    @StringRes val descRes: Int,
+) {
+    GENERAL(
+        titleRes = R.string.conflict_resolver_help_title,
+        descRes = R.string.conflict_resolver_help_desc,
+    ),
+    IGNORE(
+        titleRes = R.string.ignore_help_title,
+        descRes = R.string.ignore_help_desc,
+    ),
+    LAB(
+        titleRes = R.string.conflict_resolver_help_title,
+        descRes = R.string.conflict_resolver_lab_help_desc,
+    ),
+}
+
 @Composable
 fun ConflictResolverScreen(
     onBack: () -> Unit,
@@ -72,47 +91,19 @@ fun ConflictResolverScreen(
         )
     var showSolutionsSheet by remember { mutableStateOf(false) }
     var solutionToConfirm by remember { mutableStateOf<ScheduleSolution?>(null) }
-    var showIgnoreHelpDialog by remember { mutableStateOf(false) }
-    var showLabHelpDialog by remember { mutableStateOf(false) }
-    var showGeneralHelpDialog by remember { mutableStateOf(false) }
+    var activeHelpDialog by remember { mutableStateOf<HelpDialog?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val appliedMessage = stringResource(R.string.conflict_resolver_applied_snackbar)
     val undoAction = stringResource(R.string.action_undo)
 
-    if (showGeneralHelpDialog) {
+    activeHelpDialog?.let { dialog ->
         AlertDialog(
-            onDismissRequest = { showGeneralHelpDialog = false },
-            title = { Text(stringResource(R.string.conflict_resolver_help_title)) },
-            text = { Text(stringResource(R.string.conflict_resolver_help_desc)) },
+            onDismissRequest = { activeHelpDialog = null },
+            title = { Text(stringResource(dialog.titleRes)) },
+            text = { Text(stringResource(dialog.descRes)) },
             confirmButton = {
-                TextButton(onClick = { showGeneralHelpDialog = false }) {
-                    Text(stringResource(R.string.onboarding_got_it))
-                }
-            },
-        )
-    }
-
-    if (showIgnoreHelpDialog) {
-        AlertDialog(
-            onDismissRequest = { showIgnoreHelpDialog = false },
-            title = { Text(stringResource(R.string.ignore_help_title)) },
-            text = { Text(stringResource(R.string.ignore_help_desc)) },
-            confirmButton = {
-                TextButton(onClick = { showIgnoreHelpDialog = false }) {
-                    Text(stringResource(R.string.onboarding_got_it))
-                }
-            },
-        )
-    }
-
-    if (showLabHelpDialog) {
-        AlertDialog(
-            onDismissRequest = { showLabHelpDialog = false },
-            title = { Text(stringResource(R.string.conflict_resolver_help_title)) },
-            text = { Text(stringResource(R.string.conflict_resolver_lab_help_desc)) },
-            confirmButton = {
-                TextButton(onClick = { showLabHelpDialog = false }) {
+                TextButton(onClick = { activeHelpDialog = null }) {
                     Text(stringResource(R.string.onboarding_got_it))
                 }
             },
@@ -162,7 +153,7 @@ fun ConflictResolverScreen(
                             )
                         }
                     }
-                    IconButton(onClick = { showGeneralHelpDialog = true }) {
+                    IconButton(onClick = { activeHelpDialog = HelpDialog.GENERAL }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.HelpOutline,
                             contentDescription = stringResource(R.string.content_description_help),
@@ -237,8 +228,8 @@ fun ConflictResolverScreen(
                     onSelectPreferenceMode = viewModel::setPreferenceMode,
                     onToggleIgnored = viewModel::toggleSlotIgnored,
                     onSelectLabGroup = viewModel::selectLabGroup,
-                    onShowIgnoreHelp = { showIgnoreHelpDialog = true },
-                    onShowLabHelp = { showLabHelpDialog = true },
+                    onShowIgnoreHelp = { activeHelpDialog = HelpDialog.IGNORE },
+                    onShowLabHelp = { activeHelpDialog = HelpDialog.LAB },
                     onboardingTooltipsEnabled = uiState.onboardingTooltipsEnabled,
                     hasSeenPrioritiesTooltip = uiState.hasSeenPrioritiesTooltip,
                     onMarkPrioritiesTooltipSeen = viewModel::markPrioritiesTooltipSeen,
