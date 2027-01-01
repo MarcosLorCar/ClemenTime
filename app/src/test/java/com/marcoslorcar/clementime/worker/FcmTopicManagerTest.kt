@@ -2,6 +2,7 @@ package com.marcoslorcar.clementime.worker
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.marcoslorcar.clementime.data.FcmRegistrationSnapshot
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SyncMode
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
@@ -421,7 +422,7 @@ class FcmTopicManagerTest {
         // Legacy upgrade: linked online faculty with blank hash and blank checked key -> true.
         assertTrue(
             FcmTopicManager.shouldEnqueueExamBackfill(
-                SettingsRepository.FcmRegistrationSnapshot(
+                FcmRegistrationSnapshot(
                     syncMode = SyncMode.ONLINE,
                     universityId = "uclm",
                     facultyId = "esi",
@@ -434,7 +435,7 @@ class FcmTopicManagerTest {
         // Faculty checked with no exam feed -> false.
         assertFalse(
             FcmTopicManager.shouldEnqueueExamBackfill(
-                SettingsRepository.FcmRegistrationSnapshot(
+                FcmRegistrationSnapshot(
                     syncMode = SyncMode.ONLINE,
                     universityId = "uclm",
                     facultyId = "esi",
@@ -447,7 +448,7 @@ class FcmTopicManagerTest {
         // Explicit retry flag overrides checked key and known hash -> true.
         assertTrue(
             FcmTopicManager.shouldEnqueueExamBackfill(
-                SettingsRepository.FcmRegistrationSnapshot(
+                FcmRegistrationSnapshot(
                     syncMode = SyncMode.ONLINE,
                     universityId = "uclm",
                     facultyId = "esi",
@@ -461,7 +462,7 @@ class FcmTopicManagerTest {
         // Offline or unlinked -> false even when retry flag is set.
         assertFalse(
             FcmTopicManager.shouldEnqueueExamBackfill(
-                SettingsRepository.FcmRegistrationSnapshot(
+                FcmRegistrationSnapshot(
                     syncMode = SyncMode.OFFLINE,
                     universityId = "uclm",
                     facultyId = "esi",
@@ -471,7 +472,7 @@ class FcmTopicManagerTest {
         )
         assertFalse(
             FcmTopicManager.shouldEnqueueExamBackfill(
-                SettingsRepository.FcmRegistrationSnapshot(
+                FcmRegistrationSnapshot(
                     syncMode = SyncMode.ONLINE,
                     universityId = "uclm",
                     facultyId = "",

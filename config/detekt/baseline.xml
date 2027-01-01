@@ -13,7 +13,7 @@
     <ID>InjectDispatcher:ClemenTimeFirebaseMessagingService.kt:ClemenTimeFirebaseMessagingService$IO</ID>
     <ID>InjectDispatcher:FcmTopicManager.kt:FcmTopicManager$IO</ID>
     <ID>LongParameterList:ExamsContent.kt:private fun LazyListScope.examGroupItems</ID>
-    <ID>LongParameterList:FcmTopicManager.kt:FcmTopicManager$internal suspend fun syncRegistrationInternal: SettingsRepository.FcmRegistrationSnapshot</ID>
+    <ID>LongParameterList:FcmTopicManager.kt:FcmTopicManager$internal suspend fun syncRegistrationInternal: FcmRegistrationSnapshot</ID>
     <ID>LongParameterList:ImportRepository.kt:ImportRepository$internal suspend fun syncRemoteExams: Result&lt;List&lt;String&gt;&gt;</ID>
     <ID>LongParameterList:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$internal suspend fun runBackgroundSync: Result</ID>
     <ID>LongParameterList:ScheduleUpdateWorker.kt:ScheduleUpdateWorker.Companion$private suspend fun performSyncForSemester: SyncResult?</ID>

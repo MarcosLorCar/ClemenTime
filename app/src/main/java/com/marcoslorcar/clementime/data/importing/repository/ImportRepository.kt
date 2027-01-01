@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.EntryType
+import com.marcoslorcar.clementime.data.ExamImportOutcome
 import com.marcoslorcar.clementime.data.PeriodType
 import com.marcoslorcar.clementime.data.ScheduleDao
 import com.marcoslorcar.clementime.data.SettingsRepository
@@ -201,19 +202,19 @@ internal constructor(
             }
             val outcome =
                 if (decision is ExamCatalogDecision.NoExamFeed) {
-                    SettingsRepository.ExamImportOutcome.NoExamFeed
+                    ExamImportOutcome.NoExamFeed
                 } else {
                     try {
                         // Reconcile all stored subjects before advancing the faculty-wide hash.
                         if (resolvedExams != null) {
                             dao.reconcileRemoteExams(resolvedExams.exams, LocalDate.now())
-                            SettingsRepository.ExamImportOutcome.Imported(resolvedExams.hash)
+                            ExamImportOutcome.Imported(resolvedExams.hash)
                         } else {
-                            SettingsRepository.ExamImportOutcome.NeedsSync
+                            ExamImportOutcome.NeedsSync
                         }
                     } catch (_: DateTimeParseException) {
                         // An invalid exam date or time rolls back only the exam transaction.
-                        SettingsRepository.ExamImportOutcome.NeedsSync
+                        ExamImportOutcome.NeedsSync
                     }
                 }
             settings.recordExamImport(faculty, outcome)

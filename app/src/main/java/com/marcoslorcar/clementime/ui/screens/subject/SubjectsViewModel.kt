@@ -447,9 +447,7 @@ constructor(
             is SubjectsUiEvent.SemesterChanged -> {
                 clearSelection()
                 viewModelScope.launch {
-                    settingsRepository.setCurrentSemester(event.semester)
-                    settingsRepository.setHasManuallyChangedSemester(true)
-                    settingsRepository.setWasSemesterAutoChanged(false)
+                    settingsRepository.selectSemesterManually(event.semester)
                 }
             }
             is SubjectsUiEvent.ToggleSemesterSwitcher -> {
@@ -457,8 +455,7 @@ constructor(
                 _isSemesterSwitcherVisible.value = nextVisible
                 if (nextVisible) {
                     viewModelScope.launch {
-                        settingsRepository.setHasManuallyChangedSemester(true)
-                        settingsRepository.setWasSemesterAutoChanged(false)
+                        settingsRepository.markSemesterManuallyChanged()
                     }
                 }
             }

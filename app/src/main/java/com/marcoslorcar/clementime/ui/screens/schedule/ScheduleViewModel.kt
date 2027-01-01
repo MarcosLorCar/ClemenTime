@@ -234,9 +234,7 @@ constructor(
 
     fun changeSemester(semester: Int) {
         viewModelScope.launch {
-            settingsRepository.setCurrentSemester(semester)
-            settingsRepository.setHasManuallyChangedSemester(true)
-            settingsRepository.setWasSemesterAutoChanged(false)
+            settingsRepository.selectSemesterManually(semester)
         }
     }
 
@@ -255,8 +253,7 @@ constructor(
         _isSemesterSwitcherVisible.value = !_isSemesterSwitcherVisible.value
         if (_isSemesterSwitcherVisible.value) {
             viewModelScope.launch {
-                settingsRepository.setHasManuallyChangedSemester(true)
-                settingsRepository.setWasSemesterAutoChanged(false)
+                settingsRepository.markSemesterManuallyChanged()
             }
         }
     }

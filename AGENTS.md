@@ -88,7 +88,7 @@ pre-commit run --all-files                                    # run all pre-comm
 ### Testability Conventions (Do Not "Clean These Up")
 
 Unit tests use JUnit 4 + `kotlinx-coroutines-test` with a **shared hand-written fake DAO** (`app/src/test/java/com/marcoslorcar/clementime/testing/FakeScheduleDao.kt`) and real `SettingsRepository` instances backed by `InMemoryPreferences` (`inMemorySettingsRepository(...)` in `app/src/test/java/com/marcoslorcar/clementime/testing/TestSettingsRepository.kt`). There is no Robolectric and no mocking framework.
-- `SettingsRepository` is `open` (with only `setCurrentSemester`, `setPeriodConfig`, `resetScheduleHashes`, `setLastKnownScheduleHash`, `setSelectedFaculty`, and `saveRemoteImportHashes` kept `open` for `RecordingSettingsRepositoryForImport`), takes `@ApplicationContext Context?` (nullable), and wraps DataStore reads in try/catch returning default flows.
+- `SettingsRepository` is `open` (with only `setCurrentSemester`, `setPeriodConfig`, `resetScheduleHashes`, `setLastKnownScheduleHash`, `setSelectedFaculty`, `saveRemoteImportHashes`, and `commitImportSettings` kept `open` for `RecordingSettingsRepositoryForImport`), takes `@ApplicationContext Context?` (nullable), and wraps DataStore reads in try/catch returning default flows.
 - ViewModels take `@ApplicationContext private val context: Context? = null` and null-check before touching Android APIs.
 - Making these non-nullable or final breaks the test suite. Adding a `ScheduleDao` method requires updating `FakeScheduleDao`.
 
