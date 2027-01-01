@@ -44,7 +44,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -597,7 +596,8 @@ internal constructor(
 
         conflictCalculationJob =
             viewModelScope.launch(defaultDispatcher) {
-                val computedStatus = calculateConflictStatus(selected, existing) { !isActive }
+                val job = coroutineContext[Job]
+                val computedStatus = calculateConflictStatus(selected, existing) { job?.isActive == false }
                 ensureActive()
                 _uiState.update { current ->
                     if (

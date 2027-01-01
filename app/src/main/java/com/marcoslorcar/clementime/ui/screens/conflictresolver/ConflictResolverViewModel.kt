@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +28,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 enum class PreferenceMode {
@@ -91,6 +91,7 @@ internal constructor(
             .mapLatest { subjects ->
                 try {
                     val solverContext = currentCoroutineContext()
+                    val solverJob = solverContext[Job]
                     val solutions =
                         if (solveConflicts != null) {
                             solveConflicts(subjects)
@@ -98,7 +99,7 @@ internal constructor(
                             ConflictSolver.findSolutions(
                                 subjects = subjects,
                                 maxSolutions = ConflictSolver.DEFAULT_MAX_SOLUTIONS,
-                                isCancelled = { !solverContext.isActive },
+                                isCancelled = { solverJob?.isActive == false },
                             )
                         }
                     solverContext.ensureActive()

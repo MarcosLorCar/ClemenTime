@@ -1110,46 +1110,29 @@ class ImportViewModelTest {
             com.marcoslorcar.clementime.data.SubjectWithSlots(subject, slots)
         }
 
-        // Warmup
-        repeat(3) {
-            viewModel.calculateConflictStatus(selected, emptyList())
+        var checksImport = 0
+        val importStatus =
+            viewModel.calculateConflictStatus(selected, emptyList()) {
+                checksImport++
+                false
+            }
+        var checksFull1000 = 0
+        val fullSolutions =
             com.marcoslorcar.clementime.utils.ConflictSolver.findSolutions(
                 subjects = subjectsWithSlots,
                 maxSolutions = com.marcoslorcar.clementime.utils.ConflictSolver.DEFAULT_MAX_SOLUTIONS,
+                isCancelled = {
+                    checksFull1000++
+                    false
+                },
             )
-        }
 
-        val importTimesNs = LongArray(7)
-        val full1000TimesNs = LongArray(7)
-        var importStatus: ConflictStatus = ConflictStatus.None
-        for (i in importTimesNs.indices) {
-            val startImport = System.nanoTime()
-            importStatus = viewModel.calculateConflictStatus(selected, emptyList())
-            importTimesNs[i] = System.nanoTime() - startImport
-
-            val startFull = System.nanoTime()
-            val fullSolutions =
-                com.marcoslorcar.clementime.utils.ConflictSolver.findSolutions(
-                    subjects = subjectsWithSlots,
-                    maxSolutions = com.marcoslorcar.clementime.utils.ConflictSolver.DEFAULT_MAX_SOLUTIONS,
-                )
-            full1000TimesNs[i] = System.nanoTime() - startFull
-            assertEquals(1000, fullSolutions.size)
-            assertEquals(0, fullSolutions.first().overlapsCount)
-        }
-
+        assertEquals(1000, fullSolutions.size)
+        assertEquals(0, fullSolutions.first().overlapsCount)
         assertEquals(ConflictStatus.Valid, importStatus)
-        importTimesNs.sort()
-        full1000TimesNs.sort()
-        val medianImportMs = importTimesNs[importTimesNs.size / 2] / 1_000_000.0
-        val medianFull1000Ms = full1000TimesNs[full1000TimesNs.size / 2] / 1_000_000.0
-        println(
-            "IMPORT_SOLVER_REGRESSION medianImport=%.3f ms, medianFull1000=%.3f ms"
-                .format(java.util.Locale.US, medianImportMs, medianFull1000Ms)
-        )
         assertTrue(
-            "Expected ImportViewModel.calculateConflictStatus ($medianImportMs ms) to be much faster than 1000-solution solve ($medianFull1000Ms ms)",
-            medianImportMs * 3.0 < medianFull1000Ms,
+            "Expected ImportViewModel.calculateConflictStatus ($checksImport checks) to visit at least 20x fewer DFS checks than 1000-solution solve ($checksFull1000 checks)",
+            checksImport * 20 < checksFull1000,
         )
     }
 

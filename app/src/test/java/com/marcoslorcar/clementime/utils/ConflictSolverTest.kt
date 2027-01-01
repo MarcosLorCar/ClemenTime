@@ -761,7 +761,6 @@ class ConflictSolverTest {
         val data = buildConflictFreeMultiVariantSubjects()
 
         var checksLimit1000 = 0
-        val start1000 = System.nanoTime()
         val solutions1000 =
             ConflictSolver.findSolutions(
                 subjects = data,
@@ -771,10 +770,8 @@ class ConflictSolverTest {
                     false
                 },
             )
-        val elapsed1000Ms = (System.nanoTime() - start1000) / 1_000_000.0
 
         var checksLimit1 = 0
-        val start1 = System.nanoTime()
         val solutions1 =
             ConflictSolver.findSolutions(
                 subjects = data,
@@ -784,18 +781,12 @@ class ConflictSolverTest {
                     false
                 },
             )
-        val elapsed1Ms = (System.nanoTime() - start1) / 1_000_000.0
 
         assertEquals(1000, solutions1000.size)
         assertEquals(1, solutions1.size)
         assertEquals(solutions1000.first().overlapsCount, solutions1.first().overlapsCount)
         assertEquals(solutions1000.first().overlappingSlotIds.size, solutions1.first().overlappingSlotIds.size)
 
-        println(
-            "SOLVER_BENCHMARK maxSolutions=1000: checks=$checksLimit1000, elapsed=%.3f ms; "
-                .format(java.util.Locale.US, elapsed1000Ms) +
-                "maxSolutions=1: checks=$checksLimit1, elapsed=%.3f ms".format(java.util.Locale.US, elapsed1Ms)
-        )
         assertTrue(
             "Expected maxSolutions=1 ($checksLimit1 checks) to be at least 20x fewer than maxSolutions=1000 ($checksLimit1000 checks)",
             checksLimit1 * 20 < checksLimit1000,
