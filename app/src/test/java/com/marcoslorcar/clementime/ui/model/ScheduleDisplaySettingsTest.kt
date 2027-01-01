@@ -1,7 +1,5 @@
 package com.marcoslorcar.clementime.ui.model
 
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
 import com.marcoslorcar.clementime.data.ActiveSlotTimeBounds
 import com.marcoslorcar.clementime.data.ClassSlot
 import com.marcoslorcar.clementime.data.Converters
@@ -61,7 +59,7 @@ class ScheduleDisplaySettingsTest {
             ActiveSlotTimeBounds(earliestStart = LocalTime.of(12, 0), latestEnd = LocalTime.of(10, 0))
         )
 
-        assertEquals(0, store.writeCalls)
+        assertEquals(0, store.updateCount)
         assertEquals(8, settings.dayStartHourFlow.first())
         assertEquals(30, settings.dayStartMinuteFlow.first())
         assertEquals(21, settings.dayEndHourFlow.first())
@@ -76,7 +74,7 @@ class ScheduleDisplaySettingsTest {
             ActiveSlotTimeBounds(earliestStart = LocalTime.of(8, 15), latestEnd = LocalTime.of(19, 45))
         )
 
-        assertEquals(0, store.writeCalls)
+        assertEquals(0, store.updateCount)
     }
 
     @Test
@@ -192,7 +190,7 @@ class ScheduleDisplaySettingsTest {
         assertEquals(30, settings.dayStartMinuteFlow.first())
         assertEquals(20, settings.dayEndHourFlow.first())
         assertEquals(15, settings.dayEndMinuteFlow.first())
-        assertEquals(1, store.writeCalls)
+        assertEquals(1, store.updateCount)
 
         val emptyBounds = FakeScheduleDao().getActiveVisibleSlotTimeBounds()
         assertNull(emptyBounds?.earliestStart)
@@ -205,23 +203,13 @@ private suspend fun countingSettings(
     startMinute: Int,
     endHour: Int,
     endMinute: Int,
-): Pair<SettingsRepository, CountingPreferences> {
-    val store = CountingPreferences()
+): Pair<SettingsRepository, InMemoryPreferences> {
+    val store = InMemoryPreferences()
     val settings =
         SettingsRepository(store).apply {
             setDayStartTime(startHour, startMinute)
             setDayEndTime(endHour, endMinute)
         }
-    store.writeCalls = 0
+    store.resetUpdateCount()
     return settings to store
-}
-
-private class CountingPreferences(private val delegate: InMemoryPreferences = InMemoryPreferences()) :
-    DataStore<Preferences> by delegate {
-    var writeCalls = 0
-
-    override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
-        writeCalls++
-        return delegate.updateData(transform)
-    }
 }

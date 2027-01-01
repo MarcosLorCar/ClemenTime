@@ -281,7 +281,6 @@
     <string name="about_app_description">ClemenTime para Android</string>
     <string name="privacy_policy_label">Política de Privacidad</string>
 
-    <string name="widget_loading">Cargando…</string>
     <string name="widget_error">Error al cargar el horario</string>
     <string name="widget_today_pill">Hoy • %1$s</string>
     <string name="widget_tomorrow_pill">Mañana • %1$s</string>

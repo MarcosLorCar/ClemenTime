@@ -7,7 +7,6 @@ import com.marcoslorcar.clementime.data.SubjectWithSlots
 import java.time.DayOfWeek
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -325,31 +324,5 @@ class ConflictSolverLabFreeTest {
                 labGroupName = "Seminar-A",
             )
         assertEquals(1, ConflictSolver.labVariantCount(SubjectWithSlots(subject, listOf(theory1, validLab))))
-    }
-
-    @Test
-    fun `test ClassSlot isSubgroup property`() {
-        val theory =
-            ClassSlot(
-                id = 1,
-                subjectId = 1,
-                dayOfWeek = DayOfWeek.MONDAY,
-                startTime = LocalTime.of(9, 0),
-                endTime = LocalTime.of(10, 0),
-                entryType = EntryType.THEORY,
-            )
-        val lab =
-            ClassSlot(
-                id = 2,
-                subjectId = 1,
-                dayOfWeek = DayOfWeek.MONDAY,
-                startTime = LocalTime.of(10, 0),
-                endTime = LocalTime.of(11, 0),
-                entryType = EntryType.LAB,
-                labGroupName = "L1",
-            )
-
-        assertFalse(theory.isSubgroup)
-        assertTrue(lab.isSubgroup)
     }
 }

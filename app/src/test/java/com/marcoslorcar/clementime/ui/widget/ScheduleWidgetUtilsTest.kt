@@ -372,4 +372,10 @@ class ScheduleWidgetUtilsTest {
         assertTrue(retryTriggered)
         assertEquals(2, attempts)
     }
+
+    @Test
+    fun midnightAlarmMethods_returnSafelyWhenContextIsNull() {
+        ScheduleWidgetUtils.scheduleMidnightAlarm(null)
+        ScheduleWidgetUtils.cancelMidnightAlarm(null)
+    }
 }

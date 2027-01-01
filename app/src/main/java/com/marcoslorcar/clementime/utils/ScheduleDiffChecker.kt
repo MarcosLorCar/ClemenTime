@@ -91,20 +91,6 @@ object ScheduleDiffChecker {
         return hashes
     }
 
-    fun findDiffs(
-        existingSubjects: List<SubjectWithSlots>,
-        remoteSlots: List<JsonFlatSlot>,
-        currentSemester: Int,
-        previousRemoteSubjectHashes: Map<String, String> = emptyMap(),
-    ): List<SlotDiff> =
-        evaluateRemoteSchedule(
-                existingSubjects = existingSubjects,
-                remoteSlots = remoteSlots,
-                currentSemester = currentSemester,
-                previousRemoteSubjectHashes = previousRemoteSubjectHashes,
-            )
-            .diffs
-
     fun evaluateRemoteSchedule(
         existingSubjects: List<SubjectWithSlots>,
         remoteSlots: List<JsonFlatSlot>,
