@@ -444,6 +444,8 @@ class ImportViewModelTest {
             assertTrue(resetIdx >= 0)
             assertTrue(resetIdx < setFacultyIdx)
             assertTrue(resetIdx < setHashIdx)
+            // 1 initial seed edit + 1 batched faculty-switch/reset edit + 1 batched post-import commit edit.
+            assertEquals(3, recordingSettings.store.updateCount)
         }
 
     @Test
@@ -537,11 +539,14 @@ class ImportViewModelTest {
             assertTrue(viewModel.uiState.value is ImportUiState.Success)
             assertEquals(PeriodConfig(PeriodType.TRIMESTERS, 3), recordingSettings.periodConfigFlow.first())
             assertEquals(3, recordingSettings.currentSemesterFlow.first())
+            assertTrue(recordingSettings.wasSemesterAutoChangedFlow.first())
             val periodIdx = recordingSettings.events.indexOf("setPeriodConfig:TRIMESTERS:3")
             val semIdx = recordingSettings.events.indexOf("setCurrentSemester:3")
             assertTrue(periodIdx >= 0)
             assertTrue(periodIdx < semIdx)
             assertTrue(recordingSettings.events.contains("setHash:3:hash_3t"))
+            // 1 faculty link edit + 1 batched post-import commit edit (period + semester + auto-change + hash).
+            assertEquals(2, recordingSettings.store.updateCount)
         }
 
     @Test
@@ -1588,18 +1593,23 @@ class ImportViewModelTest {
 
             var byIdCalls = 0
             var fallbackCalls = 0
-            viewModel.persistRemoteImportHashes(
-                targetSemesters = listOf(1, 2, 3),
-                remoteHash = "remote-hash-multi",
-                includeSubjectHashes = true,
-                loadCachedSlotsById = {
-                    byIdCalls++
-                    sharedSlots
-                },
-                loadCachedSlotsForSemester = {
-                    fallbackCalls++
-                    emptyList()
-                },
+            val (scheduleHashes, subjectHashes) =
+                viewModel.collectRemoteImportHashes(
+                    targetSemesters = listOf(1, 2, 3),
+                    remoteHash = "remote-hash-multi",
+                    includeSubjectHashes = true,
+                    loadCachedSlotsById = {
+                        byIdCalls++
+                        sharedSlots
+                    },
+                    loadCachedSlotsForSemester = {
+                        fallbackCalls++
+                        emptyList()
+                    },
+                )
+            settings.commitImportSettings(
+                scheduleHashesBySemester = scheduleHashes,
+                subjectHashesBySemester = subjectHashes,
             )
 
             assertEquals(1, byIdCalls)
@@ -1663,44 +1673,49 @@ class ImportViewModelTest {
 
             var byIdCalls = 0
             val fallbackSemesters = mutableListOf<Int>()
-            viewModel.persistRemoteImportHashes(
-                targetSemesters = listOf(1, 2),
-                remoteHash = "hash-fallback",
-                includeSubjectHashes = true,
-                loadCachedSlotsById = {
-                    byIdCalls++
-                    emptyList()
-                },
-                loadCachedSlotsForSemester = { sem ->
-                    fallbackSemesters.add(sem)
-                    if (sem == 1) {
-                        listOf(
-                            JsonFlatSlot(
-                                grupo = "1A",
-                                cuatrimestre = "1C",
-                                dia = "Lunes",
-                                horaInicio = "09:00",
-                                horaFin = "11:00",
-                                asignatura = "Sistemas Operativos",
-                                codigo = "SO",
-                                tipo = "teoría",
+            val (scheduleHashes, subjectHashes) =
+                viewModel.collectRemoteImportHashes(
+                    targetSemesters = listOf(1, 2),
+                    remoteHash = "hash-fallback",
+                    includeSubjectHashes = true,
+                    loadCachedSlotsById = {
+                        byIdCalls++
+                        emptyList()
+                    },
+                    loadCachedSlotsForSemester = { sem ->
+                        fallbackSemesters.add(sem)
+                        if (sem == 1) {
+                            listOf(
+                                JsonFlatSlot(
+                                    grupo = "1A",
+                                    cuatrimestre = "1C",
+                                    dia = "Lunes",
+                                    horaInicio = "09:00",
+                                    horaFin = "11:00",
+                                    asignatura = "Sistemas Operativos",
+                                    codigo = "SO",
+                                    tipo = "teoría",
+                                )
                             )
-                        )
-                    } else {
-                        listOf(
-                            JsonFlatSlot(
-                                grupo = "1A",
-                                cuatrimestre = "2C",
-                                dia = "Martes",
-                                horaInicio = "10:00",
-                                horaFin = "12:00",
-                                asignatura = "Redes",
-                                codigo = "RED",
-                                tipo = "teoría",
+                        } else {
+                            listOf(
+                                JsonFlatSlot(
+                                    grupo = "1A",
+                                    cuatrimestre = "2C",
+                                    dia = "Martes",
+                                    horaInicio = "10:00",
+                                    horaFin = "12:00",
+                                    asignatura = "Redes",
+                                    codigo = "RED",
+                                    tipo = "teoría",
+                                )
                             )
-                        )
-                    }
-                },
+                        }
+                    },
+                )
+            settings.commitImportSettings(
+                scheduleHashesBySemester = scheduleHashes,
+                subjectHashesBySemester = subjectHashes,
             )
 
             assertEquals(1, byIdCalls)
@@ -1729,36 +1744,46 @@ class ImportViewModelTest {
                 )
 
             var cacheCalls = 0
-            viewModel.persistRemoteImportHashes(
-                targetSemesters = listOf(1, 2),
-                remoteHash = "   ",
-                includeSubjectHashes = false,
-                loadCachedSlotsById = {
-                    cacheCalls++
-                    emptyList()
-                },
-                loadCachedSlotsForSemester = {
-                    cacheCalls++
-                    emptyList()
-                },
+            val (emptySched, emptySubj) =
+                viewModel.collectRemoteImportHashes(
+                    targetSemesters = listOf(1, 2),
+                    remoteHash = "   ",
+                    includeSubjectHashes = false,
+                    loadCachedSlotsById = {
+                        cacheCalls++
+                        emptyList()
+                    },
+                    loadCachedSlotsForSemester = {
+                        cacheCalls++
+                        emptyList()
+                    },
+                )
+            settings.commitImportSettings(
+                scheduleHashesBySemester = emptySched,
+                subjectHashesBySemester = emptySubj,
             )
 
             assertEquals(0, cacheCalls)
             assertEquals(0, dao.getAllActiveSubjectsWithSlotsCallCount)
             assertEquals(0, store.updateCount)
 
-            viewModel.persistRemoteImportHashes(
-                targetSemesters = listOf(1, 2),
-                remoteHash = "hash-only",
-                includeSubjectHashes = false,
-                loadCachedSlotsById = {
-                    cacheCalls++
-                    emptyList()
-                },
-                loadCachedSlotsForSemester = {
-                    cacheCalls++
-                    emptyList()
-                },
+            val (hashOnlySched, hashOnlySubj) =
+                viewModel.collectRemoteImportHashes(
+                    targetSemesters = listOf(1, 2),
+                    remoteHash = "hash-only",
+                    includeSubjectHashes = false,
+                    loadCachedSlotsById = {
+                        cacheCalls++
+                        emptyList()
+                    },
+                    loadCachedSlotsForSemester = {
+                        cacheCalls++
+                        emptyList()
+                    },
+                )
+            settings.commitImportSettings(
+                scheduleHashesBySemester = hashOnlySched,
+                subjectHashesBySemester = hashOnlySubj,
             )
 
             assertEquals(0, cacheCalls)
@@ -1806,6 +1831,7 @@ class ImportViewModelTest {
 
             assertTrue(viewModel.uiState.value is ImportUiState.Success)
             assertEquals(1, recordingSettings.saveRemoteImportHashesCount)
+            assertEquals(2, store.updateCount)
             assertEquals("hash_all", recordingSettings.getLastKnownScheduleHashFlow(1).first())
             assertEquals("hash_all", recordingSettings.getLastKnownScheduleHashFlow(2).first())
             assertEquals("hash_all", recordingSettings.getLastKnownScheduleHashFlow(3).first())
@@ -2066,7 +2092,7 @@ class ImportViewModelTest {
                     },
                     loadCacheSnapshot = {
                         delay(60L)
-                        repository.remoteCache.readCacheSnapshotInDir(cacheDir)
+                        repository.readRemoteCacheSnapshotInDir(cacheDir)
                     },
                 )
                 advanceUntilIdle()
@@ -2093,7 +2119,7 @@ private suspend fun recordingSettingsForImport(
     return RecordingSettingsRepositoryForImport(store)
 }
 
-private class RecordingSettingsRepositoryForImport(store: InMemoryPreferences = InMemoryPreferences()) :
+private class RecordingSettingsRepositoryForImport(val store: InMemoryPreferences = InMemoryPreferences()) :
     SettingsRepository(store) {
     data class FacultyCall(
         val universityId: String,
@@ -2131,8 +2157,20 @@ private class RecordingSettingsRepositoryForImport(store: InMemoryPreferences = 
         universityName: String?,
         facultyName: String?,
         fcmTopicPrefix: String?,
+        resetScheduleHashes: Boolean,
     ) {
-        super.setSelectedFaculty(universityId, facultyId, universityName, facultyName, fcmTopicPrefix)
+        super.setSelectedFaculty(
+            universityId,
+            facultyId,
+            universityName,
+            facultyName,
+            fcmTopicPrefix,
+            resetScheduleHashes,
+        )
+        if (resetScheduleHashes) {
+            resetHashesCount++
+            events.add("resetHashes")
+        }
         setFacultyCalls.add(FacultyCall(universityId, facultyId, universityName, facultyName, fcmTopicPrefix))
         events.add("setFaculty:$universityId:$facultyId")
     }
@@ -2150,6 +2188,37 @@ private class RecordingSettingsRepositoryForImport(store: InMemoryPreferences = 
         saveRemoteImportHashesCount++
         scheduleHashesBySemester.forEach { (semester, hash) ->
             if (hash.isNotBlank()) {
+                events.add("setHash:$semester:$hash")
+            }
+        }
+    }
+
+    override suspend fun commitImportSettings(
+        periodConfig: PeriodConfig?,
+        currentSemester: Int?,
+        wasSemesterAutoChanged: Boolean?,
+        scheduleHashesBySemester: Map<Int, String>,
+        subjectHashesBySemester: Map<Int, Map<String, String>>,
+    ) {
+        super.commitImportSettings(
+            periodConfig = periodConfig,
+            currentSemester = currentSemester,
+            wasSemesterAutoChanged = wasSemesterAutoChanged,
+            scheduleHashesBySemester = scheduleHashesBySemester,
+            subjectHashesBySemester = subjectHashesBySemester,
+        )
+        if (periodConfig != null) {
+            val saved = periodConfigFlow.first()
+            events.add("setPeriodConfig:${saved.type.name}:${saved.count}")
+        }
+        if (currentSemester != null) {
+            events.add("setCurrentSemester:$currentSemester")
+        }
+        val validScheduleHashes = scheduleHashesBySemester.filterValues { it.isNotBlank() }
+        val validSubjectHashes = subjectHashesBySemester.filterValues { it.isNotEmpty() }
+        if (validScheduleHashes.isNotEmpty() || validSubjectHashes.isNotEmpty()) {
+            saveRemoteImportHashesCount++
+            validScheduleHashes.forEach { (semester, hash) ->
                 events.add("setHash:$semester:$hash")
             }
         }

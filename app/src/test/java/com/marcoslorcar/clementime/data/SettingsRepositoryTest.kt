@@ -12,6 +12,7 @@ import com.marcoslorcar.clementime.utils.DAY_END_TIME
 import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.worker.FcmTopicManager
 import java.io.IOException
+import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -119,29 +120,29 @@ class SettingsRepositoryTest {
     @Test
     fun resolveSelectedUniversityAndFaculty_migratesLegacyHashesOrDefaultsEmpty() {
         // Fresh install: stored ID null/blank and no legacy hashes -> ""
-        assertEquals("", SettingsRepository.resolveSelectedUniversityId(null, null, null))
-        assertEquals("", SettingsRepository.resolveSelectedUniversityId("", "", ""))
-        assertEquals("", SettingsRepository.resolveSelectedFacultyId(null, null, null))
-        assertEquals("", SettingsRepository.resolveSelectedFacultyId("", "", ""))
+        assertEquals("", resolveSelectedUniversityId(null, null, null))
+        assertEquals("", resolveSelectedUniversityId("", "", ""))
+        assertEquals("", resolveSelectedFacultyId(null, null, null))
+        assertEquals("", resolveSelectedFacultyId("", "", ""))
 
         // Legacy user with saved hash 1 or 2 -> "uclm" / "esi"
         assertEquals(
             SettingsRepository.LEGACY_FALLBACK_UNIVERSITY_ID,
-            SettingsRepository.resolveSelectedUniversityId(null, "abc123", null),
+            resolveSelectedUniversityId(null, "abc123", null),
         )
         assertEquals(
             SettingsRepository.LEGACY_FALLBACK_FACULTY_ID,
-            SettingsRepository.resolveSelectedFacultyId(null, null, "def456"),
+            resolveSelectedFacultyId(null, null, "def456"),
         )
 
         // Explicit stored ID wins even if legacy hashes exist
         assertEquals(
             "upm",
-            SettingsRepository.resolveSelectedUniversityId("upm", "abc123", "def456"),
+            resolveSelectedUniversityId("upm", "abc123", "def456"),
         )
         assertEquals(
             "etsiinf",
-            SettingsRepository.resolveSelectedFacultyId("etsiinf", "abc123", "def456"),
+            resolveSelectedFacultyId("etsiinf", "abc123", "def456"),
         )
     }
 
@@ -262,30 +263,30 @@ class SettingsRepositoryTest {
         // Explicit sync_mode wins over legacy interval keys
         assertEquals(
             SyncMode.OFFLINE,
-            SettingsRepository.resolveLegacySyncMode("OFFLINE", explicitMinutes = 360, explicitHours = 6),
+            resolveLegacySyncMode("OFFLINE", explicitMinutes = 360, explicitHours = 6),
         )
         assertEquals(
             SyncMode.ONLINE,
-            SettingsRepository.resolveLegacySyncMode("ONLINE", explicitMinutes = 0, explicitHours = 0),
+            resolveLegacySyncMode("ONLINE", explicitMinutes = 0, explicitHours = 0),
         )
         // Fresh or v1.3.3 default (never touched interval setting) -> ONLINE (zero-friction FCM)
         assertEquals(
             SyncMode.ONLINE,
-            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = null, explicitHours = null),
+            resolveLegacySyncMode(null, explicitMinutes = null, explicitHours = null),
         )
         // Legacy user with periodic polling enabled -> ONLINE
         assertEquals(
             SyncMode.ONLINE,
-            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = 360, explicitHours = 6),
+            resolveLegacySyncMode(null, explicitMinutes = 360, explicitHours = 6),
         )
         // Legacy user who explicitly turned auto-update off (0) -> OFFLINE
         assertEquals(
             SyncMode.OFFLINE,
-            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = 0, explicitHours = 0),
+            resolveLegacySyncMode(null, explicitMinutes = 0, explicitHours = 0),
         )
         assertEquals(
             SyncMode.OFFLINE,
-            SettingsRepository.resolveLegacySyncMode(null, explicitMinutes = null, explicitHours = 0),
+            resolveLegacySyncMode(null, explicitMinutes = null, explicitHours = 0),
         )
     }
 
@@ -401,6 +402,136 @@ class SettingsRepositoryTest {
     }
 
     @Test
+    fun semesterBatchHelpers_commitAllFlagsInSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        repository.setWasSemesterAutoChanged(true)
+        val afterSeed = store.updateCount
+
+        repository.selectSemesterManually(3)
+        assertEquals(1, store.updateCount - afterSeed)
+        assertEquals(3, repository.currentSemesterFlow.first())
+        assertTrue(repository.hasManuallyChangedSemesterFlow.first())
+        assertFalse(repository.wasSemesterAutoChangedFlow.first())
+
+        repository.setHasManuallyChangedSemester(false)
+        repository.setWasSemesterAutoChanged(true)
+        val beforeMark = store.updateCount
+
+        repository.markSemesterManuallyChanged()
+        assertEquals(1, store.updateCount - beforeMark)
+        assertEquals(3, repository.currentSemesterFlow.first())
+        assertTrue(repository.hasManuallyChangedSemesterFlow.first())
+        assertFalse(repository.wasSemesterAutoChangedFlow.first())
+    }
+
+    @Test
+    fun fitScheduleDayBounds_batchesWritesAndSkipsUnchangedOrInvalid() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+
+        // Default bounds already match DAY_START_TIME..DAY_END_TIME -> 0 writes.
+        repository.fitScheduleDayBounds(DAY_START_TIME, DAY_END_TIME)
+        assertEquals(0, store.updateCount)
+
+        // Invalid range (latest <= earliest) -> 0 writes.
+        repository.fitScheduleDayBounds(LocalTime.of(12, 0), LocalTime.of(12, 0))
+        repository.fitScheduleDayBounds(LocalTime.of(14, 0), LocalTime.of(10, 0))
+        assertEquals(0, store.updateCount)
+
+        // Changing both start and end writes all four keys in 1 edit.
+        repository.fitScheduleDayBounds(LocalTime.of(8, 15), LocalTime.of(20, 45))
+        assertEquals(1, store.updateCount)
+        assertEquals(8, repository.dayStartHourFlow.first())
+        assertEquals(15, repository.dayStartMinuteFlow.first())
+        assertEquals(20, repository.dayEndHourFlow.first())
+        assertEquals(45, repository.dayEndMinuteFlow.first())
+
+        // Repeating the same bounds performs 0 writes.
+        repository.fitScheduleDayBounds(LocalTime.of(8, 15), LocalTime.of(20, 45))
+        assertEquals(1, store.updateCount)
+    }
+
+    @Test
+    fun setSelectedFaculty_withResetScheduleHashes_clearsHashesAndLinksFacultyInSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        repository.setSelectedFaculty("uclm", "esi")
+        repository.setLastKnownScheduleHash(1, "old-sched-1")
+        repository.setLastNotifiedScheduleHash(1, "old-notified-1")
+        repository.setLastRemoteSubjectHashes(1, mapOf("SO" to "old-sub-1"))
+        repository.setLastKnownExamsHash("old-exam-hash")
+        assertEquals("uclm/esi", repository.examsCheckedFacultyKeyFlow.first())
+        val beforeSwitch = store.updateCount
+
+        repository.setSelectedFaculty(
+            universityId = "uclm",
+            facultyId = "esii",
+            universityName = "UCLM",
+            facultyName = "ESII",
+            fcmTopicPrefix = "uclm_esii",
+            resetScheduleHashes = true,
+        )
+
+        assertEquals(1, store.updateCount - beforeSwitch)
+        assertEquals("uclm", repository.selectedUniversityIdFlow.first())
+        assertEquals("esii", repository.selectedFacultyIdFlow.first())
+        assertEquals("UCLM", repository.selectedUniversityNameFlow.first())
+        assertEquals("ESII", repository.selectedFacultyNameFlow.first())
+        assertEquals("uclm_esii", repository.selectedFcmTopicPrefixFlow.first())
+        assertEquals("", repository.getLastKnownScheduleHashFlow(1).first())
+        assertEquals("", repository.getLastNotifiedScheduleHashFlow(1).first())
+        assertTrue(repository.getLastRemoteSubjectHashesFlow(1).first().isEmpty())
+        assertEquals("", repository.getLastKnownExamsHash())
+        assertEquals("", repository.examsCheckedFacultyKeyFlow.first())
+
+        // Also clears examsCheckedFacultyKey when resetScheduleHashes = true on the same faculty.
+        repository.setLastKnownExamsHash("new-exam-hash")
+        assertEquals("uclm/esii", repository.examsCheckedFacultyKeyFlow.first())
+        repository.setSelectedFaculty(
+            universityId = "uclm",
+            facultyId = "esii",
+            resetScheduleHashes = true,
+        )
+        assertEquals("", repository.examsCheckedFacultyKeyFlow.first())
+    }
+
+    @Test
+    fun commitImportSettings_appliesPeriodConfigBeforeSemesterAndPersistsAllInSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        repository.setLastRemoteSubjectHashes(3, mapOf("EXISTING" to "keep"))
+        val beforeCommit = store.updateCount
+
+        repository.commitImportSettings(
+            periodConfig = PeriodConfig(PeriodType.TRIMESTERS, 3),
+            currentSemester = 3,
+            wasSemesterAutoChanged = true,
+            scheduleHashesBySemester = mapOf(3 to "hash-3t", 4 to "   "),
+            subjectHashesBySemester = mapOf(3 to mapOf("SO" to "sub-hash-3"), 4 to emptyMap()),
+        )
+
+        assertEquals(1, store.updateCount - beforeCommit)
+        assertEquals(PeriodConfig(PeriodType.TRIMESTERS, 3), repository.periodConfigFlow.first())
+        assertEquals(3, repository.currentSemesterFlow.first())
+        assertTrue(repository.wasSemesterAutoChangedFlow.first())
+        assertEquals("hash-3t", repository.getLastKnownScheduleHashFlow(3).first())
+        assertEquals("", repository.getLastKnownScheduleHashFlow(4).first())
+        assertEquals(
+            mapOf("EXISTING" to "keep", "SO" to "sub-hash-3"),
+            repository.getLastRemoteSubjectHashesFlow(3).first(),
+        )
+
+        // No-op commit skips editPreferences completely.
+        val beforeNoOp = store.updateCount
+        repository.commitImportSettings(
+            scheduleHashesBySemester = mapOf(1 to "   "),
+            subjectHashesBySemester = mapOf(1 to emptyMap()),
+        )
+        assertEquals(0, store.updateCount - beforeNoOp)
+    }
+
+    @Test
     fun setSubscribedFcmTopic_skipsNoOpWritesWhenNormalizedTopicUnchanged() = runTest {
         val store = InMemoryPreferences()
         val repository = SettingsRepository(store)
@@ -454,7 +585,7 @@ class SettingsRepositoryTest {
     @Test
     fun readFcmRegistrationSnapshot_returnsAllFieldsAndFallbackDefaults() = runTest {
         val defaultSnapshot = SettingsRepository(null).readFcmRegistrationSnapshot()
-        assertEquals(SettingsRepository.FcmRegistrationSnapshot(), defaultSnapshot)
+        assertEquals(FcmRegistrationSnapshot(), defaultSnapshot)
 
         val store = InMemoryPreferences()
         val repository = SettingsRepository(store)

@@ -464,28 +464,38 @@ internal constructor(
         _showDiffBottomSheet.value = false
     }
 
-    internal suspend fun saveCurrentRemoteSubjectHashes(semester: Int, remoteSlots: List<JsonFlatSlot>) {
-        if (remoteSlots.isEmpty()) return
-        val activeSubjects = importRepository.getExistingActiveSubjects(semester)
+    internal suspend fun saveCurrentRemoteSubjectHashes(
+        semester: Int,
+        remoteSlots: List<JsonFlatSlot>,
+        remoteHash: String = "",
+    ) {
         val subjectHashes =
-            withContext(defaultDispatcher) {
-                ScheduleDiffChecker.computeRemoteSubjectHashes(
-                    existingSubjects = activeSubjects,
-                    remoteSlots = remoteSlots,
-                    currentSemester = semester,
-                )
+            if (remoteSlots.isEmpty()) {
+                emptyMap()
+            } else {
+                val activeSubjects = importRepository.getExistingActiveSubjects(semester)
+                withContext(defaultDispatcher) {
+                    ScheduleDiffChecker.computeRemoteSubjectHashes(
+                        existingSubjects = activeSubjects,
+                        remoteSlots = remoteSlots,
+                        currentSemester = semester,
+                    )
+                }
             }
-        settingsRepository.setLastRemoteSubjectHashes(semester, subjectHashes)
+        settingsRepository.saveRemoteImportHashes(
+            scheduleHashesBySemester = if (remoteHash.isNotBlank()) mapOf(semester to remoteHash) else emptyMap(),
+            subjectHashesBySemester = if (subjectHashes.isNotEmpty()) mapOf(semester to subjectHashes) else emptyMap(),
+        )
     }
 
     fun ignorePendingSlotDiffs() {
         viewModelScope.launch {
             try {
-                val semester = _pendingSemester.value
-                if (_pendingRemoteHash.value.isNotBlank()) {
-                    settingsRepository.setLastKnownScheduleHash(semester, _pendingRemoteHash.value)
-                }
-                saveCurrentRemoteSubjectHashes(semester, _pendingRemoteSlots.value)
+                saveCurrentRemoteSubjectHashes(
+                    semester = _pendingSemester.value,
+                    remoteSlots = _pendingRemoteSlots.value,
+                    remoteHash = _pendingRemoteHash.value,
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -524,8 +534,11 @@ internal constructor(
                 // Only mark the version accepted if something was actually written; otherwise
                 // the diff would never resurface even though nothing changed.
                 if (applied > 0 && _pendingRemoteHash.value.isNotBlank()) {
-                    settingsRepository.setLastKnownScheduleHash(semester, _pendingRemoteHash.value)
-                    saveCurrentRemoteSubjectHashes(semester, _pendingRemoteSlots.value)
+                    saveCurrentRemoteSubjectHashes(
+                        semester = semester,
+                        remoteSlots = _pendingRemoteSlots.value,
+                        remoteHash = _pendingRemoteHash.value,
+                    )
                 }
                 ScheduleWidgetUtils.updateWidget(context)
                 _showDiffBottomSheet.value = false

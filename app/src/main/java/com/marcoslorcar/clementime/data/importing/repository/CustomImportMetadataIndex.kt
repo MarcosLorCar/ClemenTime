@@ -69,7 +69,8 @@ internal class CustomImportMetadataStore(
                     } else {
                         try {
                             val jsonString = file.readText()
-                            val title = parser.extractTitle(jsonString).getOrNull() ?: file.name
+                            val title =
+                                parser.extractTitle(jsonString).getOrNull()?.takeIf { it.isNotBlank() } ?: file.name
                             updatedEntries[file.name] =
                                 CustomImportMetadataEntry(
                                     title = title,
@@ -101,22 +102,21 @@ internal class CustomImportMetadataStore(
         withContext(ioDispatcher) {
             try {
                 val schema = parser.parseJson(jsonString).getOrThrow()
-                val title = schema.title ?: "Custom Import"
+                val title = schema.title?.takeIf { it.isNotBlank() } ?: "Custom Import"
                 val fileHash = jsonString.sha256()
 
                 val filename = "import_$fileHash.json"
-                if (!dir.exists()) dir.mkdirs()
-
                 val destFile = File(dir, filename)
-                destFile.writeText(jsonString)
-
-                val entry =
-                    CustomImportMetadataEntry(
-                        title = title,
-                        lastModified = destFile.lastModified(),
-                        length = destFile.length(),
-                    )
                 mutex.withLock {
+                    if (!dir.exists()) dir.mkdirs()
+                    destFile.writeText(jsonString)
+
+                    val entry =
+                        CustomImportMetadataEntry(
+                            title = title,
+                            lastModified = destFile.lastModified(),
+                            length = destFile.length(),
+                        )
                     upsertSync(dir, filename, entry)
                 }
 
@@ -133,14 +133,14 @@ internal class CustomImportMetadataStore(
             if (filename.contains("/") || filename.contains("..") || filename == INDEX_FILE_NAME) {
                 return@withContext false
             }
-            val file = File(dir, filename)
-            val deleted = file.exists() && file.delete()
-            if (deleted) {
-                mutex.withLock {
+            mutex.withLock {
+                val file = File(dir, filename)
+                val deleted = file.exists() && file.delete()
+                if (deleted) {
                     removeSync(dir, filename)
                 }
+                deleted
             }
-            deleted
         }
 
     internal fun readEntriesSync(importsDir: File): ReadResult {
@@ -150,6 +150,9 @@ internal class CustomImportMetadataStore(
         }
         return try {
             val decoded = json.decodeFromString<CustomImportMetadataIndex>(indexFile.readText())
+            if (decoded.version != CustomImportMetadataIndex.CURRENT_VERSION) {
+                return ReadResult(entries = emptyMap(), needsRewrite = true)
+            }
             ReadResult(entries = decoded.entries, needsRewrite = false)
         } catch (ignore: IOException) {
             ReadResult(entries = emptyMap(), needsRewrite = true)

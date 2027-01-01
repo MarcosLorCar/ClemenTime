@@ -11,17 +11,20 @@ import com.marcoslorcar.clementime.data.importing.model.JsonFlatSlot
 import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.data.importing.repository.ImportRepository
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.TrackingDispatcher
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import com.marcoslorcar.clementime.testing.newNamedSingleThreadDispatcher
 import com.marcoslorcar.clementime.utils.DAY_END_TIME
 import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.utils.IcsExporter
+import com.marcoslorcar.clementime.utils.ScheduleDiffChecker
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -429,5 +432,129 @@ class MoreViewModelTest {
 
         countsJob.cancel()
         uiJob.cancel()
+    }
+
+    @Test
+    fun ignorePendingSlotDiffs_persistsScheduleAndSubjectHashesInSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val settings = SettingsRepository(store)
+        val slot =
+            ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), entryType = EntryType.THEORY)
+        val subject = Subject(1L, "SO", "Sistemas Operativos", 0, courseGroup = "1A", isActive = true, semester = 1)
+        val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, listOf(slot))))
+        val repo = ImportRepository(dao = dao, ioDispatcher = testDispatcher, defaultDispatcher = testDispatcher)
+        val viewModel =
+            MoreViewModel(
+                settingsRepository = settings,
+                scheduleDao = dao,
+                jsonScheduleParser = JsonScheduleParser(),
+                importRepository = repo,
+                context = null,
+                ioDispatcher = testDispatcher,
+                defaultDispatcher = testDispatcher,
+            )
+        val remoteSlots =
+            listOf(
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Martes",
+                    horaInicio = "11:00",
+                    horaFin = "12:00",
+                    asignatura = "Sistemas Operativos",
+                    codigo = "SO",
+                    tipo = "teoría",
+                )
+            )
+        seedPendingDiffState(viewModel, semester = 1, remoteHash = "hash-ignore", remoteSlots = remoteSlots)
+        val updatesBefore = store.updateCount
+
+        viewModel.ignorePendingSlotDiffs()
+        advanceUntilIdle()
+
+        assertEquals(1, store.updateCount - updatesBefore)
+        assertEquals("hash-ignore", settings.getLastKnownScheduleHashFlow(1).first())
+        assertTrue(settings.getLastRemoteSubjectHashesFlow(1).first().isNotEmpty())
+        assertFalse(viewModel.uiState.value.showDiffBottomSheet)
+    }
+
+    @Test
+    fun applyPendingSlotDiffs_persistsScheduleAndSubjectHashesInSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val settings = SettingsRepository(store)
+        val slot =
+            ClassSlot(1L, 1L, DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0), entryType = EntryType.THEORY)
+        val subject = Subject(1L, "SO", "Sistemas Operativos", 0, courseGroup = "1A", isActive = true, semester = 1)
+        val dao = FakeScheduleDao(listOf(SubjectWithSlots(subject, listOf(slot))))
+        val repo = ImportRepository(dao = dao, ioDispatcher = testDispatcher, defaultDispatcher = testDispatcher)
+        val viewModel =
+            MoreViewModel(
+                settingsRepository = settings,
+                scheduleDao = dao,
+                jsonScheduleParser = JsonScheduleParser(),
+                importRepository = repo,
+                context = null,
+                ioDispatcher = testDispatcher,
+                defaultDispatcher = testDispatcher,
+            )
+        val remoteSlots =
+            listOf(
+                JsonFlatSlot(
+                    grupo = "1A",
+                    cuatrimestre = "1C",
+                    dia = "Martes",
+                    horaInicio = "11:00",
+                    horaFin = "12:00",
+                    asignatura = "Sistemas Operativos",
+                    codigo = "SO",
+                    tipo = "teoría",
+                )
+            )
+        val diffs =
+            ScheduleDiffChecker.evaluateRemoteSchedule(
+                    existingSubjects = listOf(SubjectWithSlots(subject, listOf(slot))),
+                    remoteSlots = remoteSlots,
+                    currentSemester = 1,
+                )
+                .diffs
+        assertTrue(diffs.isNotEmpty())
+        seedPendingDiffState(
+            viewModel = viewModel,
+            semester = 1,
+            remoteHash = "hash-apply",
+            remoteSlots = remoteSlots,
+            diffs = diffs,
+        )
+        val updatesBefore = store.updateCount
+        var appliedCount = 0
+
+        viewModel.applyPendingSlotDiffs(onSuccess = { appliedCount = it })
+        advanceUntilIdle()
+
+        assertTrue(appliedCount > 0)
+        assertEquals(1, store.updateCount - updatesBefore)
+        assertEquals("hash-apply", settings.getLastKnownScheduleHashFlow(1).first())
+        assertTrue(settings.getLastRemoteSubjectHashesFlow(1).first().isNotEmpty())
+        assertFalse(viewModel.uiState.value.showDiffBottomSheet)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun seedPendingDiffState(
+        viewModel: MoreViewModel,
+        semester: Int,
+        remoteHash: String,
+        remoteSlots: List<JsonFlatSlot>,
+        diffs: List<com.marcoslorcar.clementime.utils.SlotDiff> = emptyList(),
+    ) {
+        fun <T> setFlow(name: String, value: T) {
+            val field = MoreViewModel::class.java.getDeclaredField(name)
+            field.isAccessible = true
+            (field.get(viewModel) as MutableStateFlow<T>).value = value
+        }
+        setFlow("_pendingSemester", semester)
+        setFlow("_pendingRemoteHash", remoteHash)
+        setFlow("_pendingRemoteSlots", remoteSlots)
+        setFlow("_pendingDiffs", diffs)
+        setFlow("_showDiffBottomSheet", true)
     }
 }

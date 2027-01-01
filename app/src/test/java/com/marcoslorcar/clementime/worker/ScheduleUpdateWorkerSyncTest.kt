@@ -12,6 +12,7 @@ import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.api.GitHubScheduleApiService
 import com.marcoslorcar.clementime.data.importing.model.ExamsCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry
+import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry
@@ -186,6 +187,42 @@ class ScheduleUpdateWorkerSyncTest {
         assertEquals("old-hash-3", settings.getLastKnownScheduleHashFlow(3).first())
         assertEquals("old-hash-4", settings.getLastKnownScheduleHashFlow(4).first())
         assertEquals(1, dao.getAllActiveSubjectsWithSlotsCallCount)
+    }
+
+    @Test
+    fun performSync_noDiffBranchPersistsScheduleAndSubjectHashesInSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val settings =
+            SettingsRepository(store).apply {
+                setSelectedFaculty("uclm", "esii")
+                setPeriodConfig(PeriodConfig(PeriodType.SEMESTERS, 1))
+                setCurrentSemester(1)
+                setLastKnownScheduleHash(1, "old-hash-1")
+                markExamsCheckedForFaculty(RemoteImportFaculty("uclm", "esii"))
+            }
+        val updatesBeforeSync = store.updateCount
+        val dao = FakeScheduleDao(listOf(activeSubject(1)))
+        val unchangedJson = unchangedTermJson(1)
+        val api =
+            DelayedMultiSemesterApi(
+                termPayloads = mapOf(1 to unchangedJson),
+                examsJson = null,
+                requestDelayMs = 0L,
+            )
+        val repository = ImportRepository(dao = dao, apiService = api)
+
+        val result =
+            ScheduleUpdateWorker.performSync(
+                context = null,
+                settingsRepository = settings,
+                importRepository = repository,
+                apiService = api,
+            )
+
+        assertTrue(result.diffs.isEmpty())
+        assertEquals(1, store.updateCount - updatesBeforeSync)
+        assertEquals(unchangedJson.sha256(), settings.getLastKnownScheduleHashFlow(1).first())
+        assertTrue(settings.getLastRemoteSubjectHashesFlow(1).first().isNotEmpty())
     }
 
     @Test

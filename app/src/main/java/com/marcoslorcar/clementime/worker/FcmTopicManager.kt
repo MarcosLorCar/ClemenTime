@@ -5,8 +5,10 @@ import android.util.Log
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailabilityLight
 import com.google.firebase.messaging.FirebaseMessaging
+import com.marcoslorcar.clementime.data.FcmRegistrationSnapshot
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SyncMode
+import com.marcoslorcar.clementime.data.examFacultyKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -102,7 +104,7 @@ object FcmTopicManager {
             }
         }
 
-    internal fun shouldEnqueueExamBackfill(snapshot: SettingsRepository.FcmRegistrationSnapshot): Boolean {
+    internal fun shouldEnqueueExamBackfill(snapshot: FcmRegistrationSnapshot): Boolean {
         if (snapshot.syncMode != SyncMode.ONLINE || snapshot.facultyId.isBlank()) {
             return false
         }
@@ -112,7 +114,7 @@ object FcmTopicManager {
         if (snapshot.lastKnownExamsHash.isNotBlank()) {
             return false
         }
-        val currentFacultyKey = SettingsRepository.examFacultyKey(snapshot.universityId, snapshot.facultyId)
+        val currentFacultyKey = examFacultyKey(snapshot.universityId, snapshot.facultyId)
         return !snapshot.examsCheckedFacultyKey.equals(currentFacultyKey, ignoreCase = true)
     }
 
@@ -131,7 +133,7 @@ object FcmTopicManager {
         onLogWarning: (String, Throwable?) -> Unit = { msg, err -> Log.w(TAG, msg, err) },
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
         forceResubscribe: Boolean = false,
-    ): SettingsRepository.FcmRegistrationSnapshot =
+    ): FcmRegistrationSnapshot =
         withContext(ioDispatcher) {
             val snapshot = settingsRepository.readFcmRegistrationSnapshot()
             val syncMode = snapshot.syncMode

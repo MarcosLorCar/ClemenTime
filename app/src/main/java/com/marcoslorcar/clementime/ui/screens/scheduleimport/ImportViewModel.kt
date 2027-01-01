@@ -148,7 +148,7 @@ internal constructor(
     fun loadLibrary(context: Context) {
         loadLibraryInternal(
             loadLocalFiles = { repository.listAvailableImportFiles(context) },
-            loadCacheSnapshot = { repository.remoteCache.readCacheSnapshot(context) },
+            loadCacheSnapshot = { repository.readRemoteCacheSnapshot(context) },
             offlineCachedMessage = { context.getString(R.string.import_offline_cached_schedules) },
             onlineUnreachableMessage = { context.getString(R.string.import_library_online_unreachable) },
             loadErrorMessage = { message -> context.getString(R.string.import_error_load_library, message) },
@@ -374,14 +374,14 @@ internal constructor(
             )
         }
 
-    internal suspend fun persistRemoteImportHashes(
+    internal suspend fun collectRemoteImportHashes(
         targetSemesters: List<Int>,
         remoteHash: String?,
         includeSubjectHashes: Boolean,
         loadCachedSlotsById: suspend () -> List<JsonFlatSlot>,
         loadCachedSlotsForSemester: suspend (Int) -> List<JsonFlatSlot>,
-    ) {
-        if (targetSemesters.isEmpty()) return
+    ): Pair<Map<Int, String>, Map<Int, Map<String, String>>> {
+        if (targetSemesters.isEmpty()) return emptyMap<Int, String>() to emptyMap()
 
         val scheduleHashesBySemester = LinkedHashMap<Int, String>(targetSemesters.size)
         val subjectHashesBySemester = LinkedHashMap<Int, Map<String, String>>()
@@ -412,10 +412,7 @@ internal constructor(
             }
         }
 
-        settingsRepository.saveRemoteImportHashes(
-            scheduleHashesBySemester = scheduleHashesBySemester,
-            subjectHashesBySemester = subjectHashesBySemester,
-        )
+        return scheduleHashesBySemester to subjectHashesBySemester
     }
 
     fun selectAndSaveNewFile(context: Context, uri: Uri) {
@@ -689,7 +686,6 @@ internal constructor(
                         // Wipe previous faculty subjects/exams and hashes before linking and importing the new faculty
                         // so no hybrid subjects remain and the new faculty's exams hash isn't cleared afterwards.
                         repository.clearAllSubjects()
-                        settingsRepository.resetScheduleHashes()
                     }
                     if (targetFacultyId != null) {
                         settingsRepository.setSelectedFaculty(
@@ -698,6 +694,7 @@ internal constructor(
                             universityName = selectedFile.universityName,
                             facultyName = selectedFile.facultyName,
                             fcmTopicPrefix = selectedFile.fcmTopicPrefix,
+                            resetScheduleHashes = switchingFaculty,
                         )
                     }
 
@@ -712,96 +709,104 @@ internal constructor(
                                 importedSubjects.mapNotNull { it.subject.semester })
                             .maxOrNull() ?: 1
                     val currentPeriodConfig = settingsRepository.periodConfigFlow.first()
-                    var effectivePeriodConfig = currentPeriodConfig
-                    if (
-                        selectedFile.sourceType == ImportSourceType.REMOTE && selectedFile.facultyPeriodConfig != null
-                    ) {
-                        val targetConfig = selectedFile.facultyPeriodConfig.expandToInclude(maxImportedSemester)
-                        effectivePeriodConfig = targetConfig
-                        if (targetConfig != currentPeriodConfig) {
-                            settingsRepository.setPeriodConfig(targetConfig)
+                    val periodConfigToSave =
+                        if (
+                            selectedFile.sourceType == ImportSourceType.REMOTE &&
+                                selectedFile.facultyPeriodConfig != null
+                        ) {
+                            selectedFile.facultyPeriodConfig.expandToInclude(maxImportedSemester).takeIf {
+                                it != currentPeriodConfig
+                            }
+                        } else if (maxImportedSemester > currentPeriodConfig.count) {
+                            currentPeriodConfig.expandToInclude(maxImportedSemester)
+                        } else {
+                            null
                         }
-                    } else if (maxImportedSemester > currentPeriodConfig.count) {
-                        val targetConfig = currentPeriodConfig.expandToInclude(maxImportedSemester)
-                        effectivePeriodConfig = targetConfig
-                        settingsRepository.setPeriodConfig(targetConfig)
-                    }
+                    val effectivePeriodConfig = periodConfigToSave ?: currentPeriodConfig
 
                     val currentSemester = settingsRepository.currentSemesterFlow.first()
-                    var shouldAutoChangeSemester = false
+                    val effectiveCurrentSemester =
+                        if (periodConfigToSave != null) {
+                            val normalized = PeriodConfig.normalized(periodConfigToSave.type, periodConfigToSave.count)
+                            currentSemester.coerceIn(PeriodConfig.MIN_PERIOD_COUNT, normalized.count)
+                        } else {
+                            currentSemester
+                        }
 
                     // 1. Check if the schema explicitly defines a semester
-                    currentState.schema.semester?.let { schemaSemester ->
-                        if (schemaSemester != currentSemester) {
-                            settingsRepository.setCurrentSemester(schemaSemester)
-                            shouldAutoChangeSemester = true
-                        }
-                    }
-
                     // 2. Even if schema doesn't define it, if ALL imported subjects are for a different semester,
                     // switch
-                    if (!shouldAutoChangeSemester) {
-                        val distinctSemesters = importedSubjects.map { it.subject.semester ?: 1 }.distinct()
-                        if (distinctSemesters.size == 1 && distinctSemesters.first() != currentSemester) {
-                            settingsRepository.setCurrentSemester(distinctSemesters.first())
-                            shouldAutoChangeSemester = true
-                        }
-                    }
-
-                    if (shouldAutoChangeSemester) {
-                        val hasManuallyChanged = settingsRepository.hasManuallyChangedSemesterFlow.first()
-                        if (!hasManuallyChanged) {
-                            settingsRepository.setWasSemesterAutoChanged(true)
-                        }
-                    }
-
-                    if (selectedFile.sourceType == ImportSourceType.REMOTE) {
-                        val semesterKey = selectedFile.termId ?: selectedFile.id
-                        val inferredTermSemester = TermCodeParser.parseTermIndex(semesterKey)
-
-                        val targetSemesters =
-                            (listOfNotNull(currentState.schema.semester ?: inferredTermSemester) +
-                                    importedSubjects.mapNotNull { it.subject.semester })
+                    val targetSemester =
+                        currentState.schema.semester?.takeIf { it != effectiveCurrentSemester }
+                            ?: importedSubjects
+                                .map { it.subject.semester ?: 1 }
                                 .distinct()
-                                .ifEmpty { listOf(settingsRepository.currentSemesterFlow.first()) }
+                                .singleOrNull()
+                                ?.takeIf { it != effectiveCurrentSemester }
 
-                        if (targetFacultyId != null && context != null) {
-                            FcmTopicManager.syncRegistration(context, settingsRepository)
+                    val markSemesterAutoChanged =
+                        targetSemester != null && !settingsRepository.hasManuallyChangedSemesterFlow.first()
+                    val finalCurrentSemester = targetSemester ?: effectiveCurrentSemester
+
+                    val (scheduleHashesBySemester, subjectHashesBySemester) =
+                        if (selectedFile.sourceType == ImportSourceType.REMOTE) {
+                            val semesterKey = selectedFile.termId ?: selectedFile.id
+                            val inferredTermSemester = TermCodeParser.parseTermIndex(semesterKey)
+
+                            val targetSemesters =
+                                (listOfNotNull(currentState.schema.semester ?: inferredTermSemester) +
+                                        importedSubjects.mapNotNull { it.subject.semester })
+                                    .distinct()
+                                    .ifEmpty { listOf(finalCurrentSemester) }
+
+                            val remoteHash =
+                                selectedFile.remoteHash
+                                    ?: context?.let { ctx ->
+                                        repository
+                                            .getCachedRemoteSchedules(ctx)
+                                            .find {
+                                                it.id == selectedFile.id ||
+                                                    (!selectedFile.termId.isNullOrBlank() &&
+                                                        it.id == selectedFile.termId)
+                                            }
+                                            ?.hash
+                                    }
+
+                            collectRemoteImportHashes(
+                                targetSemesters = targetSemesters,
+                                remoteHash = remoteHash,
+                                includeSubjectHashes = context != null,
+                                loadCachedSlotsById = {
+                                    context?.let { repository.getCachedRemoteSlotsById(it, selectedFile.id) }.orEmpty()
+                                },
+                                loadCachedSlotsForSemester = { sem ->
+                                    if (context != null) {
+                                        repository.getCachedRemoteSlotsForSemester(
+                                            context = context,
+                                            semester = sem,
+                                            universityId = selectedFile.universityId,
+                                            facultyId = selectedFile.facultyId,
+                                            periodType = effectivePeriodConfig.type,
+                                        )
+                                    } else {
+                                        emptyList()
+                                    }
+                                },
+                            )
+                        } else {
+                            emptyMap<Int, String>() to emptyMap<Int, Map<String, String>>()
                         }
 
-                        val remoteHash =
-                            selectedFile.remoteHash
-                                ?: context?.let { ctx ->
-                                    repository
-                                        .getCachedRemoteSchedules(ctx)
-                                        .find {
-                                            it.id == selectedFile.id ||
-                                                (!selectedFile.termId.isNullOrBlank() && it.id == selectedFile.termId)
-                                        }
-                                        ?.hash
-                                }
+                    settingsRepository.commitImportSettings(
+                        periodConfig = periodConfigToSave,
+                        currentSemester = targetSemester,
+                        wasSemesterAutoChanged = if (markSemesterAutoChanged) true else null,
+                        scheduleHashesBySemester = scheduleHashesBySemester,
+                        subjectHashesBySemester = subjectHashesBySemester,
+                    )
 
-                        persistRemoteImportHashes(
-                            targetSemesters = targetSemesters,
-                            remoteHash = remoteHash,
-                            includeSubjectHashes = context != null,
-                            loadCachedSlotsById = {
-                                context?.let { repository.getCachedRemoteSlotsById(it, selectedFile.id) }.orEmpty()
-                            },
-                            loadCachedSlotsForSemester = { sem ->
-                                if (context != null) {
-                                    repository.getCachedRemoteSlotsForSemester(
-                                        context = context,
-                                        semester = sem,
-                                        universityId = selectedFile.universityId,
-                                        facultyId = selectedFile.facultyId,
-                                        periodType = effectivePeriodConfig.type,
-                                    )
-                                } else {
-                                    emptyList()
-                                }
-                            },
-                        )
+                    if (targetFacultyId != null && context != null) {
+                        FcmTopicManager.syncRegistration(context, settingsRepository)
                     }
 
                     ScheduleWidgetUtils.updateWidget(context)

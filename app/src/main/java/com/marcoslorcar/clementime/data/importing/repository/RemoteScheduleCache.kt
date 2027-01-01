@@ -85,11 +85,6 @@ internal class RemoteScheduleCache(
             cachedScheduleIds = getCachedScheduleIdsInDirSync(cacheDir),
         )
 
-    suspend fun getCachedScheduleIds(context: Context): Set<String> =
-        withContext(ioDispatcher) {
-            getCachedScheduleIdsInDirSync(getCacheDirSync(context))
-        }
-
     internal suspend fun getCachedScheduleIdsInDir(cacheDir: File): Set<String> =
         withContext(ioDispatcher) {
             getCachedScheduleIdsInDirSync(cacheDir)

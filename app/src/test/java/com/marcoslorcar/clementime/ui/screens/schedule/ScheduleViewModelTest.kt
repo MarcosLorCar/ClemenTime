@@ -8,6 +8,7 @@ import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
 import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
+import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.inMemorySettingsRepository
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -451,6 +452,43 @@ class ScheduleViewModelTest {
                 detectAnyOverlap(subjects),
             )
         }
+    }
+
+    @Test
+    fun changeSemesterAndToggleSemesterSwitcher_batchPreferenceWritesIntoSingleEdit() = runTest {
+        val store = InMemoryPreferences()
+        val settings =
+            SettingsRepository(store).apply {
+                setPeriodConfig(PeriodConfig.normalized(PeriodType.SEMESTERS, 2))
+                setCurrentSemester(1)
+                setHasManuallyChangedSemester(false)
+                setWasSemesterAutoChanged(true)
+            }
+        val viewModel = ScheduleViewModel(FakeScheduleDao(), settings)
+        val afterSeed = store.updateCount
+
+        viewModel.toggleSemesterSwitcher()
+        advanceUntilIdle()
+        assertEquals(1, store.updateCount - afterSeed)
+        assertTrue(settings.hasManuallyChangedSemesterFlow.first())
+        assertFalse(settings.wasSemesterAutoChangedFlow.first())
+
+        // Closing the switcher performs 0 writes.
+        val afterOpen = store.updateCount
+        viewModel.toggleSemesterSwitcher()
+        advanceUntilIdle()
+        assertEquals(0, store.updateCount - afterOpen)
+
+        // Switching semester performs 1 write for currentSemester + manual flags.
+        settings.setHasManuallyChangedSemester(false)
+        settings.setWasSemesterAutoChanged(true)
+        val beforeChange = store.updateCount
+        viewModel.changeSemester(2)
+        advanceUntilIdle()
+        assertEquals(1, store.updateCount - beforeChange)
+        assertEquals(2, settings.currentSemesterFlow.first())
+        assertTrue(settings.hasManuallyChangedSemesterFlow.first())
+        assertFalse(settings.wasSemesterAutoChangedFlow.first())
     }
 
     private fun detectAnyOverlapPairwiseReference(subjects: List<SubjectWithSlots>): Boolean {
