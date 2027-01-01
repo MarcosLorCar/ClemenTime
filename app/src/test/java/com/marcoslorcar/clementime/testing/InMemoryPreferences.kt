@@ -17,4 +17,8 @@ class InMemoryPreferences : DataStore<Preferences> {
         updateCount++
         transform(data.value).also { data.value = it }
     }
+
+    suspend fun resetUpdateCount() {
+        lock.withLock { updateCount = 0 }
+    }
 }
