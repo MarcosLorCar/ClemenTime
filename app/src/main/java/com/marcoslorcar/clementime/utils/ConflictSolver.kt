@@ -32,7 +32,7 @@ data class ScheduleSolution(
 
 object ConflictSolver {
 
-    private const val DEFAULT_MAX_SOLUTIONS = 1000
+    const val DEFAULT_MAX_SOLUTIONS = 1000
     private const val MAX_VISITED_NODES = 100_000
     private const val WORK_WEEK_DAYS = 5
     private const val MAX_COMPACTNESS_SCORE = 100.0
@@ -73,12 +73,17 @@ object ConflictSolver {
      * Generates and ranks possible schedule solutions by selecting one lab variant per subject. Fully supports
      * curricula with 0 labs (pure lecture mode), 1 lab per subject, or mixed faculties.
      */
-    fun findSolutions(subjects: List<SubjectWithSlots>): List<ScheduleSolution> {
-        if (subjects.isEmpty()) return emptyList()
+    fun findSolutions(
+        subjects: List<SubjectWithSlots>,
+        maxSolutions: Int = DEFAULT_MAX_SOLUTIONS,
+        isCancelled: () -> Boolean = { false },
+    ): List<ScheduleSolution> {
+        require(maxSolutions >= 1) { "maxSolutions must be at least 1, was $maxSolutions" }
+        if (subjects.isEmpty() || isCancelled()) return emptyList()
 
         val partitioned = partitionSubjects(subjects)
         val solver = BranchAndBoundSolver(partitioned)
-        return solver.solve(DEFAULT_MAX_SOLUTIONS, MAX_VISITED_NODES)
+        return solver.solve(maxSolutions, MAX_VISITED_NODES, isCancelled)
     }
 
     private fun partitionSubjects(subjects: List<SubjectWithSlots>): PartitionedInput {
@@ -273,14 +278,21 @@ object ConflictSolver {
             }
         }
 
-        fun solve(maxSolutions: Int, maxVisitedNodes: Int): List<ScheduleSolution> {
+        fun solve(
+            maxSolutions: Int,
+            maxVisitedNodes: Int,
+            isCancelled: () -> Boolean,
+        ): List<ScheduleSolution> {
+            if (isCancelled()) return emptyList()
             if (orderedChoices.isEmpty()) {
                 return listOf(materializeSolution(IntArray(0)))
             }
 
-            val topLeaves = runSearch(maxSolutions, maxVisitedNodes)
+            val topLeaves = runSearch(maxSolutions, maxVisitedNodes, isCancelled)
+            if (isCancelled()) return emptyList()
             val solutions = ArrayList<ScheduleSolution>(topLeaves.size)
             for (leaf in topLeaves) {
+                if (isCancelled()) return emptyList()
                 solutions.add(materializeSolution(leaf.variantIndices))
             }
             solutions.sortWith(solutionComparator)
@@ -513,15 +525,20 @@ object ConflictSolver {
             slotBitIndex[id2]?.let { setBit(bits, it) }
         }
 
-        private fun runSearch(maxSolutions: Int, maxVisitedNodes: Int): List<CandidateLeaf> {
-            val session = SearchSession(maxSolutions, maxVisitedNodes)
+        private fun runSearch(
+            maxSolutions: Int,
+            maxVisitedNodes: Int,
+            isCancelled: () -> Boolean,
+        ): List<CandidateLeaf> {
+            val session = SearchSession(maxSolutions, maxVisitedNodes, isCancelled)
             session.dfs(0, baseOverlapBits.copyOf(), baseOverlapsCount)
-            return session.results()
+            return if (session.wasCancelled) emptyList() else session.results()
         }
 
         private inner class SearchSession(
             private val maxSolutions: Int,
             private val maxVisitedNodes: Int,
+            private val isCancelled: () -> Boolean,
         ) {
             private val depthCount = orderedChoices.size
             private val heap =
@@ -540,11 +557,23 @@ object ConflictSolver {
             private val orderScratch = Array(depthCount) { d -> IntArray(orderedChoices[d].variants.size) }
             private var visitedNodes = 0
             private var stopEarly = false
+            var wasCancelled: Boolean = false
+                private set
 
             fun results(): List<CandidateLeaf> = heap.toList()
 
+            private fun shouldStop(): Boolean {
+                if (stopEarly || visitedNodes >= maxVisitedNodes) return true
+                if (isCancelled()) {
+                    stopEarly = true
+                    wasCancelled = true
+                    return true
+                }
+                return false
+            }
+
             fun dfs(depth: Int, currentBits: LongArray, currentOverlaps: Int) {
-                if (stopEarly || visitedNodes >= maxVisitedNodes) return
+                if (shouldStop()) return
                 visitedNodes++
 
                 if (depth == depthCount) {
@@ -560,7 +589,7 @@ object ConflictSolver {
                 val remainingMin = remainingMinFixedOverlaps[depth + 1]
 
                 for (i in 0 until vCount) {
-                    if (stopEarly || visitedNodes >= maxVisitedNodes) return
+                    if (shouldStop()) return
                     val v = order[i]
                     val lbSlots = depthSlotScores[v]
                     val lbPairs = depthPairScores[v] + remainingMin

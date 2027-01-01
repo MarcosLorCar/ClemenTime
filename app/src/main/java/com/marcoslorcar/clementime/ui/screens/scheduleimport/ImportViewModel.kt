@@ -596,7 +596,8 @@ internal constructor(
 
         conflictCalculationJob =
             viewModelScope.launch(defaultDispatcher) {
-                val computedStatus = calculateConflictStatus(selected, existing)
+                val job = coroutineContext[Job]
+                val computedStatus = calculateConflictStatus(selected, existing) { job?.isActive == false }
                 ensureActive()
                 _uiState.update { current ->
                     if (
@@ -612,11 +613,18 @@ internal constructor(
             }
     }
 
-    private fun calculateConflictStatus(
+    @JvmName("calculateConflictStatus")
+    internal fun calculateConflictStatus(
         selected: Set<SelectedSubject>,
         existing: List<SubjectWithSlots>,
+    ): ConflictStatus = calculateConflictStatus(selected, existing) { false }
+
+    internal fun calculateConflictStatus(
+        selected: Set<SelectedSubject>,
+        existing: List<SubjectWithSlots>,
+        isCancelled: () -> Boolean,
     ): ConflictStatus {
-        if (selected.isEmpty()) return ConflictStatus.None
+        if (selected.isEmpty() || isCancelled()) return ConflictStatus.None
 
         var slotIdCounter = 1L
         val subjectsWithSlots = selected.mapIndexed { index, selectedSubject ->
@@ -646,7 +654,12 @@ internal constructor(
 
         val allSubjectsWithSlots = subjectsWithSlots + mappedExisting
 
-        val solutions = ConflictSolver.findSolutions(allSubjectsWithSlots)
+        val solutions =
+            ConflictSolver.findSolutions(
+                subjects = allSubjectsWithSlots,
+                maxSolutions = 1,
+                isCancelled = isCancelled,
+            )
         val optimal = solutions.firstOrNull() ?: return ConflictStatus.None
 
         val theoryOverlaps = mutableListOf<TheoryOverlap>()

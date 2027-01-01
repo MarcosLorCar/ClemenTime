@@ -8,6 +8,8 @@ import java.time.DayOfWeek
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ConflictSolverTest {
@@ -715,6 +717,192 @@ class ConflictSolverTest {
         assertEquals(1000, solutions.size)
         val uniqueKeys = solutions.map { it.stableKey }.toSet()
         assertEquals(solutions.size, uniqueKeys.size)
+    }
+
+    @Test
+    fun `test findSolutions rejects non-positive maxSolutions`() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ConflictSolver.findSolutions(emptyList(), maxSolutions = 0)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ConflictSolver.findSolutions(emptyList(), maxSolutions = -5)
+        }
+    }
+
+    @Test
+    fun `test maxSolutions equals 1 matches optimal overlap metrics from maxSolutions 1000`() {
+        // Conflicting schedule with multiple variants
+        val conflictData = buildThousandSolutionSubjects()
+        val fullConflict =
+            ConflictSolver.findSolutions(conflictData, maxSolutions = ConflictSolver.DEFAULT_MAX_SOLUTIONS)
+        val singleConflict = ConflictSolver.findSolutions(conflictData, maxSolutions = 1)
+
+        assertEquals(1000, fullConflict.size)
+        assertEquals(1, singleConflict.size)
+        assertEquals(fullConflict.first().overlapsCount, singleConflict.first().overlapsCount)
+        assertEquals(fullConflict.first().overlappingSlotIds.size, singleConflict.first().overlappingSlotIds.size)
+
+        // Zero-overlap multi-variant schedule
+        val conflictFreeData = buildConflictFreeMultiVariantSubjects()
+        val fullFree =
+            ConflictSolver.findSolutions(conflictFreeData, maxSolutions = ConflictSolver.DEFAULT_MAX_SOLUTIONS)
+        val singleFree = ConflictSolver.findSolutions(conflictFreeData, maxSolutions = 1)
+
+        assertEquals(1000, fullFree.size)
+        assertEquals(1, singleFree.size)
+        assertEquals(0, singleFree.first().overlapsCount)
+        assertEquals(0, singleFree.first().overlappingSlotIds.size)
+        assertEquals(fullFree.first().overlapsCount, singleFree.first().overlapsCount)
+        assertEquals(fullFree.first().overlappingSlotIds.size, singleFree.first().overlappingSlotIds.size)
+    }
+
+    @Test
+    fun `test maxSolutions equals 1 exits early with far fewer DFS checks than maxSolutions 1000`() {
+        val data = buildConflictFreeMultiVariantSubjects()
+
+        var checksLimit1000 = 0
+        val solutions1000 =
+            ConflictSolver.findSolutions(
+                subjects = data,
+                maxSolutions = ConflictSolver.DEFAULT_MAX_SOLUTIONS,
+                isCancelled = {
+                    checksLimit1000++
+                    false
+                },
+            )
+
+        var checksLimit1 = 0
+        val solutions1 =
+            ConflictSolver.findSolutions(
+                subjects = data,
+                maxSolutions = 1,
+                isCancelled = {
+                    checksLimit1++
+                    false
+                },
+            )
+
+        assertEquals(1000, solutions1000.size)
+        assertEquals(1, solutions1.size)
+        assertEquals(solutions1000.first().overlapsCount, solutions1.first().overlapsCount)
+        assertEquals(solutions1000.first().overlappingSlotIds.size, solutions1.first().overlappingSlotIds.size)
+
+        assertTrue(
+            "Expected maxSolutions=1 ($checksLimit1 checks) to be at least 20x fewer than maxSolutions=1000 ($checksLimit1000 checks)",
+            checksLimit1 * 20 < checksLimit1000,
+        )
+    }
+
+    @Test
+    fun `test isCancelled aborts immediately before search, mid-DFS, and during materialization`() {
+        val data = buildThousandSolutionSubjects()
+
+        // 1. Pre-cancelled before search begins
+        var preCancelChecks = 0
+        val preCancelledResult =
+            ConflictSolver.findSolutions(
+                subjects = data,
+                isCancelled = {
+                    preCancelChecks++
+                    true
+                },
+            )
+        assertTrue(preCancelledResult.isEmpty())
+        assertEquals(1, preCancelChecks)
+
+        // 2. Cancelled mid-DFS after 5 checks
+        var midDfsChecks = 0
+        val midDfsResult =
+            ConflictSolver.findSolutions(
+                subjects = data,
+                isCancelled = {
+                    midDfsChecks++
+                    midDfsChecks >= 5
+                },
+            )
+        assertTrue(midDfsResult.isEmpty())
+        assertTrue(
+            "Expected mid-DFS cancellation to stop immediately (checks=$midDfsChecks)",
+            midDfsChecks <= 10,
+        )
+
+        // 3. Cancelled during leaf materialization (after DFS finishes on a small 4-variant schedule)
+        val smallSubject = Subject(id = 1L, code = "SM1", name = "Small", color = 0, isActive = true)
+        val smallSlots =
+            (0 until 4).map { v ->
+                ClassSlot(
+                    id = 10L + v,
+                    subjectId = 1L,
+                    dayOfWeek = DayOfWeek.of(v + 1),
+                    startTime = LocalTime.of(9, 0),
+                    endTime = LocalTime.of(10, 0),
+                    entryType = EntryType.LAB,
+                    labGroupName = "L$v",
+                )
+            }
+        val smallData = listOf(SubjectWithSlots(smallSubject, smallSlots))
+        var baselineChecks = 0
+        val smallSolutions =
+            ConflictSolver.findSolutions(
+                subjects = smallData,
+                isCancelled = {
+                    baselineChecks++
+                    false
+                },
+            )
+        assertEquals(4, smallSolutions.size)
+
+        // Trigger cancellation on the second-to-last check (inside the materialization loop)
+        var matChecks = 0
+        val cancelAtCheck = baselineChecks - 1
+        val matCancelledResult =
+            ConflictSolver.findSolutions(
+                subjects = smallData,
+                isCancelled = {
+                    matChecks++
+                    matChecks >= cancelAtCheck
+                },
+            )
+        assertTrue(matCancelledResult.isEmpty())
+        assertEquals(cancelAtCheck, matChecks)
+    }
+
+    private fun buildConflictFreeMultiVariantSubjects(): List<SubjectWithSlots> {
+        val days =
+            listOf(
+                DayOfWeek.MONDAY,
+                DayOfWeek.TUESDAY,
+                DayOfWeek.WEDNESDAY,
+                DayOfWeek.THURSDAY,
+                DayOfWeek.FRIDAY,
+            )
+        var nextSlotId = 1L
+        return (1..6).map { subIdx ->
+            val subject =
+                Subject(
+                    id = subIdx.toLong(),
+                    code = "FREE$subIdx",
+                    name = "Conflict Free $subIdx",
+                    color = 0,
+                    isActive = true,
+                )
+            // Assign each subject a distinct hour band so all 4^6 = 4,096 combinations are conflict-free.
+            val day = days[(subIdx - 1) % days.size]
+            val baseHour = if (subIdx <= 5) 8 else 14
+            val slots =
+                (0 until 4).map { v ->
+                    ClassSlot(
+                        id = nextSlotId++,
+                        subjectId = subject.id,
+                        dayOfWeek = day,
+                        startTime = LocalTime.of(baseHour + v, 0),
+                        endTime = LocalTime.of(baseHour + v, 45),
+                        entryType = EntryType.LAB,
+                        labGroupName = "G$v",
+                    )
+                }
+            SubjectWithSlots(subject, slots)
+        }
     }
 
     private fun buildThousandSolutionSubjects(): List<SubjectWithSlots> {

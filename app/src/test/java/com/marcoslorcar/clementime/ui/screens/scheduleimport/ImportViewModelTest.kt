@@ -1046,6 +1046,97 @@ class ImportViewModelTest {
     }
 
     @Test
+    fun calculateConflictStatus_usesSingleSolutionLimitAndAbortsWhenCancelled() {
+        val days = listOf("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY")
+        // 6 subjects x 5 non-overlapping lab variants = 15,625 conflict-free combinations.
+        // maxSolutions = 1 exits after 7 DFS nodes + 1 materialization, whereas maxSolutions = 1000
+        // collects and materializes 1,000 full ScheduleSolutions.
+        val multiVariantSubjects =
+            (0 until 6).map { subjectIndex ->
+                val day = days[subjectIndex % days.size]
+                val baseHour = if (subjectIndex < 5) 8 else 14
+                val labVariants =
+                    (0 until 5).associate { variantIndex ->
+                        "L${variantIndex + 1}" to
+                            listOf(
+                                com.marcoslorcar.clementime.data.importing.model.JsonTimeSlot(
+                                    dayOfWeek = day,
+                                    startTime = "%02d:00".format(java.util.Locale.US, baseHour + variantIndex),
+                                    endTime = "%02d:45".format(java.util.Locale.US, baseHour + variantIndex),
+                                    groupName = "L${variantIndex + 1}",
+                                    entryType = "LAB",
+                                )
+                            )
+                    }
+                JsonSubject(
+                    code = "MV$subjectIndex",
+                    name = "MultiVariant $subjectIndex",
+                    labVariants = labVariants,
+                )
+            }
+        val selected = multiVariantSubjects.map { SelectedSubject(it, "1º A") }.toSet()
+        val parser = JsonScheduleParser()
+        val viewModel =
+            ImportViewModel(
+                repository = mockRepository,
+                parser = parser,
+                context = null,
+                settingsRepository = fakeSettingsRepository,
+                defaultDispatcher = testDispatcher,
+            )
+
+        // Cooperative cancellation returns ConflictStatus.None immediately.
+        assertEquals(
+            ConflictStatus.None,
+            viewModel.calculateConflictStatus(selected, emptyList()) { true },
+        )
+
+        // Build equivalent SubjectWithSlots for direct 1,000-solution baseline comparison.
+        var slotId = 1L
+        val subjectsWithSlots = selected.mapIndexed { index, selectedSubject ->
+            val jsonSubject = selectedSubject.subject
+            val semester = jsonSubject.semester ?: 1
+            val subjectId = (jsonSubject.code + semester).hashCode().toLong()
+            val subject =
+                com.marcoslorcar.clementime.data.Subject(
+                    id = subjectId,
+                    code = jsonSubject.code,
+                    name = jsonSubject.name,
+                    color = index,
+                    isActive = true,
+                    semester = semester,
+                )
+            val slots = with(parser) { jsonSubject.toClassSlots(subjectId) { slotId++ } }
+            com.marcoslorcar.clementime.data.SubjectWithSlots(subject, slots)
+        }
+
+        var checksImport = 0
+        val importStatus =
+            viewModel.calculateConflictStatus(selected, emptyList()) {
+                checksImport++
+                false
+            }
+        var checksFull1000 = 0
+        val fullSolutions =
+            com.marcoslorcar.clementime.utils.ConflictSolver.findSolutions(
+                subjects = subjectsWithSlots,
+                maxSolutions = com.marcoslorcar.clementime.utils.ConflictSolver.DEFAULT_MAX_SOLUTIONS,
+                isCancelled = {
+                    checksFull1000++
+                    false
+                },
+            )
+
+        assertEquals(1000, fullSolutions.size)
+        assertEquals(0, fullSolutions.first().overlapsCount)
+        assertEquals(ConflictStatus.Valid, importStatus)
+        assertTrue(
+            "Expected ImportViewModel.calculateConflictStatus ($checksImport checks) to visit at least 20x fewer DFS checks than 1000-solution solve ($checksFull1000 checks)",
+            checksImport * 20 < checksFull1000,
+        )
+    }
+
+    @Test
     fun parseCustomScheduleFile_readsOnIoDispatcherAndParsesOnDefaultDispatcher() {
         val tempFile = Files.createTempFile("clementime_custom_import", ".json").toFile()
         val mainDispatcher = newNamedSingleThreadDispatcher("test-main-import")
