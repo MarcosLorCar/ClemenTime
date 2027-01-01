@@ -278,7 +278,6 @@
     <string name="privacy_policy_label">Privacy Policy</string>
     <string name="privacy_policy_url" translatable="false">https://marcoslorcar.github.io/ClemenTime/PRIVACY_POLICY</string>
 
-    <string name="widget_loading">Loading…</string>
     <string name="widget_error">Error loading schedule</string>
     <string name="widget_today_pill">Today • %1$s</string>
     <string name="widget_tomorrow_pill">Tomorrow • %1$s</string>

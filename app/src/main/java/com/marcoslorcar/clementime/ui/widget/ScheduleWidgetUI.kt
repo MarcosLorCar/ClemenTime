@@ -1,7 +1,6 @@
 package com.marcoslorcar.clementime.ui.widget
 
 import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -49,24 +48,14 @@ import java.util.Locale
 val BLOCK_HEIGHT: Dp = 20.dp
 
 @Composable
-fun WidgetLoadingState() {
-    WidgetStatusState(R.string.widget_loading)
-}
-
-@Composable
 fun WidgetErrorState() {
-    WidgetStatusState(R.string.widget_error)
-}
-
-@Composable
-private fun WidgetStatusState(@StringRes messageRes: Int) {
     val context = LocalContext.current
     Box(
         modifier = GlanceModifier.fillMaxSize().background(Color(0xFF141416)),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = context.getString(messageRes),
+            text = context.getString(R.string.widget_error),
             style = TextStyle(color = ColorProvider(day = Color.White, night = Color.White)),
         )
     }

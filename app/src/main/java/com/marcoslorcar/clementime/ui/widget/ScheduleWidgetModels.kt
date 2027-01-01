@@ -1,11 +1,51 @@
 package com.marcoslorcar.clementime.ui.widget
 
 import com.marcoslorcar.clementime.data.ClassSlot
+import com.marcoslorcar.clementime.data.ScheduleDao
+import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.Subject
+import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.utils.TimelineCluster
 import com.marcoslorcar.clementime.utils.groupSlotsIntoClusters
 import java.time.Duration
 import java.time.LocalTime
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+
+internal data class ScheduleWidgetData(
+    val subjectsWithSlots: List<SubjectWithSlots>,
+    val themeMode: String,
+    val selectedTheme: String,
+    val highContrast: Boolean,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun observeScheduleWidgetData(
+    scheduleDao: ScheduleDao,
+    settingsRepository: SettingsRepository,
+): Flow<ScheduleWidgetData> {
+    val subjectsFlow =
+        settingsRepository.currentSemesterFlow.flatMapLatest { semester ->
+            scheduleDao.getActiveSubjectsWithSlotsBySemester(semester)
+        }
+    return combine(
+            subjectsFlow,
+            settingsRepository.themeFlow,
+            settingsRepository.selectedThemeFlow,
+            settingsRepository.highContrastFlow,
+        ) { subjectsWithSlots, themeMode, selectedTheme, highContrast ->
+            ScheduleWidgetData(
+                subjectsWithSlots = subjectsWithSlots,
+                themeMode = themeMode,
+                selectedTheme = selectedTheme,
+                highContrast = highContrast,
+            )
+        }
+        .distinctUntilChanged()
+}
 
 sealed interface WidgetTimelineSegment {
     val startTime: LocalTime

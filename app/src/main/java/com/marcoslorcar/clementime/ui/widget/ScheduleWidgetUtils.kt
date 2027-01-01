@@ -302,21 +302,24 @@ object ScheduleWidgetUtils {
         return nextMidnight.toInstant().toEpochMilli() + 1000L
     }
 
+    private fun midnightAlarmPendingIntent(context: Context, flags: Int): PendingIntent? {
+        val intent =
+            Intent(context, ScheduleWidgetReceiver::class.java).apply {
+                action = ScheduleWidgetReceiver.ACTION_MIDNIGHT_UPDATE
+            }
+        return PendingIntent.getBroadcast(
+            context,
+            MIDNIGHT_ALARM_REQUEST_CODE,
+            intent,
+            flags or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     fun scheduleMidnightAlarm(context: Context?) {
         if (context == null) return
         try {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val intent =
-                Intent(context, ScheduleWidgetReceiver::class.java).apply {
-                    action = ScheduleWidgetReceiver.ACTION_MIDNIGHT_UPDATE
-                }
-            val pendingIntent =
-                PendingIntent.getBroadcast(
-                    context,
-                    MIDNIGHT_ALARM_REQUEST_CODE,
-                    intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                )
+            val pendingIntent = midnightAlarmPendingIntent(context, PendingIntent.FLAG_UPDATE_CURRENT) ?: return
             val triggerMillis = calculateNextMidnightMillis()
             alarmManager.setAndAllowWhileIdle(AlarmManager.RTC, triggerMillis, pendingIntent)
         } catch (e: Exception) {
@@ -328,17 +331,7 @@ object ScheduleWidgetUtils {
         if (context == null) return
         try {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val intent =
-                Intent(context, ScheduleWidgetReceiver::class.java).apply {
-                    action = ScheduleWidgetReceiver.ACTION_MIDNIGHT_UPDATE
-                }
-            val pendingIntent =
-                PendingIntent.getBroadcast(
-                    context,
-                    MIDNIGHT_ALARM_REQUEST_CODE,
-                    intent,
-                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-                )
+            val pendingIntent = midnightAlarmPendingIntent(context, PendingIntent.FLAG_NO_CREATE)
             if (pendingIntent != null) {
                 alarmManager.cancel(pendingIntent)
                 pendingIntent.cancel()

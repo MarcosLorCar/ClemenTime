@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -55,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.EntryType
+import com.marcoslorcar.clementime.ui.components.DeleteSlotConfirmationDialog
 import com.marcoslorcar.clementime.ui.model.ClassSlotUiModel
 import com.marcoslorcar.clementime.ui.screens.schedule.ScheduleTab
 import com.marcoslorcar.clementime.utils.shortName
@@ -339,26 +339,12 @@ fun SlotEditBottomSheet(
     }
 
     if (showDeleteConfirmation) {
-        AlertDialog(
-            onDismissRequest = { showDeleteConfirmation = false },
-            title = { Text(stringResource(R.string.delete_slot_label)) },
-            text = { Text(stringResource(R.string.delete_slot_confirmation)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onDelete?.invoke()
-                        showDeleteConfirmation = false
-                    },
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) {
-                    Text(stringResource(R.string.delete_subject_confirm))
-                }
+        DeleteSlotConfirmationDialog(
+            onConfirm = {
+                onDelete?.invoke()
+                showDeleteConfirmation = false
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirmation = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
+            onDismiss = { showDeleteConfirmation = false },
         )
     }
 

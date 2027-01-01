@@ -1,16 +1,13 @@
 package com.marcoslorcar.clementime.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,14 +15,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,17 +38,23 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.marcoslorcar.clementime.R
 import com.marcoslorcar.clementime.data.ClassSlot
@@ -303,7 +304,8 @@ fun ScheduleTimeline(
                                     Duration.between(slot.startTime, slot.endTime).toMinutes().toInt()
 
                                 val itemTopOffsetPx = (minuteHeightPx * itemStartMinutes).roundToInt()
-                                val itemHeightPx = (minuteHeightPx * itemDurationMinutes).roundToInt() - gapPx * 2
+                                val itemHeightPx =
+                                    ((minuteHeightPx * itemDurationMinutes).roundToInt() - gapPx * 2).coerceAtLeast(0)
 
                                 ClassSlotRow(
                                     modifier =
@@ -311,6 +313,7 @@ fun ScheduleTimeline(
                                             .height(with(density) { itemHeightPx.toDp() }),
                                     subject = subject,
                                     slot = slot,
+                                    itemHeightPx = itemHeightPx,
                                     highContrastEnabled = highContrastEnabled,
                                     isHighlighted = slot.id == highlightSlotId,
                                     onClickSubject = { onClickSubject(subject.id, slot.id) },
@@ -404,161 +407,151 @@ fun ClassSlotRow(
     modifier: Modifier = Modifier,
     subject: Subject,
     slot: ClassSlot,
+    itemHeightPx: Int,
     highContrastEnabled: Boolean = false,
     isHighlighted: Boolean = false,
     onClickSubject: () -> Unit,
     onLongClickSubject: () -> Unit = {},
     isSingle: Boolean = true,
 ) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        visible = true
-    }
+    val density = LocalDensity.current
+    val safeHeightPx = itemHeightPx.coerceAtLeast(0)
+    val maxHeight = with(density) { safeHeightPx.toDp() }
+    val compact = maxHeight < 52.dp
+    val verticalInset =
+        when {
+            compact -> 0.dp
+            maxHeight < 90.dp -> 2.dp
+            else -> 6.dp
+        }
+    val titleStyle =
+        when {
+            compact -> MaterialTheme.typography.bodySmall
+            isSingle && maxHeight >= 100.dp -> MaterialTheme.typography.titleLarge
+            else -> MaterialTheme.typography.titleMedium
+        }.copy(lineBreak = LineBreak.Heading)
+    val detailStyle = MaterialTheme.typography.bodySmall
+    val professor = slot.professor?.trim()?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.prof_prefix, it) }
+    val codeAndGroup = listOfNotNull(subject.code, slot.labGroupName).filter { it.isNotBlank() }.joinToString(" • ")
+    val layout =
+        with(density) {
+            classCardLayout(
+                availablePx = safeHeightPx - 2 * verticalInset.roundToPx(),
+                titleLinePx = titleStyle.lineHeight.roundToPx(),
+                detailLinePx = detailStyle.lineHeight.roundToPx(),
+                hasCode = codeAndGroup.isNotEmpty(),
+                hasProfessor = professor != null,
+            )
+        }
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = fadeIn(animationSpec = tween(500)),
-        modifier = modifier,
+    val baseColor = subject.cardColor
+    val cardBgColor =
+        if (highContrastEnabled) {
+            baseColor.copy(alpha = 0.95f)
+        } else {
+            baseColor
+        }
+
+    val contentColor =
+        if (highContrastEnabled) {
+            baseColor.contrastingTextColor()
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+
+    val secondaryContentColor =
+        if (highContrastEnabled) {
+            contentColor.copy(alpha = 0.7f)
+        } else {
+            MaterialTheme.colorScheme.secondary
+        }
+
+    Card(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .alpha(if (slot.isIgnored) 0.45f else 1f)
+                .combinedClickable(
+                    onClick = onClickSubject,
+                    onLongClick = onLongClickSubject,
+                ),
+        border = if (isHighlighted) BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary) else null,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
-        val baseColor = subject.cardColor
-        val cardBgColor =
-            if (highContrastEnabled) {
-                baseColor.copy(alpha = 0.95f)
-            } else {
-                baseColor
-            }
-
-        val contentColor =
-            if (highContrastEnabled) {
-                baseColor.contrastingTextColor()
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            }
-
-        val secondaryContentColor =
-            if (highContrastEnabled) {
-                contentColor.copy(alpha = 0.7f)
-            } else {
-                MaterialTheme.colorScheme.secondary
-            }
-
-        Card(
-            modifier =
-                Modifier.fillMaxWidth()
-                    .fillMaxHeight()
-                    .alpha(if (slot.isIgnored) 0.45f else 1f)
-                    .combinedClickable(
-                        onClick = onClickSubject,
-                        onLongClick = onLongClickSubject,
-                    ),
-            border = if (isHighlighted) BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary) else null,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = cardBgColor,
+            contentColor = contentColor,
         ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = cardBgColor,
-                contentColor = contentColor,
-            ) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val compact = maxHeight < 52.dp
-                    val verticalInset =
-                        when {
-                            compact -> 0.dp
-                            maxHeight < 90.dp -> 2.dp
-                            else -> 6.dp
-                        }
-                    val titleStyle =
-                        when {
-                            compact -> MaterialTheme.typography.bodySmall
-                            isSingle && maxHeight >= 100.dp -> MaterialTheme.typography.titleLarge
-                            else -> MaterialTheme.typography.titleMedium
-                        }.copy(lineBreak = LineBreak.Heading)
-                    val detailStyle = MaterialTheme.typography.bodySmall
-                    val professor =
-                        slot.professor
-                            ?.trim()
-                            ?.takeIf { it.isNotEmpty() }
-                            ?.let { stringResource(R.string.prof_prefix, it) }
-                    val codeAndGroup =
-                        listOfNotNull(subject.code, slot.labGroupName).filter { it.isNotBlank() }.joinToString(" • ")
-                    val layout =
-                        with(LocalDensity.current) {
-                            classCardLayout(
-                                availablePx = constraints.maxHeight - 2 * verticalInset.roundToPx(),
-                                titleLinePx = titleStyle.lineHeight.roundToPx(),
-                                detailLinePx = detailStyle.lineHeight.roundToPx(),
-                                hasCode = codeAndGroup.isNotEmpty(),
-                                hasProfessor = professor != null,
-                            )
-                        }
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = verticalInset),
-                        verticalArrangement = Arrangement.SpaceBetween,
+            Box(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = verticalInset),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(end = if (slot.isIgnored) 22.dp else 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(end = if (slot.isIgnored) 22.dp else 0.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            if (slot.entryType == EntryType.LAB) {
-                                Surface(
-                                    color = contentColor.copy(alpha = 0.15f),
-                                    shape = MaterialTheme.shapes.extraSmall,
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.schedule_lab_badge),
-                                        modifier =
-                                            Modifier.padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 2.dp),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = contentColor,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                            Text(
-                                text = subject.name,
-                                modifier = Modifier.weight(1f),
-                                style = titleStyle,
-                                overflow = TextOverflow.Ellipsis,
-                                maxLines = layout.titleLines,
-                                color = contentColor,
-                            )
-                        }
-
-                        Column {
-                            if (layout.detailLines >= 2) {
-                                val metadata =
-                                    if (layout.detailLines == 2) {
-                                        listOfNotNull(codeAndGroup.takeIf { it.isNotBlank() }, professor)
-                                            .joinToString(" • ")
-                                    } else {
-                                        codeAndGroup
-                                    }
-                                ClassDetailLine(metadata, contentColor)
-                            }
-                            if (layout.detailLines == 3 && professor != null) {
-                                ClassDetailLine(professor, contentColor)
-                            }
-                            if (layout.detailLines >= 1) {
-                                val timeRange =
-                                    listOfNotNull(
-                                            "${slot.startTime.format(TIME_FORMATTER)} - ${slot.endTime.format(TIME_FORMATTER)}",
-                                            slot.classroom?.takeIf { it.isNotBlank() },
-                                        )
-                                        .joinToString(" • ")
-                                ClassDetailLine(timeRange, secondaryContentColor)
+                        if (slot.entryType == EntryType.LAB) {
+                            Surface(
+                                color = contentColor.copy(alpha = 0.15f),
+                                shape = MaterialTheme.shapes.extraSmall,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.schedule_lab_badge),
+                                    modifier =
+                                        Modifier.padding(horizontal = 4.dp, vertical = if (compact) 0.dp else 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = contentColor,
+                                    maxLines = 1,
+                                )
                             }
                         }
-                    }
-
-                    if (slot.isIgnored) {
-                        Icon(
-                            imageVector = Icons.Default.EventBusy,
-                            contentDescription = stringResource(R.string.content_description_ignored),
-                            tint = contentColor.copy(alpha = 0.6f),
-                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(18.dp),
+                        Text(
+                            text = subject.name,
+                            modifier = Modifier.weight(1f),
+                            style = titleStyle,
+                            overflow = TextOverflow.Ellipsis,
+                            maxLines = layout.titleLines,
+                            color = contentColor,
                         )
                     }
+
+                    Column {
+                        if (layout.detailLines >= 2) {
+                            val metadata =
+                                if (layout.detailLines == 2) {
+                                    listOfNotNull(codeAndGroup.takeIf { it.isNotBlank() }, professor)
+                                        .joinToString(" • ")
+                                } else {
+                                    codeAndGroup
+                                }
+                            ClassDetailLine(metadata, contentColor)
+                        }
+                        if (layout.detailLines == 3 && professor != null) {
+                            ClassDetailLine(professor, contentColor)
+                        }
+                        if (layout.detailLines >= 1) {
+                            val timeRange =
+                                listOfNotNull(
+                                        "${slot.startTime.format(TIME_FORMATTER)} - ${slot.endTime.format(TIME_FORMATTER)}",
+                                        slot.classroom?.takeIf { it.isNotBlank() },
+                                    )
+                                    .joinToString(" • ")
+                            ClassDetailLine(timeRange, secondaryContentColor)
+                        }
+                    }
+                }
+
+                if (slot.isIgnored) {
+                    Icon(
+                        imageVector = Icons.Default.EventBusy,
+                        contentDescription = stringResource(R.string.content_description_ignored),
+                        tint = contentColor.copy(alpha = 0.6f),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(18.dp),
+                    )
                 }
             }
         }
@@ -577,6 +570,11 @@ private fun ClassDetailLine(text: String, color: Color) {
     )
 }
 
+private data class MeasuredHourGridTick(
+    val lineTopOffsetPx: Int,
+    val textLayoutResult: TextLayoutResult,
+)
+
 @Composable
 private fun HourGridBackground(
     totalHeight: Dp,
@@ -584,34 +582,73 @@ private fun HourGridBackground(
     endTime: LocalTime = DAY_END_TIME,
     minuteHeight: Dp = MINUTE_HEIGHT,
 ) {
-    val density = LocalDensity.current
-    val minuteHeightPx = with(density) { minuteHeight.toPx() }
-    var currentTime = startTime
+    val ticks = remember(startTime, endTime) { buildHourGridTicks(startTime, endTime) }
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val textMeasurer = rememberTextMeasurer()
 
-    Box(modifier = Modifier.fillMaxWidth().height(totalHeight)) {
-        while (currentTime <= endTime) {
-            val minutesFromStart = Duration.between(startTime, currentTime).toMinutes().toInt()
-            val lineTopOffsetPx = (minuteHeightPx * minutesFromStart).roundToInt()
+    Spacer(
+        modifier =
+            Modifier.fillMaxWidth().height(totalHeight).drawWithCache {
+                val minuteHeightPx = minuteHeight.toPx()
+                val dividerThicknessPx = DIVIDER_THICKNESS.toPx()
+                val timeLabelWidthPx = TIME_LABEL_WIDTH.toPx()
+                val timelineEndPaddingPx = TIMELINE_END_PADDING.toPx()
+                val labelStartPaddingPx = 8.dp.toPx()
+                val labelEndPaddingPx = 4.dp.toPx()
+                val labelYOffsetPx = (-6).dp.roundToPx()
+                val maxLabelWidthPx =
+                    (timeLabelWidthPx - labelStartPaddingPx - labelEndPaddingPx).roundToInt().coerceAtLeast(0)
+                val isRtl = layoutDirection == LayoutDirection.Rtl
+                val dividerStartX = if (isRtl) timelineEndPaddingPx else timeLabelWidthPx
+                val dividerEndX =
+                    (if (isRtl) size.width - timeLabelWidthPx else size.width - timelineEndPaddingPx).coerceAtLeast(
+                        dividerStartX
+                    )
 
-            Box(modifier = Modifier.offset { IntOffset(x = 0, y = lineTopOffsetPx) }.fillMaxWidth()) {
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                    thickness = DIVIDER_THICKNESS,
-                    modifier = Modifier.padding(start = TIME_LABEL_WIDTH, end = TIMELINE_END_PADDING).fillMaxWidth(),
-                )
+                val measuredTicks = ticks.map { tick ->
+                    MeasuredHourGridTick(
+                        lineTopOffsetPx = (minuteHeightPx * tick.minutesFromStart).roundToInt(),
+                        textLayoutResult =
+                            textMeasurer.measure(
+                                text = tick.label,
+                                style = labelStyle,
+                                overflow = TextOverflow.Clip,
+                                softWrap = false,
+                                maxLines = 1,
+                                constraints = Constraints(maxWidth = maxLabelWidthPx),
+                                layoutDirection = layoutDirection,
+                                density = this,
+                            ),
+                    )
+                }
 
-                Text(
-                    text = currentTime.format(TIME_FORMATTER),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(TIME_LABEL_WIDTH).padding(start = 8.dp, end = 4.dp).offset(y = (-6).dp),
-                )
+                onDrawBehind {
+                    if (size.width <= 0f) return@onDrawBehind
+                    measuredTicks.forEach { measured ->
+                        val lineCenterY = measured.lineTopOffsetPx + dividerThicknessPx / 2f
+                        drawLine(
+                            color = dividerColor,
+                            start = Offset(dividerStartX, lineCenterY),
+                            end = Offset(dividerEndX, lineCenterY),
+                            strokeWidth = dividerThicknessPx,
+                        )
+                        val labelX =
+                            if (isRtl) {
+                                size.width - labelStartPaddingPx - measured.textLayoutResult.size.width
+                            } else {
+                                labelStartPaddingPx
+                            }
+                        drawText(
+                            textLayoutResult = measured.textLayoutResult,
+                            color = labelColor,
+                            topLeft = Offset(x = labelX, y = (measured.lineTopOffsetPx + labelYOffsetPx).toFloat()),
+                        )
+                    }
+                }
             }
-            val nextTime = currentTime.plusMinutes(30)
-            if (!nextTime.isAfter(currentTime)) break
-            currentTime = nextTime
-        }
-    }
+    )
 }
 
 @Preview(showBackground = true, widthDp = 400, heightDp = 700)
