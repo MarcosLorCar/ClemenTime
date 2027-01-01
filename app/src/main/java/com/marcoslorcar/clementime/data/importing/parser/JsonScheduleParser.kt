@@ -13,7 +13,10 @@ import com.marcoslorcar.clementime.data.importing.model.JsonYear
 import com.marcoslorcar.clementime.data.importing.model.ScheduleJsonSchema
 import java.time.DateTimeException
 import javax.inject.Inject
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNames
 
 class JsonScheduleParser @Inject constructor() {
 
@@ -30,6 +33,18 @@ class JsonScheduleParser @Inject constructor() {
                 flatSlotsToSchema(flatSlots)
             } else {
                 json.decodeFromString<ScheduleJsonSchema>(cleanJson)
+            }
+        }
+    }
+
+    fun extractTitle(jsonString: String): Result<String?> {
+        return runCatching {
+            val cleanJson = jsonString.trimStart('\uFEFF').trim()
+            if (cleanJson.startsWith("[")) {
+                val termSlots = json.decodeFromString<List<FlatSlotTermProjection>>(cleanJson)
+                deriveFlatScheduleMetadata(termSlots.map { it.cuatrimestre }).first
+            } else {
+                json.decodeFromString<ScheduleTitleHeader>(cleanJson).title
             }
         }
     }
@@ -71,30 +86,57 @@ class JsonScheduleParser @Inject constructor() {
         return json.encodeToString(flatSlots)
     }
 
+    private fun deriveFlatScheduleMetadata(terms: List<String>): Pair<String, Int?> {
+        if (terms.isEmpty()) {
+            return "Primer Cuatrimestre" to 1
+        }
+
+        var firstSemester: Int? = null
+        var hasAnnual = false
+        var hasTrimester = false
+        var hasQuarter = false
+
+        for (rawTerm in terms) {
+            val sem = TermCodeParser.parseTermIndex(rawTerm) ?: 1
+            if (firstSemester == null) {
+                firstSemester = sem
+            } else if (firstSemester != sem) {
+                return "Full Schedule" to null
+            }
+
+            val upper = rawTerm.trim().uppercase()
+            if (upper.isNotEmpty()) {
+                if (upper in ANNUAL_TERM_CODES) {
+                    hasAnnual = true
+                }
+                if (upper.endsWith("T") || upper.startsWith("T")) {
+                    hasTrimester = true
+                }
+                if (upper.endsWith("Q") || upper.startsWith("Q")) {
+                    hasQuarter = true
+                }
+            }
+        }
+
+        val sem = firstSemester ?: 1
+        val title =
+            when {
+                hasAnnual -> "Anual"
+                hasTrimester -> "${sem}º Trimestre"
+                hasQuarter -> "${sem}º Cuarto"
+                sem == 1 -> "Primer Cuatrimestre"
+                sem == 2 -> "Segundo Cuatrimestre"
+                else -> "Periodo $sem"
+            }
+        return title to sem
+    }
+
     private fun flatSlotsToSchema(flatSlots: List<JsonFlatSlot>): ScheduleJsonSchema {
         if (flatSlots.isEmpty()) {
             return ScheduleJsonSchema(title = "Primer Cuatrimestre", semester = 1)
         }
 
-        val rawTerms = flatSlots.map { it.cuatrimestre.trim().uppercase() }.filter { it.isNotBlank() }
-        val distinctSemesters = flatSlots.map { TermCodeParser.parseTermIndex(it.cuatrimestre) ?: 1 }.distinct()
-        val schemaSemester = distinctSemesters.singleOrNull()
-        val title =
-            when {
-                distinctSemesters.size > 1 -> "Full Schedule"
-                else -> {
-                    val sem = distinctSemesters.first()
-                    when {
-                        rawTerms.any { it == "ANUAL" || it == "ANNUAL" || it == "YEAR" || it == "1A" || it == "A1" } ->
-                            "Anual"
-                        rawTerms.any { it.endsWith("T") || it.startsWith("T") } -> "${sem}º Trimestre"
-                        rawTerms.any { it.endsWith("Q") || it.startsWith("Q") } -> "${sem}º Cuarto"
-                        sem == 1 -> "Primer Cuatrimestre"
-                        sem == 2 -> "Segundo Cuatrimestre"
-                        else -> "Periodo $sem"
-                    }
-                }
-            }
+        val (title, schemaSemester) = deriveFlatScheduleMetadata(flatSlots.map { it.cuatrimestre })
 
         class SubjectAccumulator(
             val code: String,
@@ -298,7 +340,16 @@ class JsonScheduleParser @Inject constructor() {
         return theory + labs
     }
 
+    @Serializable private data class ScheduleTitleHeader(val title: String? = null)
+
+    @OptIn(ExperimentalSerializationApi::class)
+    @Serializable
+    private data class FlatSlotTermProjection(
+        @JsonNames("trimestre", "periodo", "term", "semester") val cuatrimestre: String = "1C"
+    )
+
     private companion object {
+        val ANNUAL_TERM_CODES = setOf("ANUAL", "ANNUAL", "YEAR", "1A", "A1")
         val COMPACT_YEAR_GROUP_REGEX = Regex("""^(\d+)([A-Z])$""", RegexOption.IGNORE_CASE)
         val WHITESPACE_REGEX = Regex("""\s+""")
     }

@@ -1,5 +1,7 @@
 package com.marcoslorcar.clementime.data
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -9,8 +11,12 @@ import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.utils.DAY_END_TIME
 import com.marcoslorcar.clementime.utils.DAY_START_TIME
 import com.marcoslorcar.clementime.worker.FcmTopicManager
+import java.io.IOException
 import java.time.LocalTime
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -342,6 +348,57 @@ class SettingsRepositoryTest {
             assertEquals(DAY_END_TIME.hour, repository.dayEndHourFlow.first())
             assertEquals(DAY_END_TIME.minute, repository.dayEndMinuteFlow.first())
         }
+    }
+
+    @Test
+    fun readImportLibraryPreferences_readsDataStoreOnceAndResolvesExplicitAndLegacyValues() = runTest {
+        val backing = InMemoryPreferences()
+        var readCount = 0
+        val countingStore =
+            object : DataStore<Preferences> by backing {
+                override val data: Flow<Preferences>
+                    get() = backing.data.onStart { readCount++ }
+            }
+        val repository = SettingsRepository(countingStore)
+
+        // Fresh install defaults in a single read
+        val initial = repository.readImportLibraryPreferences()
+        assertEquals(1, readCount)
+        assertEquals(SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL, initial.githubRepoBaseUrl)
+        assertEquals("", initial.selectedUniversityId)
+        assertEquals("", initial.selectedFacultyId)
+
+        // Legacy schedule hash triggers legacy UCLM/ESI fallback in a single read
+        backing.edit { it[stringPreferencesKey("last_known_schedule_hash_1")] = "legacy-hash" }
+        val legacy = repository.readImportLibraryPreferences()
+        assertEquals(2, readCount)
+        assertEquals(SettingsRepository.LEGACY_FALLBACK_UNIVERSITY_ID, legacy.selectedUniversityId)
+        assertEquals(SettingsRepository.LEGACY_FALLBACK_FACULTY_ID, legacy.selectedFacultyId)
+
+        // Explicit custom URL and faculty override legacy fallbacks in a single read
+        repository.setGithubRepoBaseUrl("https://example.com/custom/")
+        repository.setSelectedFaculty("upm", "etsiinf")
+        val explicit = repository.readImportLibraryPreferences()
+        assertEquals(3, readCount)
+        assertEquals("https://example.com/custom/", explicit.githubRepoBaseUrl)
+        assertEquals("upm", explicit.selectedUniversityId)
+        assertEquals("etsiinf", explicit.selectedFacultyId)
+    }
+
+    @Test
+    fun readImportLibraryPreferences_returnsDefaultsWhenStoreNullOrFailing() = runTest {
+        val nullRepo = SettingsRepository(null)
+        assertEquals(ImportLibraryPreferences(), nullRepo.readImportLibraryPreferences())
+
+        val failingStore =
+            object : DataStore<Preferences> {
+                override val data: Flow<Preferences> = flow { throw IOException("corrupt datastore") }
+
+                override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+                    throw IOException("corrupt datastore")
+            }
+        val failingRepo = SettingsRepository(failingStore)
+        assertEquals(ImportLibraryPreferences(), failingRepo.readImportLibraryPreferences())
     }
 
     @Test

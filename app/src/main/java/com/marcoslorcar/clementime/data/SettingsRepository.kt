@@ -469,6 +469,35 @@ open class SettingsRepository private constructor(private val settingsStore: () 
                 )
             }
 
+    @Suppress("TooGenericExceptionCaught")
+    suspend fun readImportLibraryPreferences(): ImportLibraryPreferences {
+        val default = ImportLibraryPreferences()
+        return try {
+            val preferences = settingsStore()?.data?.first() ?: return default
+            val legacyHash1 = preferences[SettingsKeys.lastKnownScheduleHash(1)]
+            val legacyHash2 = preferences[SettingsKeys.lastKnownScheduleHash(2)]
+            ImportLibraryPreferences(
+                githubRepoBaseUrl = preferences[SettingsKeys.githubRepoBaseUrl] ?: DEFAULT_GITHUB_REPO_BASE_URL,
+                selectedUniversityId =
+                    resolveSelectedUniversityId(
+                        storedUniversityId = preferences[SettingsKeys.selectedUniversityId],
+                        legacyHash1 = legacyHash1,
+                        legacyHash2 = legacyHash2,
+                    ),
+                selectedFacultyId =
+                    resolveSelectedFacultyId(
+                        storedFacultyId = preferences[SettingsKeys.selectedFacultyId],
+                        legacyHash1 = legacyHash1,
+                        legacyHash2 = legacyHash2,
+                    ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            default
+        }
+    }
+
     val selectedUniversityNameFlow: Flow<String>
         get() =
             readSelectedLegacyName(

@@ -701,4 +701,65 @@ class JsonScheduleParserTest {
             year4.groups.first { it.name == "Tec. Información" }.subjects.map { it.name },
         )
     }
+
+    @Test
+    fun extractTitle_matchesParseJsonAcrossAllFormatsAndEdgeCases() {
+        val cases =
+            listOf(
+                "schema object with title" to
+                    """{"version":1,"title":"Custom Engineering Schedule","semester":1,"matters":[]}""",
+                "schema object with null title" to """{"version":1,"semester":2,"matters":[]}""",
+                "schema object with BOM and whitespace" to
+                    "\uFEFF" + """  {"version":1,"title":"BOM Schedule","years":[]} """,
+                "empty flat array" to "[]",
+                "first semester flat array" to
+                    """[{"grupo":"1A","cuatrimestre":"1C","dia":"Lunes","hora_inicio":"09:00","hora_fin":"10:00","asignatura":"A"}]""",
+                "second semester flat array" to
+                    """[{"grupo":"1A","cuatrimestre":"2C","dia":"Lunes","hora_inicio":"09:00","hora_fin":"10:00","asignatura":"A"}]""",
+                "third period fallback flat array" to
+                    """[{"grupo":"1A","cuatrimestre":"3C","dia":"Lunes","hora_inicio":"09:00","hora_fin":"10:00","asignatura":"A"}]""",
+                "multi-semester flat array" to
+                    """[{"cuatrimestre":"1C","asignatura":"A"},{"cuatrimestre":"2C","asignatura":"B"}]""",
+                "annual flat array (ANUAL)" to """[{"cuatrimestre":"ANUAL","asignatura":"A"}]""",
+                "annual flat array (1A)" to """[{"cuatrimestre":"1A","asignatura":"A"}]""",
+                "trimester flat array (2T)" to """[{"cuatrimestre":"2T","asignatura":"A"}]""",
+                "trimester alias key (trimestre)" to """[{"trimestre":"T3","asignatura":"A"}]""",
+                "quarter flat array (4Q)" to """[{"cuatrimestre":"4Q","asignatura":"A"}]""",
+                "quarter alias key (term)" to """[{"term":"Q2","asignatura":"A"}]""",
+                "default cuatrimestre omitted" to """[{"grupo":"1A","asignatura":"A"}]""",
+            )
+
+        for ((label, payload) in cases) {
+            val expected = parser.parseJson(payload).getOrThrow().title
+            val actual = parser.extractTitle(payload).getOrThrow()
+            assertEquals("Title parity mismatch for $label", expected, actual)
+        }
+
+        // Malformed JSON fails in both parseJson and extractTitle
+        assertTrue(parser.parseJson("{not-valid-json").isFailure)
+        assertTrue(parser.extractTitle("{not-valid-json").isFailure)
+        assertTrue(parser.extractTitle("").isFailure)
+    }
+
+    @Test
+    fun extractTitle_distFiles_matchesParseJson() {
+        val distDir = resolveDistDir()
+        val distFiles =
+            listOf(
+                File(distDir, "1C.json"),
+                File(distDir, "2C.json"),
+                File(distDir, "uclm/esii/1C.json"),
+                File(distDir, "uclm/esii/2C.json"),
+            )
+
+        for (file in distFiles) {
+            assertTrue("Expected dist file ${file.path} to exist", file.exists())
+            val payload = file.readText()
+            assertEquals(
+                "Title mismatch for ${file.path}",
+                parser.parseJson(payload).getOrThrow().title,
+                parser.extractTitle(payload).getOrThrow(),
+            )
+        }
+    }
 }

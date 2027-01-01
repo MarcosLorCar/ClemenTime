@@ -16,6 +16,12 @@ internal data class FcmRegistrationSnapshot(
     val examsCheckedFacultyKey: String = "",
 )
 
+data class ImportLibraryPreferences(
+    val githubRepoBaseUrl: String = SettingsRepository.DEFAULT_GITHUB_REPO_BASE_URL,
+    val selectedUniversityId: String = "",
+    val selectedFacultyId: String = "",
+)
+
 internal sealed interface ExamImportOutcome {
     data class Imported(val hash: String) : ExamImportOutcome
 

@@ -17,6 +17,7 @@ import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.SelectedSubject
 import com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.UniversityCatalogEntry
+import com.marcoslorcar.clementime.data.importing.parser.JsonScheduleParser
 import com.marcoslorcar.clementime.testing.ExamFeed
 import com.marcoslorcar.clementime.testing.FakeGitHubScheduleApiService
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
@@ -2667,6 +2668,287 @@ class ImportRepositoryTest {
             assertTrue(cacheDir.listFiles().orEmpty().isEmpty())
         } finally {
             cacheDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun saveJsonContentInDir_writesMetadataIndexAndExcludesIndexFromListing() = runTest {
+        val importsDir = Files.createTempDirectory("clementime_custom_index_save_test").toFile()
+        try {
+            val repository = ImportRepository(dao = FakeScheduleDao())
+            val payload = """{"version":1,"title":"My Custom Term","semester":1,"matters":[]}"""
+
+            val saved = repository.customImportStore.saveJsonContentInDir(importsDir, payload).getOrThrow()
+            val indexFile = File(importsDir, CustomImportMetadataStore.INDEX_FILE_NAME)
+
+            assertTrue("Expected metadata index file to be written", indexFile.exists())
+            val entries = repository.customImportStore.readEntriesSync(importsDir).entries
+            val entry = entries[saved.id]
+            assertNotNull(entry)
+            assertEquals("My Custom Term", entry?.title)
+            val savedFile = File(importsDir, saved.id)
+            assertEquals(savedFile.length(), entry?.length)
+            assertEquals(savedFile.lastModified(), entry?.lastModified)
+
+            val listed = repository.customImportStore.listAvailableImportFilesInDir(importsDir)
+            assertEquals(1, listed.size)
+            assertEquals(saved.id, listed.single().id)
+            assertEquals("My Custom Term", listed.single().title)
+            assertFalse(listed.any { it.id == CustomImportMetadataStore.INDEX_FILE_NAME })
+        } finally {
+            importsDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun listAvailableImportFilesInDir_returnsCachedTitlesWithoutReparsingCustomFiles() = runTest {
+        val importsDir = Files.createTempDirectory("clementime_custom_index_hit_test").toFile()
+        try {
+            val repository = ImportRepository(dao = FakeScheduleDao())
+            val payload = """{"version":1,"title":"Indexed Schedule","semester":1,"matters":[]}"""
+            val saved = repository.customImportStore.saveJsonContentInDir(importsDir, payload).getOrThrow()
+            val savedFile = File(importsDir, saved.id)
+            val originalLength = savedFile.length()
+            val originalLastModified = savedFile.lastModified()
+
+            // Overwrite with invalid JSON of identical byte length and preserved mtime.
+            // If listAvailableImportFilesInDir re-parsed the file, title extraction would fail and fall back to
+            // filename.
+            val invalidSameLength = "X".repeat(originalLength.toInt())
+            savedFile.writeText(invalidSameLength)
+            savedFile.setLastModified(originalLastModified)
+
+            val listed = repository.customImportStore.listAvailableImportFilesInDir(importsDir)
+            assertEquals(1, listed.size)
+            assertEquals("Indexed Schedule", listed.single().title)
+        } finally {
+            importsDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun deleteCustomImportFileInDir_removesFileAndMetadataIndexEntryAndProtectsIndex() = runTest {
+        val importsDir = Files.createTempDirectory("clementime_custom_index_delete_test").toFile()
+        try {
+            val repository = ImportRepository(dao = FakeScheduleDao())
+            val payload1 = """{"version":1,"title":"Schedule One","semester":1,"matters":[]}"""
+            val payload2 = """{"version":1,"title":"Schedule Two","semester":2,"matters":[]}"""
+            val saved1 = repository.customImportStore.saveJsonContentInDir(importsDir, payload1).getOrThrow()
+            val saved2 = repository.customImportStore.saveJsonContentInDir(importsDir, payload2).getOrThrow()
+
+            // Index file itself cannot be deleted via deleteCustomImportFileInDir
+            assertFalse(
+                repository.customImportStore.deleteCustomImportFileInDir(
+                    importsDir,
+                    CustomImportMetadataStore.INDEX_FILE_NAME,
+                )
+            )
+            assertTrue(File(importsDir, CustomImportMetadataStore.INDEX_FILE_NAME).exists())
+
+            assertTrue(repository.customImportStore.deleteCustomImportFileInDir(importsDir, saved1.id))
+            assertFalse(File(importsDir, saved1.id).exists())
+
+            val entriesAfterDelete = repository.customImportStore.readEntriesSync(importsDir).entries
+            assertFalse(saved1.id in entriesAfterDelete)
+            assertEquals("Schedule Two", entriesAfterDelete[saved2.id]?.title)
+        } finally {
+            importsDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun listAvailableImportFilesInDir_backfillsLegacyUnindexedModifiedAndCorruptIndexFiles() = runTest {
+        val importsDir = Files.createTempDirectory("clementime_custom_index_backfill_test").toFile()
+        try {
+            val repository = ImportRepository(dao = FakeScheduleDao())
+
+            // 1. Legacy unindexed files on disk (no imports_index.json yet)
+            val legacyObjFile = File(importsDir, "legacy_obj.json")
+            legacyObjFile.writeText("""{"version":1,"title":"Legacy Object","matters":[]}""")
+            val legacyFlatFile = File(importsDir, "legacy_flat.json")
+            legacyFlatFile.writeText("""[{"cuatrimestre":"2C","asignatura":"Redes"}]""")
+
+            val firstPass = repository.customImportStore.listAvailableImportFilesInDir(importsDir)
+            assertEquals(
+                mapOf("legacy_obj.json" to "Legacy Object", "legacy_flat.json" to "Segundo Cuatrimestre"),
+                firstPass.associate { it.id to it.title },
+            )
+            val backfilledEntries = repository.customImportStore.readEntriesSync(importsDir).entries
+            assertEquals(2, backfilledEntries.size)
+            assertEquals("Legacy Object", backfilledEntries["legacy_obj.json"]?.title)
+            assertEquals("Segundo Cuatrimestre", backfilledEntries["legacy_flat.json"]?.title)
+
+            // 2. Modified file (content/length/mtime changed) invalidates stale cache entry and refreshes index
+            legacyObjFile.writeText("""{"version":1,"title":"Updated Legacy Object Title","matters":[]}""")
+            legacyObjFile.setLastModified(System.currentTimeMillis() + 5_000L)
+
+            val secondPass = repository.customImportStore.listAvailableImportFilesInDir(importsDir)
+            assertEquals(
+                "Updated Legacy Object Title",
+                secondPass.first { it.id == "legacy_obj.json" }.title,
+            )
+            assertEquals(
+                "Updated Legacy Object Title",
+                repository.customImportStore.readEntriesSync(importsDir).entries["legacy_obj.json"]?.title,
+            )
+
+            // 3. Corrupt index file is safely ignored and rewritten without failing library load
+            File(importsDir, CustomImportMetadataStore.INDEX_FILE_NAME).writeText("{corrupt-json")
+            val thirdPass = repository.customImportStore.listAvailableImportFilesInDir(importsDir)
+            assertEquals(2, thirdPass.size)
+            assertFalse(repository.customImportStore.readEntriesSync(importsDir).needsRewrite)
+            assertEquals(
+                "Updated Legacy Object Title",
+                repository.customImportStore.readEntriesSync(importsDir).entries["legacy_obj.json"]?.title,
+            )
+        } finally {
+            importsDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun customImportMetadataStore_normalizesBlankTitlesWithoutCacheMissOrIndexRewriteLoop() = runTest {
+        val importsDir = Files.createTempDirectory("clementime_custom_index_blank_title_test").toFile()
+        try {
+            val repository = ImportRepository(dao = FakeScheduleDao())
+            val blankTitlePayload = """{"version":1,"title":"   ","semester":1,"matters":[]}"""
+
+            // 1. saveJsonContentInDir normalizes blank title to "Custom Import"
+            val saved = repository.customImportStore.saveJsonContentInDir(importsDir, blankTitlePayload).getOrThrow()
+            assertEquals("Custom Import", saved.title)
+            assertEquals(
+                "Custom Import",
+                repository.customImportStore.readEntriesSync(importsDir).entries[saved.id]?.title,
+            )
+
+            // 2. Unindexed legacy file with blank title falls back to file.name and is persisted cleanly
+            val legacyBlankFile = File(importsDir, "legacy_blank.json")
+            legacyBlankFile.writeText(blankTitlePayload)
+
+            val firstPass = repository.customImportStore.listAvailableImportFilesInDir(importsDir)
+            assertEquals(
+                mapOf(saved.id to "Custom Import", "legacy_blank.json" to "legacy_blank.json"),
+                firstPass.associate { it.id to it.title },
+            )
+            val indexedEntries = repository.customImportStore.readEntriesSync(importsDir).entries
+            assertEquals("legacy_blank.json", indexedEntries["legacy_blank.json"]?.title)
+
+            // 3. Subsequent load must be a cache hit: neither file is reparsed and imports_index.json is not rewritten.
+            val savedFile = File(importsDir, saved.id)
+            val savedLength = savedFile.length()
+            val savedMtime = savedFile.lastModified()
+            savedFile.writeText("X".repeat(savedLength.toInt()))
+            savedFile.setLastModified(savedMtime)
+
+            val legacyLength = legacyBlankFile.length()
+            val legacyMtime = legacyBlankFile.lastModified()
+            legacyBlankFile.writeText("Y".repeat(legacyLength.toInt()))
+            legacyBlankFile.setLastModified(legacyMtime)
+
+            val indexFile = File(importsDir, CustomImportMetadataStore.INDEX_FILE_NAME)
+            val pinnedIndexMtime = 1_700_000_000_000L
+            assertTrue(indexFile.setLastModified(pinnedIndexMtime))
+
+            val secondPass = repository.customImportStore.listAvailableImportFilesInDir(importsDir)
+            assertEquals(
+                mapOf(saved.id to "Custom Import", "legacy_blank.json" to "legacy_blank.json"),
+                secondPass.associate { it.id to it.title },
+            )
+            assertEquals(
+                "Expected warm load with normalized blank titles not to rewrite imports_index.json",
+                pinnedIndexMtime,
+                indexFile.lastModified(),
+            )
+        } finally {
+            importsDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun readEntriesSync_invalidatesAndRewritesIndexWhenVersionMismatches() = runTest {
+        val importsDir = Files.createTempDirectory("clementime_custom_index_version_test").toFile()
+        try {
+            val repository = ImportRepository(dao = FakeScheduleDao())
+            val scheduleFile = File(importsDir, "v_check.json")
+            scheduleFile.writeText("""{"version":1,"title":"Real Title","semester":1,"matters":[]}""")
+
+            val indexFile = File(importsDir, CustomImportMetadataStore.INDEX_FILE_NAME)
+            indexFile.writeText(
+                """{"version":999,"entries":{"v_check.json":{"title":"Stale Title","lastModified":${scheduleFile.lastModified()},"length":${scheduleFile.length()}}}}"""
+            )
+
+            val readResult = repository.customImportStore.readEntriesSync(importsDir)
+            assertTrue(readResult.entries.isEmpty())
+            assertTrue(readResult.needsRewrite)
+
+            val listed = repository.customImportStore.listAvailableImportFilesInDir(importsDir)
+            assertEquals(listOf("Real Title"), listed.map { it.title })
+
+            val healed = repository.customImportStore.readEntriesSync(importsDir)
+            assertFalse(healed.needsRewrite)
+            assertEquals("Real Title", healed.entries["v_check.json"]?.title)
+        } finally {
+            importsDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun cachedCustomFileMetadata_servesDistSchedulesFromIndexWithoutReparsing() = runTest {
+        val distDir =
+            listOf(File("schedules/dist"), File("../schedules/dist")).firstOrNull { it.isDirectory }
+                ?: error("Could not locate schedules/dist from ${File(".").absolutePath}")
+        val sourceFiles =
+            listOf(
+                File(distDir, "1C.json"),
+                File(distDir, "2C.json"),
+                File(distDir, "uclm/esii/1C.json"),
+                File(distDir, "uclm/esii/2C.json"),
+            )
+        sourceFiles.forEach { assertTrue("Expected dist file ${it.path} to exist", it.exists()) }
+
+        val importsDir = Files.createTempDirectory("clementime_custom_scan_dist_test").toFile()
+        try {
+            val parser = JsonScheduleParser()
+            val repository = ImportRepository(dao = FakeScheduleDao(), parser = parser)
+
+            // Populate 8 real 70-100 KB custom schedule files in the imports directory.
+            val fileCount = 8
+            val populatedFiles = mutableListOf<File>()
+            val expectedTitles = LinkedHashMap<String, String>(fileCount)
+            for (i in 0 until fileCount) {
+                val src = sourceFiles[i % sourceFiles.size]
+                val content = src.readText()
+                val dest = File(importsDir, "custom_schedule_$i.json")
+                dest.writeText(content)
+                populatedFiles.add(dest)
+                expectedTitles[dest.name] = parser.parseJson(content).getOrNull()?.title ?: dest.name
+            }
+
+            // Warm up index via initial backfill scan and verify exact title parity with full parseJson.
+            val backfilled = repository.customImportStore.listAvailableImportFilesInDir(importsDir)
+            assertEquals(fileCount, backfilled.size)
+            assertEquals(expectedTitles, backfilled.associate { it.id to it.title })
+
+            // Overwrite every dist schedule with invalid JSON of identical byte length and preserved mtime,
+            // and pin imports_index.json mtime to verify warm scans perform zero reparses and zero index rewrites.
+            for (file in populatedFiles) {
+                val originalLength = file.length()
+                val originalLastModified = file.lastModified()
+                file.writeText("X".repeat(originalLength.toInt()))
+                assertTrue(file.setLastModified(originalLastModified))
+            }
+            val indexFile = File(importsDir, CustomImportMetadataStore.INDEX_FILE_NAME)
+            val pinnedIndexMtime = 1_700_000_000_000L
+            assertTrue(indexFile.setLastModified(pinnedIndexMtime))
+
+            val warmTitles =
+                repository.customImportStore.listAvailableImportFilesInDir(importsDir).associate { importFile ->
+                    importFile.id to importFile.title
+                }
+            assertEquals(expectedTitles, warmTitles)
+            assertEquals(pinnedIndexMtime, indexFile.lastModified())
+        } finally {
+            importsDir.deleteRecursively()
         }
     }
 }
