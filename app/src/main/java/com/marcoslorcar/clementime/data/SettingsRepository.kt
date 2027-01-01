@@ -408,6 +408,10 @@ open class SettingsRepository private constructor(private val settingsStore: () 
     private suspend fun recordNoExamFeed(faculty: RemoteImportFaculty) {
         val facultyKey = examFacultyKey(faculty)
         if (facultyKey.isBlank()) return
+        val snapshot = readFcmRegistrationSnapshot()
+        if (snapshot.examsCheckedFacultyKey.equals(facultyKey, ignoreCase = true) && !snapshot.examsImportNeedsSync) {
+            return
+        }
         editPreferences { preferences ->
             preferences[examsCheckedFacultyKey] = facultyKey
             preferences.remove(examsImportNeedsSyncKey)

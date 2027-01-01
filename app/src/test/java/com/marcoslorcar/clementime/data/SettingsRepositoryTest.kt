@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.marcoslorcar.clementime.BuildConfig
+import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.utils.DAY_END_TIME
 import com.marcoslorcar.clementime.utils.DAY_START_TIME
@@ -414,5 +415,41 @@ class SettingsRepositoryTest {
         assertFalse(snapshot.examsImportNeedsSync)
         assertEquals("exams-v1", snapshot.lastKnownExamsHash)
         assertEquals("uclm/esi", snapshot.examsCheckedFacultyKey)
+    }
+
+    @Test
+    fun markExamsCheckedForFaculty_skipsNoOpWritesWhenAlreadyCheckedAndSyncNotNeeded() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        val faculty = RemoteImportFaculty("uclm", "medicina")
+        repository.setSelectedFaculty(faculty.universityId, faculty.facultyId)
+        store.resetUpdateCount()
+
+        // First call writes examsCheckedFacultyKey once.
+        repository.markExamsCheckedForFaculty(faculty)
+        assertEquals(1, store.updateCount)
+        assertEquals("uclm/medicina", repository.examsCheckedFacultyKeyFlow.first())
+        assertFalse(repository.examsImportNeedsSyncFlow.first())
+
+        // Repeated calls (including different casing or explicit false exams_import_needs_sync) skip writes.
+        repository.markExamsCheckedForFaculty(faculty)
+        repository.markExamsCheckedForFaculty(RemoteImportFaculty("UCLM", "Medicina"))
+        assertEquals(1, store.updateCount)
+
+        store.edit { it[booleanPreferencesKey("exams_import_needs_sync")] = false }
+        val updatesAfterExplicitFalse = store.updateCount
+        repository.markExamsCheckedForFaculty(faculty)
+        assertEquals(updatesAfterExplicitFalse, store.updateCount)
+
+        // When exams_import_needs_sync is true, it does not short-circuit and clears the flag.
+        store.edit { it[booleanPreferencesKey("exams_import_needs_sync")] = true }
+        val updatesAfterNeedsSync = store.updateCount
+        repository.markExamsCheckedForFaculty(faculty)
+        assertEquals(updatesAfterNeedsSync + 1, store.updateCount)
+        assertFalse(repository.examsImportNeedsSyncFlow.first())
+
+        // Subsequent call once cleared performs zero writes again.
+        repository.markExamsCheckedForFaculty(faculty)
+        assertEquals(updatesAfterNeedsSync + 1, store.updateCount)
     }
 }
