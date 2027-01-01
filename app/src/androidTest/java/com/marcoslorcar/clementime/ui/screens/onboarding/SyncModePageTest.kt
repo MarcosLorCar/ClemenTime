@@ -1,5 +1,7 @@
 package com.marcoslorcar.clementime.ui.screens.onboarding
 
+import android.Manifest
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,6 +26,16 @@ class SyncModePageTest {
 
     private fun getString(resId: Int): String =
         InstrumentationRegistry.getInstrumentation().targetContext.getString(resId)
+
+    private fun grantPostNotificationsPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.uiAutomation.grantRuntimePermission(
+                instrumentation.targetContext.packageName,
+                Manifest.permission.POST_NOTIFICATIONS,
+            )
+        }
+    }
 
     @Test
     fun syncModePage_displaysBothOptionCardsWithTitlesBadgesAndDescriptions() {
@@ -51,6 +63,8 @@ class SyncModePageTest {
         val selectedModes = mutableListOf<SyncMode>()
         val onlineTitle = getString(R.string.sync_mode_online_title)
         val offlineTitle = getString(R.string.sync_mode_offline_title)
+
+        grantPostNotificationsPermissionIfNeeded()
 
         composeRule.setContent {
             ClemenTimeTheme {
