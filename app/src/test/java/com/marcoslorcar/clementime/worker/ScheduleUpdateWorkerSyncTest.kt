@@ -12,6 +12,7 @@ import com.marcoslorcar.clementime.data.SubjectWithSlots
 import com.marcoslorcar.clementime.data.api.GitHubScheduleApiService
 import com.marcoslorcar.clementime.data.importing.model.ExamsCatalogEntry
 import com.marcoslorcar.clementime.data.importing.model.FacultyCatalogEntry
+import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import com.marcoslorcar.clementime.data.importing.model.RemoteScheduleSummary
 import com.marcoslorcar.clementime.data.importing.model.ScheduleCatalog
 import com.marcoslorcar.clementime.data.importing.model.TermCatalogEntry
@@ -197,6 +198,7 @@ class ScheduleUpdateWorkerSyncTest {
                 setPeriodConfig(PeriodConfig(PeriodType.SEMESTERS, 1))
                 setCurrentSemester(1)
                 setLastKnownScheduleHash(1, "old-hash-1")
+                markExamsCheckedForFaculty(RemoteImportFaculty("uclm", "esii"))
             }
         val updatesBeforeSync = store.updateCount
         val dao = FakeScheduleDao(listOf(activeSubject(1)))

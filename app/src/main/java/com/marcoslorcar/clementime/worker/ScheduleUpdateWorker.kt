@@ -276,6 +276,10 @@ constructor(
                     examDeferred?.await() to timetableDeferred.await()
                 }
 
+            if (fetched.exams == null && !fetched.isLegacyFallback) {
+                settingsRepository.markExamsCheckedForFaculty(faculty)
+            }
+
             if (onExamChanges != null) {
                 examResult?.getOrNull()?.takeIf { it.isNotEmpty() }?.let(onExamChanges)
             }

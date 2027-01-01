@@ -5,15 +5,16 @@ import android.util.Log
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailabilityLight
 import com.google.firebase.messaging.FirebaseMessaging
+import com.marcoslorcar.clementime.data.FcmRegistrationSnapshot
 import com.marcoslorcar.clementime.data.SettingsRepository
 import com.marcoslorcar.clementime.data.SyncMode
+import com.marcoslorcar.clementime.data.examFacultyKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -64,44 +65,61 @@ object FcmTopicManager {
     suspend fun syncRegistration(
         context: Context,
         settingsRepository: SettingsRepository,
+        forceResubscribe: Boolean = false,
     ) =
         withContext(Dispatchers.IO) {
             val appContext = context.applicationContext ?: context
             val callbackExecutor = Dispatchers.IO.asExecutor()
-            syncRegistrationInternal(
-                settingsRepository = settingsRepository,
-                isGmsAvailable = { isGooglePlayServicesAvailable(appContext) },
-                onUnsubscribe = { topic ->
-                    FirebaseMessaging.getInstance().unsubscribeFromTopic(topic)
-                },
-                onSetAutoInitEnabled = { enabled ->
-                    FirebaseMessaging.getInstance().isAutoInitEnabled = enabled
-                },
-                onSubscribe = { topic, onSuccess, onFailure ->
-                    FirebaseMessaging.getInstance()
-                        .subscribeToTopic(topic)
-                        .addOnSuccessListener(callbackExecutor) { onSuccess() }
-                        .addOnFailureListener(callbackExecutor) { error -> onFailure(error) }
-                        .addOnCanceledListener(callbackExecutor) { onFailure(null) }
-                },
-                onEnsurePeriodicFallback = {
-                    ScheduleUpdateWorker.ensurePeriodicWorkScheduled(appContext, PERIODIC_FALLBACK_INTERVAL_MINUTES)
-                },
-                onCancelPeriodicFallback = {
-                    ScheduleUpdateWorker.cancelPeriodicWork(appContext)
-                },
-                callbackScope = scope,
-            )
-            if (shouldEnqueueExamBackfill(settingsRepository)) {
+            val snapshot =
+                syncRegistrationInternal(
+                    settingsRepository = settingsRepository,
+                    isGmsAvailable = { isGooglePlayServicesAvailable(appContext) },
+                    onUnsubscribe = { topic ->
+                        FirebaseMessaging.getInstance().unsubscribeFromTopic(topic)
+                    },
+                    onSetAutoInitEnabled = { enabled ->
+                        FirebaseMessaging.getInstance().isAutoInitEnabled = enabled
+                    },
+                    onSubscribe = { topic, onSuccess, onFailure ->
+                        FirebaseMessaging.getInstance()
+                            .subscribeToTopic(topic)
+                            .addOnSuccessListener(callbackExecutor) { onSuccess() }
+                            .addOnFailureListener(callbackExecutor) { error -> onFailure(error) }
+                            .addOnCanceledListener(callbackExecutor) { onFailure(null) }
+                    },
+                    onEnsurePeriodicFallback = {
+                        ScheduleUpdateWorker.ensurePeriodicWorkScheduled(
+                            appContext,
+                            PERIODIC_FALLBACK_INTERVAL_MINUTES,
+                        )
+                    },
+                    onCancelPeriodicFallback = {
+                        ScheduleUpdateWorker.cancelPeriodicWork(appContext)
+                    },
+                    callbackScope = scope,
+                    forceResubscribe = forceResubscribe,
+                )
+            if (shouldEnqueueExamBackfill(snapshot)) {
                 ScheduleUpdateWorker.enqueueOneTimeWork(appContext)
             }
         }
 
+    internal fun shouldEnqueueExamBackfill(snapshot: FcmRegistrationSnapshot): Boolean {
+        if (snapshot.syncMode != SyncMode.ONLINE || snapshot.facultyId.isBlank()) {
+            return false
+        }
+        if (snapshot.examsImportNeedsSync) {
+            return true
+        }
+        if (snapshot.lastKnownExamsHash.isNotBlank()) {
+            return false
+        }
+        val currentFacultyKey = examFacultyKey(snapshot.universityId, snapshot.facultyId)
+        return !snapshot.examsCheckedFacultyKey.equals(currentFacultyKey, ignoreCase = true)
+    }
+
     internal suspend fun shouldEnqueueExamBackfill(settingsRepository: SettingsRepository): Boolean =
-        settingsRepository.syncModeFlow.first() == SyncMode.ONLINE &&
-            settingsRepository.selectedFacultyIdFlow.first().isNotBlank() &&
-            (settingsRepository.examsImportNeedsSyncFlow.first() ||
-                settingsRepository.getLastKnownExamsHash().isBlank())
+        shouldEnqueueExamBackfill(settingsRepository.readFcmRegistrationSnapshot())
 
     internal suspend fun syncRegistrationInternal(
         settingsRepository: SettingsRepository,
@@ -114,13 +132,15 @@ object FcmTopicManager {
         callbackScope: CoroutineScope = scope,
         onLogWarning: (String, Throwable?) -> Unit = { msg, err -> Log.w(TAG, msg, err) },
         ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    ) =
+        forceResubscribe: Boolean = false,
+    ): FcmRegistrationSnapshot =
         withContext(ioDispatcher) {
-            val syncMode = settingsRepository.syncModeFlow.first()
-            val universityId = settingsRepository.selectedUniversityIdFlow.first()
-            val facultyId = settingsRepository.selectedFacultyIdFlow.first()
-            val fcmTopicPrefix = settingsRepository.selectedFcmTopicPrefixFlow.first()
-            val previousTopic = settingsRepository.subscribedFcmTopicFlow.first()
+            val snapshot = settingsRepository.readFcmRegistrationSnapshot()
+            val syncMode = snapshot.syncMode
+            val universityId = snapshot.universityId
+            val facultyId = snapshot.facultyId
+            val fcmTopicPrefix = snapshot.fcmTopicPrefix
+            val previousTopic = snapshot.subscribedFcmTopic
             val targetTopic = topicFor(universityId, facultyId, fcmTopicPrefix)
 
             if (syncMode == SyncMode.OFFLINE || facultyId.isBlank() || targetTopic == null) {
@@ -142,14 +162,18 @@ object FcmTopicManager {
                     settingsRepository.setSubscribedFcmTopic("")
                 }
                 onCancelPeriodicFallback()
-                return@withContext
+                return@withContext snapshot
             }
 
             // Online mode: prefer FCM topic push when GMS is available; fall back to periodic
             // WorkManager on de-Googled devices without Google Play Services or when subscription fails.
             if (!isGmsAvailable()) {
                 onEnsurePeriodicFallback()
-                return@withContext
+                return@withContext snapshot
+            }
+
+            if (!forceResubscribe && previousTopic == targetTopic) {
+                return@withContext snapshot
             }
 
             try {
@@ -203,5 +227,6 @@ object FcmTopicManager {
                 onLogWarning("FCM registration threw synchronously; enabling periodic fallback", e)
                 onEnsurePeriodicFallback()
             }
+            snapshot
         }
 }
