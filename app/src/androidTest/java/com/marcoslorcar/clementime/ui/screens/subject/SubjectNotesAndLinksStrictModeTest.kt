@@ -1,7 +1,7 @@
 package com.marcoslorcar.clementime.ui.screens.subject
 
 import android.os.StrictMode
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -75,6 +75,7 @@ class SubjectNotesAndLinksStrictModeTest {
             // Duplicate overlapping taps on the same row while open is in flight must be guarded.
             composeRule.onNodeWithText("Document_0.pdf").performClick()
             composeRule.onNodeWithText("Document_0.pdf").performClick()
+            composeRule.waitForIdle()
             assertEquals(1, openCalls.get())
 
             openGate.complete(Unit)
