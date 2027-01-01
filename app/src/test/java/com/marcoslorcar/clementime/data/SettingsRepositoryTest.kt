@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.marcoslorcar.clementime.BuildConfig
+import com.marcoslorcar.clementime.data.importing.model.RemoteImportFaculty
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.utils.DAY_END_TIME
 import com.marcoslorcar.clementime.utils.DAY_START_TIME
@@ -340,5 +341,115 @@ class SettingsRepositoryTest {
             assertEquals(DAY_END_TIME.hour, repository.dayEndHourFlow.first())
             assertEquals(DAY_END_TIME.minute, repository.dayEndMinuteFlow.first())
         }
+    }
+
+    @Test
+    fun setSubscribedFcmTopic_skipsNoOpWritesWhenNormalizedTopicUnchanged() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+
+        // Blank/null on empty store performs zero writes.
+        repository.setSubscribedFcmTopic(null)
+        repository.setSubscribedFcmTopic("")
+        repository.setSubscribedFcmTopic("   ")
+        assertEquals(0, store.updateCount)
+
+        // Writing a new topic performs one write; repeating the same topic performs zero writes.
+        repository.setSubscribedFcmTopic("sched_uclm_esi")
+        assertEquals(1, store.updateCount)
+        assertEquals("sched_uclm_esi", repository.subscribedFcmTopicFlow.first())
+
+        repository.setSubscribedFcmTopic("sched_uclm_esi")
+        repository.setSubscribedFcmTopic("  sched_uclm_esi  ")
+        assertEquals(1, store.updateCount)
+
+        // Clearing removes the key once; repeated clears perform zero writes.
+        repository.setSubscribedFcmTopic("")
+        assertEquals(2, store.updateCount)
+        assertNull(repository.subscribedFcmTopicFlow.first())
+
+        repository.setSubscribedFcmTopic(null)
+        assertEquals(2, store.updateCount)
+    }
+
+    @Test
+    fun examsCheckedFacultyKey_recordedWithExamHashAndClearedOnSwitchUnlinkOrReset() = runTest {
+        val repository = SettingsRepository(InMemoryPreferences())
+        repository.setSelectedFaculty("university", "faculty")
+        repository.setLastKnownExamsHash("hash-1")
+        assertEquals("university/faculty", repository.examsCheckedFacultyKeyFlow.first())
+
+        // Same faculty (case-insensitive) preserves the checked key.
+        repository.setSelectedFaculty("UNIVERSITY", "Faculty", facultyName = "Renamed")
+        assertEquals("university/faculty", repository.examsCheckedFacultyKeyFlow.first())
+
+        // Switching faculties clears the checked key.
+        repository.setSelectedFaculty("other-university", "faculty")
+        assertEquals("", repository.examsCheckedFacultyKeyFlow.first())
+
+        // Resetting schedule hashes also clears the checked key.
+        repository.setLastKnownExamsHash("hash-2")
+        assertEquals("other-university/faculty", repository.examsCheckedFacultyKeyFlow.first())
+        repository.resetScheduleHashes()
+        assertEquals("", repository.examsCheckedFacultyKeyFlow.first())
+    }
+
+    @Test
+    fun readFcmRegistrationSnapshot_returnsAllFieldsAndFallbackDefaults() = runTest {
+        val defaultSnapshot = SettingsRepository(null).readFcmRegistrationSnapshot()
+        assertEquals(SettingsRepository.FcmRegistrationSnapshot(), defaultSnapshot)
+
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        repository.setSyncMode(SyncMode.ONLINE)
+        repository.setSelectedFaculty("uclm", "esi", fcmTopicPrefix = "uclm_esi")
+        repository.setSubscribedFcmTopic("sched_uclm_esi")
+        repository.setLastKnownExamsHash("exams-v1")
+
+        val snapshot = repository.readFcmRegistrationSnapshot()
+        assertEquals(SyncMode.ONLINE, snapshot.syncMode)
+        assertEquals("uclm", snapshot.universityId)
+        assertEquals("esi", snapshot.facultyId)
+        assertEquals("uclm_esi", snapshot.fcmTopicPrefix)
+        assertEquals("sched_uclm_esi", snapshot.subscribedFcmTopic)
+        assertFalse(snapshot.examsImportNeedsSync)
+        assertEquals("exams-v1", snapshot.lastKnownExamsHash)
+        assertEquals("uclm/esi", snapshot.examsCheckedFacultyKey)
+    }
+
+    @Test
+    fun markExamsCheckedForFaculty_skipsNoOpWritesWhenAlreadyCheckedAndSyncNotNeeded() = runTest {
+        val store = InMemoryPreferences()
+        val repository = SettingsRepository(store)
+        val faculty = RemoteImportFaculty("uclm", "medicina")
+        repository.setSelectedFaculty(faculty.universityId, faculty.facultyId)
+        store.resetUpdateCount()
+
+        // First call writes examsCheckedFacultyKey once.
+        repository.markExamsCheckedForFaculty(faculty)
+        assertEquals(1, store.updateCount)
+        assertEquals("uclm/medicina", repository.examsCheckedFacultyKeyFlow.first())
+        assertFalse(repository.examsImportNeedsSyncFlow.first())
+
+        // Repeated calls (including different casing or explicit false exams_import_needs_sync) skip writes.
+        repository.markExamsCheckedForFaculty(faculty)
+        repository.markExamsCheckedForFaculty(RemoteImportFaculty("UCLM", "Medicina"))
+        assertEquals(1, store.updateCount)
+
+        store.edit { it[booleanPreferencesKey("exams_import_needs_sync")] = false }
+        val updatesAfterExplicitFalse = store.updateCount
+        repository.markExamsCheckedForFaculty(faculty)
+        assertEquals(updatesAfterExplicitFalse, store.updateCount)
+
+        // When exams_import_needs_sync is true, it does not short-circuit and clears the flag.
+        store.edit { it[booleanPreferencesKey("exams_import_needs_sync")] = true }
+        val updatesAfterNeedsSync = store.updateCount
+        repository.markExamsCheckedForFaculty(faculty)
+        assertEquals(updatesAfterNeedsSync + 1, store.updateCount)
+        assertFalse(repository.examsImportNeedsSyncFlow.first())
+
+        // Subsequent call once cleared performs zero writes again.
+        repository.markExamsCheckedForFaculty(faculty)
+        assertEquals(updatesAfterNeedsSync + 1, store.updateCount)
     }
 }

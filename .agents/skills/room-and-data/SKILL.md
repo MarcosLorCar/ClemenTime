@@ -51,6 +51,7 @@ Three separate per-semester hash entries live in DataStore and have distinct mea
 Exam-related keys also live in DataStore:
 - `last_known_exams_hash`: SHA-256 of the last successfully reconciled `exams.json` for the linked faculty (cleared on faculty switch/unlink).
 - `exams_import_needs_sync`: Boolean recovery flag set when import-time exam sync fails so background sync retries even if `last_known_exams_hash` already matches (cleared on faculty switch/unlink).
+- `exams_checked_faculty_key`: `"<universityId>/<facultyId>"` marker written when an exam hash is recorded or when the catalog confirms a faculty has no exam feed (`NoExamFeed` / `fetched.exams == null` on non-legacy catalogs), preventing repeated startup exam backfill while keeping `last_known_exams_hash` blank (cleared on faculty switch/unlink and `resetScheduleHashes`).
 - `selected_exam_convocatoria`: Persisted Exams list convocatoria filter (`null`/absent = default to `Ordinaria` when present else `All`; `""` = explicit `All`; non-empty = specific convocatoria label).
 
 ## Feature discovery preferences

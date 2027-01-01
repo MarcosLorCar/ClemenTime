@@ -14,6 +14,7 @@ import com.marcoslorcar.clementime.testing.ExamFeed
 import com.marcoslorcar.clementime.testing.FakeScheduleDao
 import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.catalogExam
+import com.marcoslorcar.clementime.worker.FcmTopicManager
 import com.marcoslorcar.clementime.worker.ScheduleUpdateWorker
 import java.io.File
 import java.nio.file.Files
@@ -377,9 +378,33 @@ class ExamImportTest {
             assertEquals(0, api.requestedCatalogUrls.size)
             assertEquals(0, api.requestedFiles.size)
             assertFalse(settings.examsImportNeedsSyncFlow.first())
+            assertEquals("", settings.getLastKnownExamsHash())
+            assertEquals("university/faculty", settings.examsCheckedFacultyKeyFlow.first())
+            assertFalse(FcmTopicManager.shouldEnqueueExamBackfill(settings))
         } finally {
             cacheDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun firstImportWithoutExamFeedCommitsCheckedKeyWhenFacultyLinksAndResetsOnSwitch() = runTest {
+        val dao = FakeScheduleDao()
+        val settings = SettingsRepository(InMemoryPreferences())
+        val api = ExamFeed().apply { includeExamsEntry = false }
+        val repository = ImportRepository(dao, apiService = api, settingsRepository = settings)
+
+        repository.importSubjects(listOf(remoteSelection()), sourceFile = onlineImportFile(examsEntry = null))
+        assertEquals("", settings.examsCheckedFacultyKeyFlow.first())
+
+        settings.setSelectedFaculty("university", "faculty")
+        assertEquals("", settings.getLastKnownExamsHash())
+        assertEquals("university/faculty", settings.examsCheckedFacultyKeyFlow.first())
+        assertFalse(settings.examsImportNeedsSyncFlow.first())
+        assertFalse(FcmTopicManager.shouldEnqueueExamBackfill(settings))
+
+        settings.setSelectedFaculty("university", "other-faculty")
+        assertEquals("", settings.examsCheckedFacultyKeyFlow.first())
+        assertTrue(FcmTopicManager.shouldEnqueueExamBackfill(settings))
     }
 
     @Test

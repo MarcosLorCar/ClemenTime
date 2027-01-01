@@ -12,8 +12,10 @@ import com.marcoslorcar.clementime.testing.InMemoryPreferences
 import com.marcoslorcar.clementime.testing.catalogExam
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -96,6 +98,46 @@ class ScheduleUpdateWorkerExamTest {
 
         settings.setLastKnownExamsHash("recorded-hash")
         assertEquals(false, FcmTopicManager.shouldEnqueueExamBackfill(settings))
+    }
+
+    @Test
+    fun missingExamFeedRecordsCheckedFacultyKeyWithoutWritingHashAndStopsBackfillLoop() = runTest {
+        settings.setSelectedFaculty("university", "faculty")
+        assertTrue(FcmTopicManager.shouldEnqueueExamBackfill(settings))
+        val api = ExamFeed().apply { includeExamsEntry = false }
+
+        assertEquals(Result.success(), runWorker(api))
+
+        assertEquals("", settings.getLastKnownExamsHash())
+        assertEquals("university/faculty", settings.examsCheckedFacultyKeyFlow.first())
+        assertFalse(FcmTopicManager.shouldEnqueueExamBackfill(settings))
+        assertTrue(alerts.isEmpty())
+
+        // If the faculty later publishes an exam feed, push triggers sync and initial import stays silent.
+        api.includeExamsEntry = true
+        assertTrue(
+            ClemenTimeFirebaseMessagingService.shouldEnqueueSync(
+                data = mapOf("hash_exams" to api.entry.hash),
+                scheduleDao = dao,
+                settingsRepository = settings,
+            )
+        )
+        assertEquals(Result.success(), runWorker(api))
+        assertTrue(alerts.isEmpty())
+        assertEquals(api.entry.hash, settings.getLastKnownExamsHash())
+    }
+
+    @Test
+    fun switchingFacultyResetsCheckedExamKeySoNewFacultyBackfills() = runTest {
+        settings.setSelectedFaculty("university", "faculty")
+        val api = ExamFeed().apply { includeExamsEntry = false }
+        assertEquals(Result.success(), runWorker(api))
+        assertFalse(FcmTopicManager.shouldEnqueueExamBackfill(settings))
+
+        settings.setSelectedFaculty("university", "other-faculty")
+
+        assertEquals("", settings.examsCheckedFacultyKeyFlow.first())
+        assertTrue(FcmTopicManager.shouldEnqueueExamBackfill(settings))
     }
 
     private suspend fun runWorker(api: ExamFeed): Result =
